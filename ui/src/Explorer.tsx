@@ -35,7 +35,7 @@ function Pane({
 }
 
 const LANGGRAPH_HINT =
-  'LangGraph mode needs a server on --langgraph-url. LangSmith mode needs LANGSMITH_API_KEY (auto when `.env` is set).'
+  'The LangGraph lab is not answering. Start it with make demo, then reload. LangSmith mode needs LANGSMITH_API_KEY.'
 
 function Explorer() {
   const [teams, setTeams] = useState<Team[]>([])

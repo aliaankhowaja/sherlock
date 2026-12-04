@@ -24,7 +24,7 @@ export default function Gates({ g }: { g: GateSummary }) {
           </li>
         ))}
       </ol>
-      {has(g.exhaustive_count) && <p className="gates-note">Testing every group of nodes would take {g.exhaustive_count.toLocaleString()} trials.</p>}
+      {has(g.exhaustive_count) && g.exhaustive_count < 100_000 && <p className="gates-note">{g.exhaustive_count.toLocaleString()} trials if every group were tested.</p>}
     </figure>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { short, useJson, type Info } from './api'
+import { short, upstream, useJson, type Info } from './api'
 import type { GraphView, Job, JobEvent } from './model'
 import { startDiagnosis } from './jobs'
 import { Glyph } from './Kv'
@@ -16,18 +16,18 @@ function checklist(job: Job): Item[] {
   const at = (e?: JobEvent) => e?.at_ms
   const s = (v: unknown) => String(v ?? '')
   const check = ev('check')[0]
-  if (check) items.push({ label: check.pass ? 'The failed run already passes' : 'Confirmed the failed run fails its check', state: check.pass ? 'bad' : 'done', at: at(check) })
-  if (ev('sources')[0]) items.push({ label: 'Compared with the known-good run', state: 'done', at: at(ev('sources')[0]) })
+  if (check) items.push({ label: check.pass ? 'Already passes' : 'Failed its check', state: check.pass ? 'bad' : 'done', at: at(check) })
+  if (ev('sources')[0]) items.push({ label: 'Compared with known-good', state: 'done', at: at(ev('sources')[0]) })
   const plan = ev('plan')[0]
   if (plan) items.push({ label: `Planned ${(plan.candidates as string[]).length} to test, ${Object.keys(plan.pruned as object).length} pruned`, state: 'done', at: at(plan) })
   for (const t of ev('trial_start')) {
     const r = (t.restored as string[]).join(' + ')
     const end = job.events.find((e) => e.event === 'trial' && e.n === t.n)
     const fork = job.events.find((e) => e.event === 'fork' && e.at_ms >= t.at_ms && (!end || e.at_ms <= end.at_ms))
-    if (fork) items.push({ label: `Forked at the checkpoint before ${s(fork.fork_node)}`, state: 'done', at: at(fork) })
+    if (fork) items.push({ label: `Fork before ${s(fork.fork_node)}`, state: 'done', at: at(fork) })
     items.push(end
-      ? { label: `Trial ${s(t.n)}: restore ${r} → ${s(end.verdict)}`, state: end.verdict === 'pass' ? 'done' : 'bad', at: at(end) }
-      : { label: `Trial ${s(t.n)}: restored ${r}, resuming downstream`, state: job.state === 'running' ? 'now' : 'bad', at: at(t) })
+      ? { label: `Trial ${s(t.n)}: ${r} → ${s(end.verdict)}`, state: end.verdict === 'pass' ? 'done' : 'bad', at: at(end) }
+      : { label: `Trial ${s(t.n)}: ${r}`, state: job.state === 'running' ? 'now' : 'bad', at: at(t) })
   }
   const done = ev('done')[0]
   if (done) items.push({ label: done.status === 'found' ? `Verdict: ${setText(done.minimal_sets as string[][])}` : 'Verdict: cannot say', state: 'done', at: at(done) })
@@ -37,6 +37,13 @@ function checklist(job: Job): Item[] {
 }
 
 const GLYPH = { done: 'check', now: 'dot', bad: 'cross' } as const
+
+function jobSpan(job: Job): string {
+  if (job.started_ms == null) return ''
+  const end = job.finished_ms ?? job.started_ms + (job.events.at(-1)?.at_ms ?? 0)
+  const seconds = Math.max(0, (end - job.started_ms) / 1000)
+  return ` · ${seconds.toFixed(1)}s`
+}
 
 interface Props {
   info: Info | null
@@ -70,11 +77,11 @@ export default function Diagnose(p: Props) {
       .finally(() => setBusy(false))
   }
 
-  if (p.infoError) return <p className="error-line">Sherlock's server is not answering ({p.infoError}). Start it again with <code>sherlock serve</code> and reload.</p>
+  if (p.infoError) return <p className="error-line">Server down ({p.infoError}).</p>
   if (!p.good) {
     return (
       <div className="screen blank">
-        <p className="lede">A diagnosis needs a known-good run to copy behaviour from. None is picked.</p>
+        <p className="lede">No known-good run picked.</p>
         <button type="button" className="btn-primary" onClick={p.onPick}>Pick a known-good run</button>
       </div>
     )
@@ -83,11 +90,11 @@ export default function Diagnose(p: Props) {
   const launch = (
     <div className="launch">
       <div>
-        <p className="lede">Sherlock forks the failed run <code>{short(p.failed)}</code>, puts chosen nodes back to how they behaved in <code>{short(p.good)}</code>, replays the rest from the recording, and checks the answer. No live model calls.</p>
-        {p.diagnosed && !p.job && <p className="muted small">This run already has a verdict. Running again replaces it.</p>}
+        <p className="lede"><code>{short(p.failed)}</code> · known-good <code>{short(p.good)}</code></p>
+        {p.diagnosed && !p.job && <p className="muted small">A verdict is already on disk. Running again replaces it.</p>}
         {otherJob && <p className="error-line">Another diagnosis (job {run?.running_job}) is running. Wait for it to finish.</p>}
         {error && <p className="error-line">{error}</p>}
-        {run && !run.enabled && <p className="muted small">The run button is off: this server was started without a recorded project. Run the command below in a terminal instead.</p>}
+        {run && !run.enabled && <p className="muted small">Run button is off. Use the command below.</p>}
       </div>
       {run?.enabled && (
         <button type="button" className="btn-primary btn-big" disabled={busy || otherJob || p.job?.state === 'running'} onClick={start}>
@@ -105,11 +112,13 @@ export default function Diagnose(p: Props) {
     <div className="screen">
       {launch}
       {p.jobError && <p className="error-line">{p.jobError}</p>}
+      {p.job && graph.error && <p className="error-line">{upstream(graph.error)}</p>}
+      {p.job && !graph.data && !graph.error && <p className="muted">Drawing the pipeline…</p>}
       {p.job && graph.data && (
         <div className="diag">
           <PipelineStage key={p.job.id} graph={graph.data} frames={jobFrames(p.job.events)} live={p.job.state === 'running'} autoplay />
           <aside className="checklist" aria-label="Diagnosis steps">
-            <h3 className="eyebrow">Job {p.job.id} · {p.job.state}</h3>
+            <h3 className="eyebrow">Job {p.job.id} · {p.job.state}{jobSpan(p.job)}</h3>
             <ol>
               {checklist(p.job).map((i, n) => (
                 <li key={n} className={`ck-${i.state}`}>

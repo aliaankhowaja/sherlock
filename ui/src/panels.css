@@ -8,6 +8,9 @@
   border: 1px solid var(--rule);
   background: var(--panel);
 }
+.verdict-lower.is-log {
+  grid-template-columns: minmax(0, 1fr);
+}
 .stage-lower > section,
 .verdict-lower > section {
   padding: 16px 18px;
@@ -95,7 +98,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
-  font: 600 20px/1.2 var(--display);
+  font: 600 20px/1.2 sans-serif;
   margin-bottom: 4px;
 }
 .now-arrow {
@@ -122,7 +125,7 @@
 }
 .now-io h5,
 .card h5 {
-  font: 700 11px/1 var(--display);
+  font: 700 11px/1 sans-serif;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--mute);

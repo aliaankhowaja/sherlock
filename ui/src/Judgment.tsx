@@ -17,6 +17,17 @@ function sides(r: AssertionResult): { expected: string; actual: string } {
 
 const text = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 1))
 
+/** Keep the predicate. A quoted report is the payload, not the finding. */
+function clipCheck(value: string): string {
+  if (value.length <= 140) return value
+  const open = value.indexOf("'")
+  if (open === -1 || open > 80) return `${value.slice(0, 137).trimEnd()}…`
+  const close = value.lastIndexOf("'")
+  const body = close > open ? value.slice(open + 1, close) : value.slice(open + 1)
+  if (body.length <= 64) return value
+  return `${value.slice(0, open + 1)}${body.slice(0, 64)}…'`
+}
+
 /** The judgment strip: the check the failed run did not pass, expected beside actual (FR-U2). */
 export default function Judgment({ check, run }: { check: Artifact['check']; run: StepsView | null }) {
   if (!check) return null
@@ -31,7 +42,7 @@ export default function Judgment({ check, run }: { check: Artifact['check']; run
           <tbody>
             {failed.map((r, i) => {
               const s = sides(r)
-              return <tr key={i}><td>{s.expected}</td><td>{s.actual}</td></tr>
+              return <tr key={i}><td>{clipCheck(s.expected)}</td><td>{clipCheck(s.actual)}</td></tr>
             })}
           </tbody>
         </table>

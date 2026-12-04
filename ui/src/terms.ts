@@ -24,6 +24,16 @@ export function plain(text: string): string {
   return text.replace(/\s*\((?:FR-[A-Z0-9, -]+|spec [0-9.]+[^)]*)\)/g, '')
 }
 
+/** One clause an operator can scan. Drops the restored-name prefix and the pasted check. */
+export function trialWhy(reason: string): string {
+  const text = plain(reason).trim()
+  if (text.includes(' does not fix the check')) return 'does not fix the check'
+  if (/^restoring .+ makes the check pass$/.test(text)) return 'makes the check pass'
+  const stop = text.search(/[.](\s|$)/)
+  const sentence = stop === -1 ? text : text.slice(0, stop + 1)
+  return sentence.length <= 120 ? sentence : `${sentence.slice(0, 117).trimEnd()}…`
+}
+
 /** What each "cannot say" reason code means for the reader, and what to do about it. */
 export const REASON_HELP: Record<string, string> = {
   unrecorded_call:

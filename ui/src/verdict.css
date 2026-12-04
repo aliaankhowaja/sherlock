@@ -10,9 +10,9 @@
   border-top-color: var(--abstain);
 }
 .headline {
-  font: 400 34px/1.18 var(--prose);
+  font: 400 34px/1.18 sans-serif;
   letter-spacing: -0.01em;
-  max-width: 30ch;
+  max-width: 60rem;
   margin: 4px 0 12px;
 }
 .verdict-sub {
@@ -57,7 +57,7 @@
 }
 .trials th {
   text-align: left;
-  font: 700 11px var(--display);
+  font: 700 11px sans-serif;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--mute);
@@ -69,8 +69,7 @@
   border-bottom: 1px solid var(--rule-soft);
   vertical-align: top;
 }
-.trials td:nth-child(2),
-.trials td:nth-child(3) {
+.trials td:nth-child(2) {
   white-space: nowrap;
 }
 .trials td:first-child {
@@ -149,7 +148,7 @@
   background: var(--panel);
 }
 .gates figcaption {
-  font: 700 12px/1 var(--display);
+  font: 700 12px/1 sans-serif;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
@@ -232,6 +231,7 @@
   padding: 0.3rem 0.6rem 0.3rem 0;
   font-family: var(--mono);
   font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
 .wrong {
   display: inline-flex;

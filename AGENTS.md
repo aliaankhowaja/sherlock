@@ -26,6 +26,7 @@ make doctor      # missing tools, versions, ports, with fixes
 No `make`: run `bash scripts/<name>.sh`. Per language:
 `cd python/sherlock && uv run pytest -q` · `cd harness && uv run pytest -q` ·
 `cargo test -p app-core|api|cli` · `cargo clippy --all-targets -- -D warnings` · `cargo fmt --check` · `cd ui && npm run lint && npm run build`.
+`cd ui && npm run dev` proxies `/api` to `127.0.0.1:3000`. Start `sherlock serve` first. A production page still needs `npm run build` before `sherlock serve`.
 
 ## Team rules
 

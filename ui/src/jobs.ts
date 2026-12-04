@@ -21,7 +21,6 @@ export function useJob(id: number | null) {
         .catch((e) => {
           if (stop) return
           setState((s) => ({ id, job: s?.id === id ? s.job : null, error: `The server stopped answering: ${msg(e)}` }))
-          t = window.setTimeout(tick, 2000)
         })
     void tick()
     return () => {

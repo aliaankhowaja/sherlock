@@ -191,7 +191,7 @@
   cursor: pointer;
 }
 .gband text {
-  font: 700 11px var(--display);
+  font: 700 11px sans-serif;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   fill: var(--mute);

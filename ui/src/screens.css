@@ -43,7 +43,7 @@
   align-content: start;
 }
 .runs legend {
-  font: 600 18px var(--display);
+  font: 600 18px sans-serif;
   padding: 0;
 }
 .hint {

@@ -1,6 +1,6 @@
 import type { GNode, RunStep } from './model'
 import { Glyph, Kv } from './Kv'
-import { STATUS_LABEL, STATUS_MEANING, plain } from './terms'
+import { STATUS_LABEL, plain } from './terms'
 
 const KIND_LABEL: Record<string, string> = {
   deterministic: 'Deterministic code',
@@ -20,10 +20,17 @@ export default function NodeCard({ node, step, good, checkFailed, g1Score }: { n
       </h4>
       {node.status && (
         <div className={`card-verdict st-${node.status}`}>
-          <b>{v?.pruned ? 'Not tested (pruned)' : STATUS_LABEL[node.status]}</b>
-          <p>{plain(node.reason) || STATUS_MEANING[node.status]}</p>
-          {!!v?.trials.length && <p>Trials that restored it: {v.trials.map((n) => `#${n}`).join(', ')}.</p>}
-          {g1Score != null && <p className="muted small">G1 hint {g1Score.toFixed(2)} (weak: only ordered the trials)</p>}
+          <b>{v?.pruned ? 'Not tested' : STATUS_LABEL[node.status]}</b>
+          {node.reason && <p>{plain(node.reason)}</p>}
+          {!!v?.trials?.length && <p>Trials that restored it: {v.trials.map((n) => `#${n}`).join(', ')}.</p>}
+          {v && (v.tested != null || v.on_path != null) && (
+            <p className="muted small">
+              {v.on_path ? 'On the recorded path.' : 'Off the recorded path.'}
+              {v.tested ? ' Tested in a trial.' : ' Not tested in a trial.'}
+              {v.pruned ? ` Pruned: ${v.pruned}.` : ''}
+            </p>
+          )}
+          {g1Score != null && <p className="muted small">G1 {g1Score.toFixed(2)}</p>}
         </div>
       )}
       <dl className="facts">
@@ -55,10 +62,10 @@ export default function NodeCard({ node, step, good, checkFailed, g1Score }: { n
         ) : null}
       </dl>
       {step && !step.error && good && JSON.stringify(good.output) !== JSON.stringify(step.output) && (
-        <p className="ok-differs"><b>Ran ok, output differs.</b> It finished without an error, but its output is not what the known-good run produced. A green span is not a right answer.</p>
+        <p className="ok-differs"><b>Output differs from the known-good run.</b></p>
       )}
       {step && !step.error && checkFailed && !(good && JSON.stringify(good.output) !== JSON.stringify(step.output)) && (
-        <p className="ok-differs"><b>Ran ok; the check failed downstream.</b> This node finished without an error and matches the known-good run, but the final answer still failed its check.</p>
+        <p className="ok-differs"><b>Check failed downstream.</b></p>
       )}
       {step ? (
         <>

@@ -1,6 +1,6 @@
 import type { Data, Frame, HandOff, JobEvent, Mark, RunStep, StepsView } from './model'
 import { brief } from './model'
-import { TRIAL_LABEL, setText } from './terms'
+import { TRIAL_LABEL, setText, trialWhy } from './terms'
 
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 const sid = (v: unknown) => {
@@ -74,7 +74,7 @@ export function jobFrames(events: JobEvent[]): Frame[] {
         const mark: Record<string, Mark> = {}
         for (const n of Object.keys(pruned)) mark[n] = 'pruned'
         for (const n of arr(e.candidates)) mark[n] = 'candidate'
-        push({ text: `Plan: test ${arr(e.candidates).join(', ') || 'nothing'}; skip ${Object.keys(pruned).join(', ') || 'none'}; budget ${budget} trials (testing every group would take ${String(e.exhaustive_trials ?? '?')})`, tone: 'head', mark })
+        push({ text: `Plan: test ${arr(e.candidates).join(', ') || 'nothing'}; skip ${Object.keys(pruned).join(', ') || 'none'}; budget ${budget}`, tone: 'head', mark })
         break
       }
       case 'trial_start': {
@@ -106,13 +106,16 @@ export function jobFrames(events: JobEvent[]): Frame[] {
         const v = String(e.verdict)
         const label = TRIAL_LABEL[e.label as keyof typeof TRIAL_LABEL] ?? String(e.label)
         const r = arr(e.restored)
-        push({ text: `Trial ${String(e.n)} verdict: ${v.toUpperCase()}, ${label.toLowerCase()} (${String(e.reason)}; ${String(e.elapsed_s ?? '?')} s)`, tone: v === 'pass' ? 'ok' : v === 'fail' ? 'bad' : 'warn', mark: Object.fromEntries(r.map((n) => [n, (v === 'pass' ? 'pass' : 'fail') as Mark])) })
+        push({ text: `Trial ${String(e.n)}: ${label}${e.label === 'cannot_say' ? ` — ${trialWhy(String(e.reason))}` : ''} (${String(e.elapsed_s ?? '?')} s)`, tone: v === 'pass' ? 'ok' : v === 'fail' ? 'bad' : 'warn', mark: Object.fromEntries(r.map((n) => [n, (v === 'pass' ? 'pass' : 'fail') as Mark])) })
         break
       }
       case 'done':
         push(e.status === 'found'
           ? { text: `Done: smallest fix ${setText(e.minimal_sets as string[][])} after ${String(e.trials_used)} trial(s)`, tone: 'ok' }
-          : { text: `Done: cannot say (${String(e.reason)})`, tone: 'warn' })
+          : { text: `Done: cannot say — ${trialWhy(String(e.reason))}`, tone: 'warn' })
+        break
+      case 'g1':
+      default:
         break
     }
   }

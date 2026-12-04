@@ -5,8 +5,7 @@ import { Glyph } from './Kv'
 export default function HealthList({ health, thread }: { health: Health; thread: string }) {
   return (
     <section className={`health${health.usable ? '' : ' is-bad'}`} aria-label="Recording health">
-      <h3 className="eyebrow">{health.usable ? 'Recording health' : health.summary}</h3>
-      {!health.usable && <p className="lede">Run <code>{thread.slice(0, 8)}</code> has nothing Sherlock can replay, so no graph is drawn. Here is what is missing.</p>}
+      <h3 className="eyebrow">{health.usable ? 'Recording health' : `${thread.slice(0, 8)} · ${health.summary}`}</h3>
       <ul>
         {health.items.map((i) => (
           <li key={i.id} className={i.ok ? 'is-ok' : 'is-missing'}>

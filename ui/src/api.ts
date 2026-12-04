@@ -47,6 +47,12 @@ export interface NodeVerdict {
   reason: string
   sets: string[][]
   clues: string[]
+  /** Trial numbers that restored this node. Present on diagnosis nodes and graph verdicts. */
+  trials?: number[]
+  restore?: unknown
+  pruned?: string | null
+  tested?: boolean
+  on_path?: boolean
 }
 
 export interface Summary {
@@ -181,6 +187,15 @@ export async function getJson<T>(url: string): Promise<T> {
 export function isTrial(run: { metadata: unknown }): boolean {
   const m = run.metadata as { sherlock_fork_of?: unknown } | null
   return !!m && typeof m === 'object' && 'sherlock_fork_of' in m
+}
+
+/** A LangGraph or LangSmith failure, named as the upstream rather than a blank screen. */
+export function upstream(error: string | null): string | null {
+  if (!error) return null
+  if (/502|langgraph|langsmith|upstream|connection refused|ECONN|timed out/i.test(error)) {
+    return `${error} The lab is not answering. Start it with make demo, then reload.`
+  }
+  return error
 }
 
 /** "2026-10-13T22:23:16.240887+00:00" -> "2026-10-13 22:23 UTC". */

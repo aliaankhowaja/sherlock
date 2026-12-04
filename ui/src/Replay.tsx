@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { short, useJson } from './api'
+import { short, upstream, useJson } from './api'
 import type { GraphView, StepsView } from './model'
 import HealthList from './Health'
 import NodeCard from './NodeCard'
 import { differing, stepFrames, stepOf } from './script'
 import PipelineStage from './Stage'
 
-export default function Replay({ team, failed, good, onNext }: { team: string; failed: string; good: string; onNext: () => void }) {
+export default function Replay({ team, failed, good, onNext, onPick }: { team: string; failed: string; good: string; onNext: () => void; onPick: () => void }) {
   const [which, setWhich] = useState<'failed' | 'good'>('failed')
   const graph = useJson<GraphView>(team ? `/api/teams/${encodeURIComponent(team)}/graph` : null)
   const fRun = useJson<StepsView>(failed ? `/api/runs/${encodeURIComponent(failed)}/steps` : null)
@@ -15,7 +15,14 @@ export default function Replay({ team, failed, good, onNext }: { team: string; f
   const diff = differing(fRun.data, gRun.data)
   const error = graph.error ?? fRun.error ?? (which === 'good' ? gRun.error : null)
 
-  if (error) return <p className="error-line">Could not load the run: {error}</p>
+  if (error) {
+    return (
+      <div className="screen blank">
+        <p className="error-line">{upstream(error)}</p>
+        <button type="button" className="btn-primary" onClick={onPick}>Back to pick</button>
+      </div>
+    )
+  }
   if (!graph.data || !shown) return <p className="muted">Loading the recorded run…</p>
 
   if (fRun.data?.health && !fRun.data.health.usable) {
@@ -30,8 +37,7 @@ export default function Replay({ team, failed, good, onNext }: { team: string; f
     <div className="screen">
       <p className="caption">
         <b>{which === 'failed' ? 'Failed run' : 'Known-good run'}</b> <code>{short(shown.thread_id)}</code>
-        <span>replayed from its recorded checkpoints</span>
-        {diff.size > 0 && <span><b className="diff-key">≠</b> output differs from the known-good run</span>}
+        {diff.size > 0 && <span><b className="diff-key">≠</b> {diff.size} outputs differ</span>}
       </p>
       <PipelineStage
         key={shown.thread_id}
@@ -53,7 +59,10 @@ export default function Replay({ team, failed, good, onNext }: { team: string; f
       {shown.health && shown.health.items.some((i) => !i.ok) && <HealthList health={shown.health} thread={shown.thread_id} />}
       {shown.note && <p className="muted small">{shown.note}</p>}
       <div className="actions">
-        <button type="button" className="btn-primary" onClick={onNext}>Next: diagnose this run</button>
+        <button type="button" className="btn-primary" disabled={!good} onClick={onNext}>
+          {good ? 'Next: diagnose this run' : 'Pick a known-good run before diagnose'}
+        </button>
+        {!good && <button type="button" onClick={onPick}>Choose a known-good run</button>}
       </div>
     </div>
   )

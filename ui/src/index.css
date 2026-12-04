@@ -55,7 +55,7 @@ h2,
 h3,
 h4,
 h5 {
-  font-family: var(--display);
+  font-family: sans-serif;
   color: var(--ink);
   margin: 0;
 }

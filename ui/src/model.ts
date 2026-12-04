@@ -34,6 +34,7 @@ export interface StepsView {
   server_version?: string | null
   thread_id: string
   graph_id: string | null
+  assistant_id?: string | null
   note: string | null
   final_state: Data
   steps: RunStep[]
@@ -65,11 +66,15 @@ export interface GEdge {
   target: string
   conditional: boolean
   back: boolean
+  /** True when this edge was on the recorded path of the diagnosed run. */
+  on_path?: boolean
 }
 
 export interface GraphView {
   nodes: GNode[]
   edges: GEdge[]
+  layers?: number
+  rows?: number
   note: string | null
   known_good_source: string | null
 }
@@ -88,6 +93,8 @@ export interface Job {
   exit_code: number | null
   error: string | null
   artifact_id: string | null
+  started_ms?: number | null
+  finished_ms?: number | null
 }
 
 /** What a node looks like at one moment of the replay. */
