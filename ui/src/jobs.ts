@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
-import { getJson, type Info } from './api'
+import { errorText, getJson, readJson, type Info } from './api'
 import type { Job } from './model'
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+function post(info: Info, url: string, body: unknown) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Sherlock-Token': info.token ?? '' },
+    body: JSON.stringify(body),
+  })
+}
 
 /** Poll a diagnosis job about once a second until it stops running. */
 export function useJob(id: number | null) {
@@ -20,7 +26,7 @@ export function useJob(id: number | null) {
         })
         .catch((e) => {
           if (stop) return
-          setState((s) => ({ id, job: s?.id === id ? s.job : null, error: `The server stopped answering: ${msg(e)}` }))
+          setState((s) => ({ id, job: s?.id === id ? s.job : null, error: `The server stopped answering: ${errorText(e)}` }))
         })
     void tick()
     return () => {
@@ -34,24 +40,16 @@ export function useJob(id: number | null) {
 
 /** Start a diagnosis (the run button). Resolves to the job id or throws the server's plain-words error. */
 export async function startDiagnosis(info: Info, team: string, failed: string, good: string): Promise<number> {
-  const res = await fetch('/api/diagnose', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Sherlock-Token': info.token ?? '' },
-    body: JSON.stringify({ assistant_id: team, failed_thread_id: failed, good_thread_id: good }),
-  })
-  const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof data?.error === 'string' ? data.error : `request failed: ${res.status}`)
+  const data = await readJson<{ job_id?: unknown }>(
+    await post(info, '/api/diagnose', { assistant_id: team, failed_thread_id: failed, good_thread_id: good }),
+  )
   return Number(data.job_id)
 }
 
 /** Mark a run as wrong (the "Wrong" button): writes intake. Resolves to the command that ran. */
 export async function markWrong(info: Info, failed: string, expected: string): Promise<string> {
-  const res = await fetch('/api/intake', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Sherlock-Token': info.token ?? '' },
-    body: JSON.stringify({ failed_thread_id: failed, expected: expected || undefined }),
-  })
-  const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof data?.error === 'string' ? data.error : `request failed: ${res.status}`)
+  const data = await readJson<{ command?: unknown }>(
+    await post(info, '/api/intake', { failed_thread_id: failed, expected: expected || undefined }),
+  )
   return String(data.command)
 }

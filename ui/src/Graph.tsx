@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { MARK_BADGE, edgePath, place, verdictBadge, type Badge, type Box } from './layout'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DIFFERS_BADGE, MARK_BADGE, edgePath, place, verdictBadge, type Badge, type Box } from './layout'
 import { Minimap, NodeEl } from './GraphParts'
 import type { Frame, GraphView, HandOff, Mark } from './model'
 
@@ -32,7 +32,7 @@ export default function Graph(p: GraphProps) {
   const [query, setQuery] = useState('')
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; v: Box } | null>(null)
-  const L = place(p.graph, collapsed)
+  const L = useMemo(() => place(p.graph, collapsed), [p.graph, collapsed])
   const big = L.nodes.length > 14 || L.width > 1500
   const content: Box = { x: 0, y: 0, w: L.width, h: L.height }
   const stageOf = (id: string) => [...L.groups].find(([s, ids]) => collapsed.has(s) && ids.includes(id))?.[0]
@@ -159,7 +159,7 @@ export default function Graph(p: GraphProps) {
           const isFocus = !!f?.node && boxOf(f.node) === b
           const badge: Badge | null = p.verdict && n.status ? verdictBadge(n) : isFocus && f?.phase === 'in' ? ['dot', 'running'] : isFocus && f?.phase === 'edge' ? ['arrow', 'receiving'] : mark ? MARK_BADGE[mark] : null
           const okButDiffers = !!p.diff?.has(n.id) && !!badge && ['check', 'ring', 'dash'].includes(badge[0])
-          return <NodeEl key={n.id} n={n} b={b} cls={classOf(n.id)} badge={okButDiffers ? ['ring', 'ran ok, ≠ output'] : badge} diff={!!p.diff?.has(n.id)} onSelect={pick} />
+          return <NodeEl key={n.id} n={n} b={b} cls={classOf(n.id)} badge={okButDiffers ? DIFFERS_BADGE : badge} diff={!!p.diff?.has(n.id)} onSelect={pick} />
         })}
       </svg>
       {big && <Minimap boxes={L.boxes} classOf={classOf} width={L.width} height={L.height} view={view} onJump={(x, y) => { setFollow(false); setVb(around({ x, y, w: 0, h: 0 }, content, view.w, view.h)) }} />}

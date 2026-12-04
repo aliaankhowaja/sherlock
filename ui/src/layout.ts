@@ -23,10 +23,8 @@ export interface Placed {
   height: number
 }
 
-/** A node's stage: the server's `stage`/`group` when given, else the name before the first `.`, `/`, `:` or `_`. */
+/** A node's stage is the name before the first `.`, `/`, `:` or `_`. */
 function stageOf(n: GNode): string | null {
-  const s = (n as { stage?: unknown; group?: unknown }).stage ?? (n as { group?: unknown }).group
-  if (typeof s === 'string' && s) return s
   const m = /^([A-Za-z0-9]+)[._/:]/.exec(n.id)
   return m ? m[1] : null
 }
@@ -120,18 +118,19 @@ export const MARK_BADGE: Record<Mark, Badge> = {
   fail: ['cross', 'failed'],
 }
 
+export const STATUS_BADGE: Record<NodeStatus, Badge> = {
+  culprit: ['bang', 'must change'],
+  cleared: ['check', 'not needed'],
+  abstained: ['question', 'cannot say'],
+  unverified: ['ring', 'not verified'],
+}
+
+export const PRUNED_BADGE: Badge = ['dash', 'not tested']
+export const DIFFERS_BADGE: Badge = ['ring', 'ran ok, ≠ output']
+
 export function verdictBadge(n: GNode): Badge | null {
-  switch (n.status) {
-    case 'culprit':
-      return ['bang', 'must change']
-    case 'cleared':
-      return ['check', 'not needed']
-    case 'abstained':
-      return ['question', 'cannot say']
-    case 'unverified':
-      return n.verdict?.pruned ? ['dash', 'not tested'] : ['ring', 'not verified']
-    default:
-      return null
-  }
+  if (!n.status) return null
+  if (n.status === 'unverified' && n.verdict?.pruned) return PRUNED_BADGE
+  return STATUS_BADGE[n.status]
 }
 

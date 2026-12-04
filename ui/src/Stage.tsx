@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Frame, GraphView, HandOff, Mark } from './model'
+import { clock, type Frame, type GraphView, type HandOff, type Mark } from './model'
 import Graph from './Graph'
 import { Icon, Now } from './Kv'
 
@@ -101,7 +101,7 @@ export default function PipelineStage(p: StageProps) {
           <ol ref={logRef} aria-live="polite">
             {p.frames.slice(0, pos + 1).map((f, i) => (
               <li key={i} className={`tone-${f.tone}${i === pos ? ' is-now' : ''}${selected && (f.node === selected || f.edge?.source === selected) ? ' is-node' : ''}`} onClick={() => { setPlaying(false); setPos(i) }}>
-                <span className="log-t">{f.at !== undefined ? `${(f.at / 1000).toFixed(2)}s` : String(i + 1).padStart(2, '0')}</span>
+                <span className="log-t">{f.at !== undefined ? clock(f.at) : String(i + 1).padStart(2, '0')}</span>
                 <span className="log-x">{f.text}</span>
               </li>
             ))}

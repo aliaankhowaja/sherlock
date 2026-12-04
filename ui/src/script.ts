@@ -1,12 +1,9 @@
-import type { Data, Frame, HandOff, JobEvent, Mark, RunStep, StepsView } from './model'
-import { brief } from './model'
+import { clipId } from './api'
+import { brief, nodeName, type Frame, type HandOff, type JobEvent, type Mark, type RerunStep, type RunStep, type StepsView } from './model'
 import { TRIAL_LABEL, setText, trialWhy } from './terms'
 
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
-const sid = (v: unknown) => {
-  const s = String(v ?? '')
-  return s.length > 12 ? `${s.slice(0, 8)}…${s.slice(-4)}` : s
-}
+const sid = (v: unknown) => clipId(String(v ?? ''))
 
 /** A recorded run as frames: each node receives its input, produces output, hands keys on. */
 export function stepFrames(v: StepsView): Frame[] {
@@ -39,7 +36,7 @@ export function stepFrames(v: StepsView): Frame[] {
 
 function edgeFrame(e: HandOff): Frame {
   return {
-    text: `${e.source === '__start__' ? 'run input' : e.source} → ${e.target} hands over ${e.keys.join(', ') || 'state'}`,
+    text: `${nodeName(e.source)} → ${e.target} hands over ${e.keys.join(', ') || 'state'}`,
     tone: 'muted',
     node: e.target,
     phase: 'edge',
@@ -64,13 +61,13 @@ export function jobFrames(events: JobEvent[]): Frame[] {
           : { text: `Check on the failed run: FAIL (${arr(e.failed).join('; ')})`, tone: 'bad' })
         break
       case 'sources':
-        for (const s of (e.sources as Data[] | undefined) ?? []) {
+        for (const s of e.sources ?? []) {
           push({ text: `Known-good run ${sid(s.thread_id)}: ${String(s.why ?? '')}`, tone: s.eligible ? 'ok' : 'warn' })
         }
         break
       case 'plan': {
         budget = Number(e.max_trials ?? 0)
-        const pruned = (e.pruned as Record<string, string> | undefined) ?? {}
+        const pruned = e.pruned ?? {}
         const mark: Record<string, Mark> = {}
         for (const n of Object.keys(pruned)) mark[n] = 'pruned'
         for (const n of arr(e.candidates)) mark[n] = 'candidate'
@@ -89,9 +86,8 @@ export function jobFrames(events: JobEvent[]): Frame[] {
         push({ text: 'Resuming downstream from the recording; replay only, no live calls', tone: 'muted' })
         break
       case 'rerun': {
-        type Re = { node: string; step: number; restored: boolean; input: Data; output: Data | null; error: string | null }
-        const done: Re[] = []
-        for (const s of (e.steps as Re[] | undefined) ?? []) {
+        const done: RerunStep[] = []
+        for (const s of e.steps ?? []) {
           // a node is fed by the nodes of the superstep before it (parallel branches share a step)
           for (const src of done.filter((d) => d.step === s.step - 1)) {
             push(edgeFrame({ source: src.node, target: s.node, keys: Object.keys(src.output ?? {}) }))
@@ -111,7 +107,7 @@ export function jobFrames(events: JobEvent[]): Frame[] {
       }
       case 'done':
         push(e.status === 'found'
-          ? { text: `Done: smallest fix ${setText(e.minimal_sets as string[][])} after ${String(e.trials_used)} trial(s)`, tone: 'ok' }
+          ? { text: `Done: smallest fix ${setText(e.minimal_sets ?? [])} after ${String(e.trials_used)} trial(s)`, tone: 'ok' }
           : { text: `Done: cannot say — ${trialWhy(String(e.reason))}`, tone: 'warn' })
         break
       case 'g1':

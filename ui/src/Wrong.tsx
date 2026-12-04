@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useJson, type Info } from './api'
+import { errorText, useJson, type Info } from './api'
 import { markWrong } from './jobs'
 
 /** The "Wrong" button on a run page: says this answer is wrong (and what it should have been) by writing intake. */
@@ -12,7 +12,7 @@ export default function Wrong({ failed }: { failed: string }) {
   const send = () =>
     markWrong(info.data!, failed, expected.trim())
       .then(() => setMsg({ ok: true, text: 'Recorded: this run is marked wrong.' }))
-      .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }))
+      .catch((e) => setMsg({ ok: false, text: errorText(e) }))
   return (
     <span className="wrong">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Wrong</button>

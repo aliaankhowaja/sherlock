@@ -41,14 +41,6 @@ export interface StepsView {
   edges: HandOff[]
 }
 
-export interface GVerdict extends NodeVerdict {
-  trials: number[]
-  restore: unknown
-  pruned: string | null
-  tested: boolean
-  on_path: boolean
-}
-
 export interface GNode {
   id: string
   role: 'start' | 'end' | 'node'
@@ -57,7 +49,7 @@ export interface GNode {
   reason: string
   layer: number
   row: number
-  verdict: GVerdict | null
+  verdict: NodeVerdict | null
   faults: string[]
 }
 
@@ -79,7 +71,34 @@ export interface GraphView {
   known_good_source: string | null
 }
 
-export type JobEvent = { event: string; at_ms: number } & Record<string, unknown>
+export interface RerunStep {
+  node: string
+  step: number
+  restored: boolean
+  input: Data
+  output: Data | null
+  error: string | null
+}
+
+export interface SourceNote {
+  thread_id?: string
+  eligible?: boolean
+  why?: string
+}
+
+/** Progress events the diagnosis job already emits. Anything else is ignored by the stage. */
+export type JobEvent =
+  | { event: 'start'; at_ms: number; thread_id?: string; nodes_on_path?: unknown }
+  | { event: 'check'; at_ms: number; pass?: boolean; failed?: unknown }
+  | { event: 'sources'; at_ms: number; sources?: SourceNote[] }
+  | { event: 'plan'; at_ms: number; max_trials?: number; pruned?: Record<string, string>; candidates?: string[] }
+  | { event: 'trial_start'; at_ms: number; n?: number; restored?: string[] }
+  | { event: 'fork'; at_ms: number; fork_node?: string; fork_thread?: string }
+  | { event: 'resume'; at_ms: number }
+  | { event: 'rerun'; at_ms: number; steps?: RerunStep[] }
+  | { event: 'trial'; at_ms: number; n?: number; verdict?: string; label?: string; reason?: string; elapsed_s?: number; restored?: string[] }
+  | { event: 'done'; at_ms: number; status?: string; reason?: string; minimal_sets?: string[][]; trials_used?: number }
+  | { event: 'g1'; at_ms: number }
 
 export interface Job {
   id: number
@@ -124,6 +143,16 @@ export function brief(d: Data | null | undefined, max = 3): string {
   const parts = keys.slice(0, max).map((k) => `${k}=${value(d[k], 36)}`)
   if (keys.length > max) parts.push(`+${keys.length - max} more`)
   return parts.join(', ') || 'nothing'
+}
+
+/** The run's own input is the start marker, not a team node. */
+export function nodeName(id: string): string {
+  return id === '__start__' ? 'run input' : id
+}
+
+/** A millisecond offset as `1.25s`, matching the job checklist and the replay log. */
+export function clock(ms: number): string {
+  return `${(ms / 1000).toFixed(2)}s`
 }
 
 export function value(v: unknown, max = 80, collapse = true): string {

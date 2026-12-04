@@ -23,7 +23,8 @@ function pageCss(): string {
     .map((sheet) => {
       try {
         return [...sheet.cssRules].map((r) => r.cssText).join('\n')
-      } catch {
+      } catch (e) {
+        if (!(e instanceof DOMException)) throw e
         return ''
       }
     })

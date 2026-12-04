@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  errorText,
   getJson,
   isTrial,
   short,
@@ -37,6 +38,39 @@ function Pane({
 const LANGGRAPH_HINT =
   'The LangGraph lab is not answering. Start it with make demo, then reload. LangSmith mode needs LANGSMITH_API_KEY.'
 
+async function pull<T>(
+  url: string,
+  setLoading: (v: boolean) => void,
+  setError: (v: string | null) => void,
+  ok: (data: T) => void,
+  empty: () => void,
+) {
+  setLoading(true)
+  setError(null)
+  try {
+    ok(await getJson<T>(url))
+  } catch (e) {
+    setError(errorText(e))
+    empty()
+  } finally {
+    setLoading(false)
+  }
+}
+
+function Writes({ value }: { value: unknown }) {
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <details
+      onToggle={(e) => {
+        if (e.currentTarget.open && text === null) setText(JSON.stringify(value, null, 2))
+      }}
+    >
+      <summary>writes</summary>
+      {text !== null && <pre>{text}</pre>}
+    </details>
+  )
+}
+
 function Explorer() {
   const [teams, setTeams] = useState<Team[]>([])
   const [teamsLoading, setTeamsLoading] = useState(false)
@@ -55,45 +89,33 @@ function Explorer() {
   const [limit, setLimit] = useState<number>(50)
 
   const fetchRuns = useCallback(async (team: Team) => {
-    setRunsLoading(true)
-    setRunsError(null)
-    try {
-      const data = await getJson<TeamRun[]>(
-        `/api/runs?assistant_id=${encodeURIComponent(team.assistant_id)}&limit=100`,
-      )
-      setRuns(data)
-    } catch (e) {
-      setRunsError(e instanceof Error ? e.message : String(e))
-      setRuns([])
-    } finally {
-      setRunsLoading(false)
-    }
+    await pull<TeamRun[]>(
+      `/api/runs?assistant_id=${encodeURIComponent(team.assistant_id)}&limit=100`,
+      setRunsLoading,
+      setRunsError,
+      setRuns,
+      () => setRuns([]),
+    )
   }, [])
 
-  const fetchLogs = useCallback(
-    async (threadId: string, logLimit: number) => {
-      setLogsLoading(true)
-      setLogsError(null)
-      try {
-        const data = await getJson<RunLogs>(
-          `/api/logs?thread_id=${encodeURIComponent(threadId)}&limit=${logLimit}`,
-        )
+  const fetchLogs = useCallback(async (threadId: string, logLimit: number) => {
+    await pull<RunLogs>(
+      `/api/logs?thread_id=${encodeURIComponent(threadId)}&limit=${logLimit}`,
+      setLogsLoading,
+      setLogsError,
+      (data) => {
         setLogs(data)
         setRunFilter('all')
-      } catch (e) {
-        setLogsError(e instanceof Error ? e.message : String(e))
-        setLogs(null)
-      } finally {
-        setLogsLoading(false)
-      }
-    },
-    [],
-  )
+      },
+      () => setLogs(null),
+    )
+  }, [])
 
   const selectTeam = useCallback(
     (team: Team) => {
       setSelectedTeam(team)
       setSelectedThread(null)
+      setRuns([])
       setLogs(null)
       setLogsError(null)
       setRunFilter('all')
@@ -105,36 +127,33 @@ function Explorer() {
   const selectThread = useCallback(
     (threadId: string, logLimit: number) => {
       setSelectedThread(threadId)
+      setLogs(null)
       void fetchLogs(threadId, logLimit)
     },
     [fetchLogs],
   )
 
   const loadTeams = useCallback(async () => {
-    setTeamsLoading(true)
-    setTeamsError(null)
-    try {
-      const data = await getJson<Team[]>('/api/teams')
-      setTeams(data)
-      const first = data[0] ?? null
-      if (first) {
-        selectTeam(first)
-      } else {
-        setSelectedTeam(null)
-        setRuns([])
-      }
-    } catch (e) {
-      setTeamsError(e instanceof Error ? e.message : String(e))
-      setTeams([])
-    } finally {
-      setTeamsLoading(false)
-    }
+    await pull<Team[]>(
+      '/api/teams',
+      setTeamsLoading,
+      setTeamsError,
+      (data) => {
+        setTeams(data)
+        const first = data[0] ?? null
+        if (first) selectTeam(first)
+        else {
+          setSelectedTeam(null)
+          setRuns([])
+        }
+      },
+      () => setTeams([]),
+    )
   }, [selectTeam])
 
   // Initial dashboard load on mount. This is the only effect that sets
   // state; all subsequent loads are driven by click/change handlers.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-only initial fetch
     void loadTeams()
   }, [loadTeams])
 
@@ -330,12 +349,7 @@ function Explorer() {
                     {event.error && (
                       <div className="event-error-msg">{event.error}</div>
                     )}
-                    {event.writes != null && (
-                      <details>
-                        <summary>writes</summary>
-                        <pre>{JSON.stringify(event.writes, null, 2)}</pre>
-                      </details>
-                    )}
+                    {event.writes != null && <Writes value={event.writes} />}
                   </li>
                 ))}
               </ol>

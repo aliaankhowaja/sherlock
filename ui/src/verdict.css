@@ -147,13 +147,6 @@
   border: 1px solid var(--rule);
   background: var(--panel);
 }
-.gates figcaption {
-  font: 700 12px/1 sans-serif;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--mute);
-  margin-bottom: 10px;
-}
 .gates ol {
   display: flex;
   flex-wrap: wrap;

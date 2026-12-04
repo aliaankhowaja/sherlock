@@ -47,12 +47,12 @@ export interface NodeVerdict {
   reason: string
   sets: string[][]
   clues: string[]
-  /** Trial numbers that restored this node. Present on diagnosis nodes and graph verdicts. */
-  trials?: number[]
-  restore?: unknown
-  pruned?: string | null
-  tested?: boolean
-  on_path?: boolean
+  /** Trial numbers that restored this node. */
+  trials: number[]
+  restore: unknown
+  pruned: string | null
+  tested: boolean
+  on_path: boolean
 }
 
 export interface Summary {
@@ -142,7 +142,6 @@ export interface Artifact {
   other_sources?: { thread_id: string; status: string; minimal_sets: string[][]; reason_code: string | null }[]
   path_check?: { kept?: string[]; rejected?: Record<string, string> } | null
   intake?: { kind?: string; note?: string; expected?: string } | null
-  gates?: GateSummary
   gate_summary?: GateSummary
   /** Optional G1 scorer; scores only ordered the trials. Older artifacts carry a different shape here. */
   g1?: { scores?: { node: string; score: number | null }[] }
@@ -172,15 +171,21 @@ export interface DiagnosisList {
   invalid: { file: string; error: string }[]
 }
 
-export async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url)
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+/** Read a JSON body. A non-JSON error page becomes a status error, not a parse error. */
+export async function readJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => null)
   if (!res.ok) {
-    throw new Error(
-      typeof data?.error === 'string' ? data.error : `request failed: ${res.status}`,
-    )
+    throw new Error(typeof data?.error === 'string' ? data.error : `request failed: ${res.status}`)
   }
   return data as T
+}
+
+export async function getJson<T>(url: string): Promise<T> {
+  return readJson<T>(await fetch(url))
 }
 
 /** Threads Sherlock forks while testing a node set are its own trials, not runs of the user's team. */
@@ -204,8 +209,13 @@ export function when(iso: string | null | undefined): string {
   return m ? `${m[1]} ${m[2]}${/(Z|[+-]00:00)$/.test(iso) ? ' UTC' : ''}` : (iso ?? '')
 }
 
+/** First 8 and last 4 of a long id. Short ids are left whole. */
+export function clipId(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id
+}
+
 export function short(id: string | null): string {
-  return id ? (id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id) : '–'
+  return id ? clipId(id) : '–'
 }
 
 interface Loaded<T> {
@@ -224,15 +234,7 @@ export function useJson<T>(url: string | null) {
     let cancelled = false
     getJson<T>(url)
       .then((data) => !cancelled && setState({ url, data, error: null }))
-      .catch(
-        (e) =>
-          !cancelled &&
-          setState({
-            url,
-            data: null,
-            error: e instanceof Error ? e.message : String(e),
-          }),
-      )
+      .catch((e) => !cancelled && setState({ url, data: null, error: errorText(e) }))
     return () => {
       cancelled = true
     }

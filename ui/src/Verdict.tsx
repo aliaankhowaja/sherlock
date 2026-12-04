@@ -9,15 +9,18 @@ import Graph from './Graph'
 import { Glyph } from './Kv'
 import NodeCard from './NodeCard'
 import { downloadHtml, downloadJson } from './share'
+import { DIFFERS_BADGE, PRUNED_BADGE, STATUS_BADGE } from './layout'
 import { GLOSSARY, TRIAL_LABEL, trialWhy } from './terms'
 
-const TIP: Record<string, string> = {
+const gloss = (prefix: string) => GLOSSARY.find((g) => g.term.startsWith(prefix))?.meaning ?? ''
+
+const TIP = {
   pass: 'The check passed: the answer matched what a right answer must look like.',
   fail: 'The check failed: the answer was wrong.',
-  abstain: GLOSSARY[5].meaning,
-  minimal: GLOSSARY[4].meaning,
-  pruned: GLOSSARY[7].meaning,
-  restore: GLOSSARY[2].meaning,
+  abstain: gloss('Cannot say'),
+  minimal: gloss('Minimal set'),
+  pruned: gloss('Not tested'),
+  restore: gloss('Restore'),
 }
 
 function Term({ k, children }: { k: keyof typeof TIP; children: ReactNode }) {
@@ -89,17 +92,17 @@ export default function Verdict({ failed, onDiagnose, onReplay }: { failed: stri
         <p className="verdict-sub">{facts.join(' · ')}</p>
       </header>
       {fRun.error && <p className="error-line">{upstream(fRun.error)}</p>}
-      {(d.artifact.gates ?? d.artifact.gate_summary) && <Gates g={(d.artifact.gates ?? d.artifact.gate_summary)!} />}
+      {d.artifact.gate_summary && <Gates g={d.artifact.gate_summary} />}
       {graph.error && <p className="error-line">{upstream(graph.error)}</p>}
       {graph.data && <div className="verdict-graph">
         <Graph graph={graph.data} verdict diff={diff} selected={sel} onSelect={(n) => setSel(n === sel ? null : n)} />
         <ul className="legend" aria-label="Legend">
-          <li className="st-culprit"><Glyph name="bang" />must change</li>
-          <li className="st-cleared"><Glyph name="check" />not needed</li>
-          <li className="st-unverified"><Glyph name="dash" /><Term k="pruned">not tested</Term></li>
-          <li className="st-differs"><Glyph name="ring" />ran ok, ≠ output</li>
-          <li className="st-unverified"><Glyph name="ring" />not verified</li>
-          <li className="st-abstained"><Glyph name="question" />cannot say</li>
+          <li className="st-culprit"><Glyph name={STATUS_BADGE.culprit[0]} />{STATUS_BADGE.culprit[1]}</li>
+          <li className="st-cleared"><Glyph name={STATUS_BADGE.cleared[0]} />{STATUS_BADGE.cleared[1]}</li>
+          <li className="st-unverified"><Glyph name={PRUNED_BADGE[0]} /><Term k="pruned">{PRUNED_BADGE[1]}</Term></li>
+          <li className="st-differs"><Glyph name={DIFFERS_BADGE[0]} />{DIFFERS_BADGE[1]}</li>
+          <li className="st-unverified"><Glyph name={STATUS_BADGE.unverified[0]} />{STATUS_BADGE.unverified[1]}</li>
+          <li className="st-abstained"><Glyph name={STATUS_BADGE.abstained[0]} />{STATUS_BADGE.abstained[1]}</li>
         </ul>
       </div>}
       <Judgment check={d.artifact.check} run={fRun.data} />

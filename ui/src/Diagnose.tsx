@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { short, upstream, useJson, type Info } from './api'
-import type { GraphView, Job, JobEvent } from './model'
+import { errorText, short, upstream, useJson, type Info } from './api'
+import { clock, type GraphView, type Job, type JobEvent } from './model'
 import { startDiagnosis } from './jobs'
 import { Glyph } from './Kv'
 import { jobFrames } from './script'
@@ -10,27 +10,33 @@ import { buildCommand, setText } from './terms'
 type Item = { label: string; state: 'done' | 'now' | 'bad'; at?: number }
 
 /** The step checklist beside the live stage, straight from the job's progress events. */
+function ofKind<E extends JobEvent['event']>(job: Job, name: E) {
+  return job.events.filter((e): e is Extract<JobEvent, { event: E }> => e.event === name)
+}
+
 function checklist(job: Job): Item[] {
   const items: Item[] = []
-  const ev = (name: string) => job.events.filter((e) => e.event === name)
   const at = (e?: JobEvent) => e?.at_ms
   const s = (v: unknown) => String(v ?? '')
-  const check = ev('check')[0]
+  const check = ofKind(job, 'check')[0]
   if (check) items.push({ label: check.pass ? 'Already passes' : 'Failed its check', state: check.pass ? 'bad' : 'done', at: at(check) })
-  if (ev('sources')[0]) items.push({ label: 'Compared with known-good', state: 'done', at: at(ev('sources')[0]) })
-  const plan = ev('plan')[0]
-  if (plan) items.push({ label: `Planned ${(plan.candidates as string[]).length} to test, ${Object.keys(plan.pruned as object).length} pruned`, state: 'done', at: at(plan) })
-  for (const t of ev('trial_start')) {
-    const r = (t.restored as string[]).join(' + ')
-    const end = job.events.find((e) => e.event === 'trial' && e.n === t.n)
-    const fork = job.events.find((e) => e.event === 'fork' && e.at_ms >= t.at_ms && (!end || e.at_ms <= end.at_ms))
+  const sources = ofKind(job, 'sources')[0]
+  if (sources) items.push({ label: 'Compared with known-good', state: 'done', at: at(sources) })
+  const plan = ofKind(job, 'plan')[0]
+  if (plan) items.push({ label: `Planned ${(plan.candidates ?? []).length} to test, ${Object.keys(plan.pruned ?? {}).length} pruned`, state: 'done', at: at(plan) })
+  const trials = ofKind(job, 'trial')
+  const forks = ofKind(job, 'fork')
+  for (const t of ofKind(job, 'trial_start')) {
+    const r = (t.restored ?? []).join(' + ')
+    const end = trials.find((e) => e.n === t.n)
+    const fork = forks.find((e) => e.at_ms >= t.at_ms && (!end || e.at_ms <= end.at_ms))
     if (fork) items.push({ label: `Fork before ${s(fork.fork_node)}`, state: 'done', at: at(fork) })
     items.push(end
       ? { label: `Trial ${s(t.n)}: ${r} → ${s(end.verdict)}`, state: end.verdict === 'pass' ? 'done' : 'bad', at: at(end) }
       : { label: `Trial ${s(t.n)}: ${r}`, state: job.state === 'running' ? 'now' : 'bad', at: at(t) })
   }
-  const done = ev('done')[0]
-  if (done) items.push({ label: done.status === 'found' ? `Verdict: ${setText(done.minimal_sets as string[][])}` : 'Verdict: cannot say', state: 'done', at: at(done) })
+  const done = ofKind(job, 'done')[0]
+  if (done) items.push({ label: done.status === 'found' ? `Verdict: ${setText(done.minimal_sets ?? [])}` : 'Verdict: cannot say', state: 'done', at: at(done) })
   if (job.state === 'running' && !done && !items.some((i) => i.state === 'now')) items.push({ label: 'Working…', state: 'now' })
   if (job.state === 'failed') items.push({ label: job.error ?? 'The diagnosis stopped without a verdict', state: 'bad' })
   return items
@@ -73,7 +79,7 @@ export default function Diagnose(p: Props) {
     setError(null)
     startDiagnosis(p.info, p.team, p.failed, p.good)
       .then(p.onJob)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e) => setError(errorText(e)))
       .finally(() => setBusy(false))
   }
 
@@ -124,7 +130,7 @@ export default function Diagnose(p: Props) {
                 <li key={n} className={`ck-${i.state}`}>
                   <span className="ck-g"><Glyph name={GLYPH[i.state]} /></span>
                   <span>{i.label}</span>
-                  {i.at !== undefined && <span className="ck-t">{(i.at / 1000).toFixed(2)}s</span>}
+                  {i.at !== undefined && <span className="ck-t">{clock(i.at)}</span>}
                 </li>
               ))}
             </ol>

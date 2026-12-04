@@ -15,7 +15,7 @@ export default function Gates({ g }: { g: GateSummary }) {
   if (!steps.length) return null
   return (
     <figure className="gates" aria-label="How the gates narrowed it down">
-      <figcaption>How the search narrowed it down</figcaption>
+      <figcaption className="eyebrow">How the search narrowed it down</figcaption>
       <ol>
         {steps.map((s, i) => (
           <li key={i} title={s.why}>

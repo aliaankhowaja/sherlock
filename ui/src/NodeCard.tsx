@@ -1,5 +1,5 @@
-import type { GNode, RunStep } from './model'
-import { Glyph, Kv } from './Kv'
+import { nodeName, type GNode, type RunStep } from './model'
+import { Kv, RunError } from './Kv'
 import { STATUS_LABEL, plain } from './terms'
 
 const KIND_LABEL: Record<string, string> = {
@@ -12,6 +12,8 @@ const KIND_LABEL: Record<string, string> = {
 export default function NodeCard({ node, step, good, checkFailed, g1Score }: { node: GNode | undefined; step?: RunStep; good?: RunStep; checkFailed?: boolean; g1Score?: number | null }) {
   if (!node) return <p className="muted">Unknown node.</p>
   const v = node.verdict
+  const ranOk = !!step && !step.error
+  const outputDiffers = ranOk && !!good && !!step && JSON.stringify(good.output) !== JSON.stringify(step.output)
   return (
     <div className="card">
       <h4 className="card-head">
@@ -22,8 +24,8 @@ export default function NodeCard({ node, step, good, checkFailed, g1Score }: { n
         <div className={`card-verdict st-${node.status}`}>
           <b>{v?.pruned ? 'Not tested' : STATUS_LABEL[node.status]}</b>
           {node.reason && <p>{plain(node.reason)}</p>}
-          {!!v?.trials?.length && <p>Trials that restored it: {v.trials.map((n) => `#${n}`).join(', ')}.</p>}
-          {v && (v.tested != null || v.on_path != null) && (
+          {!!v?.trials.length && <p>Trials that restored it: {v.trials.map((n) => `#${n}`).join(', ')}.</p>}
+          {v && (
             <p className="muted small">
               {v.on_path ? 'On the recorded path.' : 'Off the recorded path.'}
               {v.tested ? ' Tested in a trial.' : ' Not tested in a trial.'}
@@ -57,22 +59,18 @@ export default function NodeCard({ node, step, good, checkFailed, g1Score }: { n
         {step?.input_from.length ? (
           <>
             <dt>Input came from</dt>
-            <dd>{step.input_from.map((s) => `${s.node === '__start__' ? 'run input' : s.node} (${s.keys.join(', ')})`).join('; ')}</dd>
+            <dd>{step.input_from.map((s) => `${nodeName(s.node)} (${s.keys.join(', ')})`).join('; ')}</dd>
           </>
         ) : null}
       </dl>
-      {step && !step.error && good && JSON.stringify(good.output) !== JSON.stringify(step.output) && (
-        <p className="ok-differs"><b>Output differs from the known-good run.</b></p>
-      )}
-      {step && !step.error && checkFailed && !(good && JSON.stringify(good.output) !== JSON.stringify(step.output)) && (
-        <p className="ok-differs"><b>Check failed downstream.</b></p>
-      )}
+      {outputDiffers && <p className="ok-differs"><b>Output differs from the known-good run.</b></p>}
+      {ranOk && checkFailed && !outputDiffers && <p className="ok-differs"><b>Check failed downstream.</b></p>}
       {step ? (
         <>
           <h5>Input in the failed run</h5>
           <Kv data={step.input} fresh={step.changed} />
           <h5>Output in the failed run</h5>
-          {step.error ? <p className="now-error"><Glyph name="cross" />{step.error}</p> : <Kv data={step.output} diff={good ? good.output : undefined} />}
+          {step.error ? <RunError text={step.error} /> : <Kv data={step.output} diff={good ? good.output : undefined} />}
         </>
       ) : (
         <p className="muted small">This node did not run in the recorded failed run.</p>

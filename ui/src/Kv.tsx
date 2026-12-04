@@ -1,5 +1,5 @@
 import type { Data, Frame } from './model'
-import { GLYPHS, value, type GlyphName } from './model'
+import { GLYPHS, nodeName, value, type GlyphName } from './model'
 
 /** Key/value chips. `fresh` keys (just handed over) are flagged; `only` limits the keys shown. */
 export function Kv({ data, fresh, only, diff }: { data: Data | null | undefined; fresh?: string[]; only?: string[]; diff?: Data | null }) {
@@ -36,7 +36,7 @@ export function Now({ frame, lastOut, lastIn }: { frame: Frame | null; lastOut: 
   }
   if (frame.phase === 'edge' && frame.edge) {
     const e = frame.edge
-    const from = e.source === '__start__' ? 'run input' : e.source
+    const from = nodeName(e.source)
     return (
       <div className="now">
         <h4 className="now-head"><span>{from}</span><span className="now-arrow">→</span><span>{e.target}</span></h4>
@@ -60,7 +60,7 @@ export function Now({ frame, lastOut, lastIn }: { frame: Frame | null; lastOut: 
         {frame.phase === 'out' && (
           <section className="now-io now-out">
             <h5>Output</h5>
-            {frame.error ? <p className="now-error"><Glyph name="cross" />{frame.error}</p> : <Kv data={frame.data} />}
+            {frame.error ? <RunError text={frame.error} /> : <Kv data={frame.data} />}
           </section>
         )}
       </div>
@@ -82,6 +82,10 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
       <path d={ICONS[name]} />
     </svg>
   )
+}
+
+export function RunError({ text }: { text: string }) {
+  return <p className="now-error"><Glyph name="cross" />{text}</p>
 }
 
 /** A status mark drawn in SVG; always paired with words by the caller. */
