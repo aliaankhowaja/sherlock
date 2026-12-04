@@ -5,9 +5,13 @@
 > **This is the live progress tracker.** Read it before starting work; update it before you stop.
 > Scope is set by [`spec.md`](spec.md), which governs. The status columns inside the spec are a 12 October snapshot — **live status lives here only.** Session rules (model, commits) are in [`../../AGENTS.md`](../../AGENTS.md).
 
-**Last updated:** 2026-11-10 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`
+**Last updated:** 2026-12-04 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`
 
-Public-trace conversion, phases 1–2, is on `main`. AEGIS test+val keeps 2,364 traces and Who&When Pro text keeps 2,668 (1,748 in the headline; 920 mathchat rows tagged `two_role`). `smolagents` and `alfagent` are dropped. The 5,032 traces are in [`../eval/public_traces/cases.jsonl.gz`](../eval/public_traces/cases.jsonl.gz); `gunzip -k` expands them. The Laya ordering run is done (2026-11-10, null result, [`../eval/public_traces/public_g1.md`](../eval/public_traces/public_g1.md) — details under Verified facts). Plan: [`public-trace-conversion.md`](public-trace-conversion.md).
+The web app in `ui/` was rebuilt on the same HTTP API (React + Vite). Welcome opens a saved verdict, a down lab is named instead of a blank page, and `npm run dev` proxies `/api` to port 3000. Production still needs `npm run build` before `sherlock serve`. On 2026-12-04 the unused screens and repeated helpers were removed. The design tokens in `ui/src/index.css` were not changed.
+
+Replay-corpus plan, revision 4, 2026-11-17, is on `main`. The public logs cannot host a replay test. The plan records a new team, one live model call per question, headline failures under replay, and gold by the same fork against the benchmark key. Note: [`replay-corpus-plan.md`](replay-corpus-plan.md).
+
+Public-trace conversion, phases 1–2, is on `main`. AEGIS test+val keeps 2,364 traces and Who&When Pro text keeps 2,668 (1,748 in the headline; 920 mathchat rows tagged `two_role`). `smolagents` and `alfagent` are dropped. The 5,032 traces are in [`../eval/public_traces/cases.jsonl.gz`](../eval/public_traces/cases.jsonl.gz); `gunzip -k` expands them. The same file is also on Kaggle at https://www.kaggle.com/datasets/ibraheemfarooq/sherlock-public-agent-traces . The Laya ordering run is done (2026-11-10, null result, [`../eval/public_traces/public_g1.md`](../eval/public_traces/public_g1.md) — details under Verified facts). Plan: [`public-trace-conversion.md`](public-trace-conversion.md).
 
 ## How to update this file
 
