@@ -128,7 +128,7 @@ export function place(g: GraphView, collapsed: Set<string>): Placed {
     x += colW + GAP
   }
   const back = edges.some((e) => e.back) ? 34 : 0
-  return { nodes, edges, boxes, groups, width: x - GAP + PAD, height: maxY + H + PAD + back }
+  return { nodes, edges, boxes, groups, width: Math.max(x - GAP + PAD, 2 * PAD), height: maxY + H + PAD + back }
 }
 
 /** SVG path for an edge, plus where its label goes. Back edges loop underneath. */

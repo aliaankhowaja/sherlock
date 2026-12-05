@@ -96,8 +96,13 @@ export default function Graph(p: GraphProps) {
     return () => ro.disconnect()
   }, [])
 
+  // the layout changes size, so a panned or zoomed view would be stale: refit
+  const regroup = (next: Set<string>) => {
+    setCollapsed(next)
+    setVb(null)
+  }
   const pick = (id: string) => {
-    if (id.startsWith('stage:')) setCollapsed((c) => new Set([...c].filter((x) => x !== id.slice(6))))
+    if (id.startsWith('stage:')) regroup(new Set([...collapsed].filter((x) => x !== id.slice(6))))
     else p.onSelect?.(id)
   }
   const keysOf = (s: string, t: string) => p.labels?.find((e) => e.source === s && e.target === t)?.keys
@@ -125,7 +130,7 @@ export default function Graph(p: GraphProps) {
               if (b) { setFollow(false); setVb(around(b, content, view.w, view.h)) }
             }} />
         )}
-        {L.groups.size > 0 && <button type="button" onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(L.groups.keys()))}>{collapsed.size ? 'Expand stages' : 'Group by stage'}</button>}
+        {L.groups.size > 0 && <button type="button" onClick={() => regroup(collapsed.size ? new Set() : new Set(L.groups.keys()))}>{collapsed.size ? 'Expand stages' : 'Group by stage'}</button>}
         {big && f !== undefined && <button type="button" aria-pressed={follow && !vb} onClick={() => { setVb(null); setFollow(true) }}>Follow</button>}
         <button type="button" aria-label="Zoom out" onClick={() => { setFollow(false); setVb(zoom(view, 1.25)) }}>−</button>
         <button type="button" aria-label="Zoom in" onClick={() => { setFollow(false); setVb(zoom(view, 0.8)) }}>+</button>
