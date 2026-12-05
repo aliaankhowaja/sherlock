@@ -44,3 +44,12 @@ def test_marked_wrong_without_any_check_yields_none_but_unmarked_still_errors(tm
     z.write_text("assert:\n  - {type: contains, value: ISO}\n")
     assert checks_for(read_intake(tmp_path, "T"), None).path == z.resolve()  # a check added later is picked up
     assert json.loads(intake_path(tmp_path, "T").read_text())["kind"] == "wrong"
+
+
+def test_an_expected_output_beats_the_team_check_and_keeps_its_output_key(tmp_path):
+    z = tmp_path / "z.yaml"
+    z.write_text("output_key: answer\nassert:\n  - {type: contains, value: ISO}\n")
+    rec = write_intake(tmp_path, "T", expected="right answer")
+    checks = checks_for(rec, str(z))
+    assert checks.output_key == "answer" and checks.assertions[0]["type"] == "equals"
+    assert checks_for(write_intake(tmp_path, "U"), str(z)).assertions[0]["type"] == "contains"  # plain "wrong": team check
