@@ -88,9 +88,11 @@ export interface FirstDifference {
   goodValue?: unknown
 }
 
-/** The first aligned step, in execution order, whose output differs or which exists in only one run. */
+/** The first aligned step, in execution order, whose output differs or which exists in only one run. The `__start__` input is not a step, and a passing run with no steps gives nothing to differ from. */
 export function firstDifference(pairs: Pair[]): FirstDifference | null {
-  const pair = pairs.find((p) => p.differs)
+  const steps = pairs.filter((p) => p.node !== '__start__')
+  if (!steps.some((p) => p.good)) return null
+  const pair = steps.find((p) => p.differs)
   if (!pair) return null
   const base = { pair, node: pair.node, occurrence: pair.occurrence, step: pairStep(pair) }
   if (!pair.good) return { ...base, where: 'only-failed' }

@@ -50,6 +50,13 @@ assert.deepEqual([only.node, only.where, only.key], ['b', 'only-good', undefined
 const inOnly = alignSteps(run(['a', { o: 1 }, { i: 1 }], ['b', { o: 1 }]), run(['a', { o: 1 }, { i: 2 }], ['b', { o: 5 }]))
 assert.equal(firstDifference(inOnly)!.node, 'b')
 
+// a passing run with no steps, or only the input, has nothing to differ from
+assert.equal(firstDifference(alignSteps(run(['a', { o: 1 }]), [])), null)
+assert.equal(firstDifference(alignSteps(run(['__start__', { q: 1 }], ['a', { o: 1 }]), run(['__start__', { q: 1 }]))), null)
+// the __start__ input is never the first difference
+const startDiff = firstDifference(alignSteps(run(['__start__', { q: 1 }], ['a', { o: 1 }]), run(['__start__', { q: 2 }], ['a', { o: 2 }])))!
+assert.equal(startDiff.node, 'a')
+
 // inlineDiff
 const text = (s: { text: string; changed: boolean }[]) => s.map((x) => (x.changed ? `[${x.text}]` : x.text)).join('')
 assert.deepEqual(inlineDiff('-200', '200'), { a: [{ text: '-', changed: true }, { text: '200', changed: false }], b: [{ text: '', changed: true }, { text: '200', changed: false }] })
