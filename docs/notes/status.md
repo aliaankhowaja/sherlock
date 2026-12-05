@@ -5,7 +5,18 @@
 > **This is the live progress tracker.** Read it before starting work; update it before you stop.
 > Scope is set by [`spec.md`](spec.md), which governs. The status columns inside the spec are a 12 October snapshot — **live status lives here only.** Session rules (model, commits) are in [`../../AGENTS.md`](../../AGENTS.md).
 
-**Last updated:** 2026-12-04 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`
+**Last updated:** 2026-12-06 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`; UX rebuild on `ux-redesign`
+
+**UX rebuild (branch `ux-redesign`, not merged).** The demo wizard is replaced by a run-first product. Plan and open team decisions: [`ux-redesign.md`](ux-redesign.md).
+- `/` is a list of runs, failures first. It is backed by the new `GET /api/runs/summary`.
+- `/runs/:id` reads top to bottom: what was expected and what the run gave, the cause in one sentence, one card per blamed agent showing its output against the passing run, then four tabs: Pipeline, Steps, Compare (with "first difference") and Proof.
+- `sherlock diagnoses show/list` prints the same sentences.
+- Known gaps:
+  - Compare still lists every downstream step that carries the same changed value.
+  - The Steps error view is untested; no demo run has an error step.
+  - Re-check, save-as-test, prompt and reply views, and fix suggestions are not built. They wait on the team decisions.
+- **Needs Ibraheem and Ali's OK before merge.** In `4a5110b`, a run's own intake record ("expected answer" or check) now wins over the team check passed with `-c`. Before, `-c` always won, so a run marked wrong that still passed the team check could never be diagnosed. This changes behaviour for CLI users who pass `-c`.
+- `tests/test_g1_laya.py::test_local_mode_uses_a_longer_default_total_timeout` fails on this machine even when run alone (`assert [] == [600000, 600000]`). This branch changes no Python, so the failure predates it.
 
 The web app in `ui/` was rebuilt on the same HTTP API (React + Vite). Welcome opens a saved verdict, a down lab is named instead of a blank page, and `npm run dev` proxies `/api` to port 3000. Production still needs `npm run build` before `sherlock serve`. On 2026-12-04 the unused screens and repeated helpers were removed. The design tokens in `ui/src/index.css` were not changed.
 
