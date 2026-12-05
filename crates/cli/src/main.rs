@@ -465,6 +465,8 @@ fn reason_phrase(code: &str) -> &str {
         "path_check_failed" => "no suspect matches the recorded path",
         "interrupt_unsupported" => "the run was interrupted",
         "sources_disagree" => "the passing runs disagree",
+        "budget_exhausted" => "the replay budget ran out first",
+        "no_candidates" => "no agent could be given different behaviour",
         other => other,
     }
 }
@@ -502,7 +504,9 @@ fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
 
 fn cause_sentence(s: &app_core::diagnosis::Summary) -> String {
     let mut text = match s.minimal_sets.as_slice() {
-        _ if s.status != "found" => format!("Cannot say: {}", plain(&s.reason)),
+        sets if s.status != "found" || sets.is_empty() => {
+            format!("Cannot say: {}", plain(&s.reason))
+        }
         [set] if set.len() == 1 => format!(
             "{} caused the failure. Restoring its behaviour from the passing run makes this run pass.",
             set[0]
@@ -613,6 +617,48 @@ mod tests {
     use super::*;
 
     const DEMO: &str = "../../harness/fixtures/sherlock-demo";
+
+    fn summary(status: &str, sets: &[&[&str]]) -> app_core::diagnosis::Summary {
+        app_core::diagnosis::Summary {
+            thread_id: "t".into(),
+            graph_id: None,
+            created: None,
+            status: status.into(),
+            reason_code: None,
+            reason: "the search found nothing".into(),
+            minimal_sets: sets
+                .iter()
+                .map(|s| s.iter().map(|n| n.to_string()).collect())
+                .collect(),
+            complete: true,
+            trials_used: None,
+            fewer_pct: None,
+        }
+    }
+
+    #[test]
+    fn a_found_diagnosis_with_no_fix_sets_cannot_say() {
+        assert_eq!(
+            cause_sentence(&summary("found", &[])),
+            "Cannot say: the search found nothing"
+        );
+        assert!(
+            cause_sentence(&summary("found", &[&["a"], &["b"]]))
+                .starts_with("There are 2 separate fixes")
+        );
+    }
+
+    #[test]
+    fn budget_and_candidate_reason_codes_read_plainly() {
+        assert_eq!(
+            reason_phrase("budget_exhausted"),
+            "the replay budget ran out first"
+        );
+        assert_eq!(
+            reason_phrase("no_candidates"),
+            "no agent could be given different behaviour"
+        );
+    }
 
     #[test]
     fn diagnoses_commands_parse() {
