@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { errorText, useJson, type Info } from './api'
 import { markWrong } from './jobs'
 
-/** The "This answer is wrong" button on a passed run: says this answer is wrong (and what it should have been) by writing intake. */
-export default function Wrong({ failed }: { failed: string }) {
+/** The "This answer is wrong" button on a passed or marked run: says this answer is wrong (and what it should have been) by writing intake. */
+export default function Wrong({ failed, onMarked }: { failed: string; onMarked: () => void }) {
   const info = useJson<Info>('/api/info')
   const [open, setOpen] = useState(false)
   const [expected, setExpected] = useState('')
@@ -11,7 +11,10 @@ export default function Wrong({ failed }: { failed: string }) {
   if (!info.data?.run?.enabled) return null
   const send = () =>
     markWrong(info.data!, failed, expected.trim())
-      .then(() => setMsg({ ok: true, text: 'Recorded: this run is marked wrong.' }))
+      .then(() => {
+        setMsg({ ok: true, text: 'Recorded: this run is marked wrong.' })
+        onMarked()
+      })
       .catch((e) => setMsg({ ok: false, text: errorText(e) }))
   return (
     <span className="wrong">

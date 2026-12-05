@@ -52,7 +52,7 @@ export default function Runs() {
     .sort(byFailureThenNewest)
   if (rows.length === 0) return <Empty />
 
-  const isFailure = (s: RunStatus) => s === 'failed' || s === 'crashed'
+  const isFailure = (s: RunStatus) => s === 'failed' || s === 'marked' || s === 'crashed'
   const filter: Filter = chosen ?? (rows.some((r) => isFailure(r.status)) ? 'failed' : 'all')
   const teamIds = [...new Set(rows.map((r) => r.run.assistant_id).filter((id): id is string => !!id))]
   const shown = rows.filter(

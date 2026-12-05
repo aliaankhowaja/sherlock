@@ -106,12 +106,12 @@ function RawEvents({ threadId }: { threadId: string }) {
 }
 
 /** Every step of the run in order, with timing. A step opens in a detail panel; raw events sit at the bottom. */
-export default function Steps({ d, fRun, gRun }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null }) {
+export default function Steps({ d, fRun, gRun, fError, gError }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null; fError: string | null; gError: string | null }) {
   const graph = useJson<GraphView>(`/api/diagnoses/${encodeURIComponent(d.summary.thread_id)}/graph`)
   const [filter, setFilter] = useState<Filter>('all')
   const [sel, setSel] = useState<number | null>(readStep)
   const panel = useRef<HTMLElement>(null)
-  if (!fRun) return <p className="muted">Loading the steps…</p>
+  if (!fRun) return fError ? <p className="error-line" role="alert">{fError}</p> : <p className="muted">Loading the steps…</p>
 
   const rows = rowsOf(fRun, gRun)
   const blamed = new Set(d.summary.minimal_sets.flat())
@@ -139,7 +139,7 @@ export default function Steps({ d, fRun, gRun }: { d: Diagnosis; fRun: StepsView
             </button>
           ))}
         </div>
-        {!gRun && <span className="muted small">No passing run to compare with.</span>}
+        {!gRun && <span className="muted small">{d.artifact.known_good_source?.thread_id ? (gError ?? 'Loading the passing run…') : 'No passing run to compare with.'}</span>}
       </div>
       <div className={`steps-layout${row ? ' has-panel' : ''}`}>
         <div className="steps-scroll">

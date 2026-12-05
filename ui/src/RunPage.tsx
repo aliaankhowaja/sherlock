@@ -9,7 +9,7 @@ import RunHeader, { ExportMenu } from './RunHeader'
 import { ago, statusOf, suggestedGood, type RunSummary } from './runs'
 import Wrong from './Wrong'
 
-/** A failed run with no diagnosis yet: one button, then progress, then the result. */
+/** A failed or marked-wrong run with no diagnosis yet: one button, then progress, then the result. */
 function FindCause({ run, all, onDone }: { run: RunSummary; all: RunSummary[]; onDone: () => void }) {
   const info = useJson<Info>('/api/info')
   const jobs = useJson<Job[]>('/api/jobs')
@@ -33,6 +33,8 @@ function FindCause({ run, all, onDone }: { run: RunSummary; all: RunSummary[]; o
   }
   const replays = job?.events.filter((e) => e.event === 'trial').length ?? 0
   const off = info.data && !info.data.run?.enabled
+  // A plain "wrong" mark names no answer to compare against: the team's check passed, so the search would end at "already passes".
+  const needsExpected = run.marked_wrong === 'wrong'
   return (
     <div className="cause find">
       {job?.state === 'running' ? (
@@ -40,9 +42,10 @@ function FindCause({ run, all, onDone }: { run: RunSummary; all: RunSummary[]; o
       ) : (
         <>
           <div className="find-action">
-            <button type="button" className="btn-primary" disabled={!good || !info.data?.run?.enabled} onClick={start}>Find the cause</button>
+            <button type="button" className="btn-primary" disabled={!good || !info.data?.run?.enabled || needsExpected} onClick={start}>Find the cause</button>
             {good && <span className="muted small">Compared with the <Link to={runPath(good.thread_id)}>passing run</Link> from <span title={when(good.created_at)}>{ago(good.created_at)}</span>.</span>}
           </div>
+          {needsExpected && <p className="muted">Sherlock needs to know what the answer should have said. Choose &quot;This answer is wrong&quot; again and type the expected answer.</p>}
           {!good && <p className="muted">No passing run of this team to compare with. Record one that passes, then reload.</p>}
           {off && <p className="muted">The button is off: start <code>sherlock serve</code> with <code>--project DIR</code>.</p>}
         </>
@@ -53,24 +56,35 @@ function FindCause({ run, all, onDone }: { run: RunSummary; all: RunSummary[]; o
   )
 }
 
+const DOWN = 'The live server is not answering, so the steps and the comparison are hidden.'
+
 export default function RunPage({ id }: { id: string }) {
   const diags = useJson<DiagnosisList>('/api/diagnoses')
   const runs = useJson<RunSummary[]>('/api/runs/summary')
   const teams = useJson<Team[]>('/api/teams')
-  const diagnosed = diags.data?.diagnoses.some((d) => d.thread_id === id) ?? false
-  const run = runs.data?.find((r) => r.thread_id === id)
-  const status = run ? statusOf(run, diagnosed) : diagnosed ? 'failed' : null
   const enc = encodeURIComponent(id)
+  const diagnosed = diags.data?.diagnoses.some((d) => d.thread_id === id) ?? false
+  const listed = runs.data?.find((r) => r.thread_id === id)
+  // A run older than the list's window is not in it: ask for that one run.
+  const older = useJson<RunSummary[]>(runs.data && !listed ? `/api/runs/summary?thread_id=${enc}` : null)
+  const run = listed ?? older.data?.[0]
+  const status = run ? statusOf(run, diagnosed) : diagnosed ? 'failed' : null
   const diag = useJson<Diagnosis>(diagnosed ? `/api/diagnoses/${enc}` : null)
   const goodId = diag.data?.artifact.known_good_source?.thread_id
-  const needSteps = status === 'failed' || status === 'crashed'
+  // A saved diagnosis is a local file: only the steps and the comparison need the live server.
+  const down = runs.error !== null
+  const needSteps = (status === 'failed' || status === 'marked' || status === 'crashed') && !down
   const fRun = useJson<StepsView>(needSteps ? `/api/runs/${enc}/steps` : null)
-  const gRun = useJson<StepsView>(goodId ? `/api/runs/${encodeURIComponent(goodId)}/steps` : null)
+  const gRun = useJson<StepsView>(goodId && !down ? `/api/runs/${encodeURIComponent(goodId)}/steps` : null)
   const report = useRef<HTMLDivElement>(null)
   const reloadDiagnoses = diags.reload
+  const marked = () => {
+    runs.reload()
+    older.reload()
+  }
 
-  const loading = diags.loading || runs.loading || (diagnosed && diag.loading)
-  const error = diags.error ?? runs.error ?? diag.error
+  const loading = diags.loading || runs.loading || older.loading || (diagnosed && diag.loading)
+  const error = diags.error ?? diag.error ?? (diagnosed ? null : (runs.error ?? older.error))
   let body
   if (loading) body = <p className="muted">Loading the run…</p>
   else if (error) body = <p className="error-line" role="alert">{upstream(error)}</p>
@@ -80,6 +94,7 @@ export default function RunPage({ id }: { id: string }) {
     const teamId = run?.assistant_id
     const team = teams.data?.find((t) => t.assistant_id === teamId)?.name ?? run?.graph_id ?? d?.summary.graph_id ?? 'Run'
     const failedChecks = d?.artifact.check?.results.filter((r) => !r.pass).map((r) => r.reason) ?? run?.failed ?? []
+    const stepsError = down ? DOWN : upstream(fRun.error)
     body = (
       <>
         <RunHeader
@@ -88,17 +103,19 @@ export default function RunPage({ id }: { id: string }) {
           status={status}
           reasons={failedChecks}
           steps={fRun.data}
-          stepsError={upstream(fRun.error)}
-          actions={d ? <ExportMenu d={d} report={report} /> : status === 'passed' ? <span data-noshare><Wrong failed={id} /></span> : null}
+          stepsError={stepsError}
+          actions={d ? <ExportMenu d={d} report={report} /> : status === 'passed' || status === 'marked' ? <span data-noshare><Wrong failed={id} onMarked={marked} /></span> : null}
         >
           {status === 'passed' && <p>This run passed its check.</p>}
+          {status === 'marked' && <p>You marked this run&apos;s answer as wrong.</p>}
           {status === 'crashed' && !d && <p>This run crashed before it gave an answer, so there is nothing to check.</p>}
           {status === 'unchecked' && <p>Sherlock has not checked this run: no check is set up for its team.</p>}
+          {down && d && <p className="muted" role="status">{DOWN} The saved diagnosis below still works.</p>}
         </RunHeader>
         {d ? (
-          <Diagnosed d={d} fRun={fRun.data} gRun={gRun.data} goodRun={runs.data?.find((r) => r.thread_id === goodId)} />
+          <Diagnosed d={d} fRun={fRun.data} gRun={gRun.data} fError={stepsError} gError={down ? DOWN : upstream(gRun.error)} goodRun={runs.data?.find((r) => r.thread_id === goodId)} />
         ) : (
-          status === 'failed' && run && <FindCause run={run} all={runs.data ?? []} onDone={reloadDiagnoses} />
+          (status === 'failed' || status === 'marked') && run && <FindCause run={run} all={runs.data ?? []} onDone={reloadDiagnoses} />
         )}
       </>
     )

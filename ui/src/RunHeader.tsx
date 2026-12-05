@@ -5,19 +5,19 @@ import { expectation } from './terms'
 import { STATUS_TAG, STATUS_TEXT, ago, questionOf, type RunStatus, type RunSummary } from './runs'
 import type { StepsView } from './model'
 
-/** The run's final output as text, or null when it gave none. */
-function outputText(run: StepsView): string | null {
-  const out = run.final_state.final_output ?? run.final_state.output
+/** The run's output as text, or null when it gave none. `key` is the state key the team's check reads; without it, `final_output` or `output`. */
+function outputText(run: StepsView, key: string | null | undefined): string | null {
+  const out = (key ? run.final_state[key] : undefined) ?? run.final_state.final_output ?? run.final_state.output
   if (out == null) return null
   return typeof out === 'string' ? out : JSON.stringify(out, null, 1)
 }
 
 /** What the run actually output, openly, cut short with a "Show all" toggle. */
-function Got({ run, error }: { run: StepsView | null; error: string | null }) {
+function Got({ run, error, outputKey }: { run: StepsView | null; error: string | null; outputKey?: string | null }) {
   const [all, setAll] = useState(false)
   if (error) return <p className="error-line">{error}</p>
   if (!run) return <p className="muted">Loading the output…</p>
-  const text = outputText(run)
+  const text = outputText(run, outputKey)
   const failedStep = run.steps.find((s) => s.error)
   if (text === null) {
     return <p className="eg-none">{failedStep ? <>The run gave no output. <span className="mono">{failedStep.node}</span> failed: <span className="mono">{failedStep.error}</span></> : 'The run gave no output.'}</p>
@@ -33,7 +33,7 @@ function Got({ run, error }: { run: StepsView | null; error: string | null }) {
 
 const SHOWN = 4
 
-function ExpectedGot({ reasons, run, error }: { reasons: string[]; run: StepsView | null; error: string | null }) {
+function ExpectedGot({ reasons, run, error, outputKey }: { reasons: string[]; run: StepsView | null; error: string | null; outputKey?: string | null }) {
   const [more, setMore] = useState(false)
   const rows = more ? reasons : reasons.slice(0, SHOWN)
   return (
@@ -58,7 +58,7 @@ function ExpectedGot({ reasons, run, error }: { reasons: string[]; run: StepsVie
       </div>
       <div>
         <h2 className="eyebrow">Got</h2>
-        <Got run={run} error={error} />
+        <Got run={run} error={error} outputKey={outputKey} />
       </div>
     </section>
   )
@@ -99,7 +99,7 @@ export default function RunHeader(p: {
         <span className="rh-actions">{p.actions}</span>
       </div>
       {question && <h1 className="rh-question" title={question}>{question}</h1>}
-      {(p.status === 'failed' || p.status === 'crashed') && <ExpectedGot reasons={p.reasons} run={p.steps} error={p.stepsError} />}
+      {(p.status === 'failed' || p.status === 'crashed') && <ExpectedGot reasons={p.reasons} run={p.steps} error={p.stepsError} outputKey={p.run?.output_key} />}
       {p.children}
     </header>
   )

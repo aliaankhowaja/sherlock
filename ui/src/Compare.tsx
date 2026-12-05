@@ -190,7 +190,10 @@ function CompareView({ d, fSteps, gSteps }: { d: Diagnosis; fSteps: StepsView['s
 }
 
 /** The failed run beside the passing run, aligned step by step, with the first difference called out. */
-export default function Compare({ d, fRun, gRun }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null }) {
+export default function Compare({ d, fRun, gRun, fError, gError }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null; fError: string | null; gError: string | null }) {
+  if (!d.artifact.known_good_source?.thread_id) return <p className="muted">There is no passing run to compare with.</p>
+  const error = fError ?? gError
+  if (error) return <p className="error-line" role="alert">{error}</p>
   if (!fRun || !gRun) return <p className="muted">Loading both runs…</p>
   return <CompareView d={d} fSteps={fRun.steps} gSteps={gRun.steps} />
 }

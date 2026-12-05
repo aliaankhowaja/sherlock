@@ -59,13 +59,13 @@ function CauseCard({ d, goodRun, first }: { d: Diagnosis; goodRun?: RunSummary; 
 }
 
 /** A diagnosed run: cause, one card per blamed agent, then the Pipeline and Proof tabs. */
-export default function Diagnosed({ d, fRun, gRun, goodRun }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null; goodRun?: RunSummary }) {
+export default function Diagnosed({ d, fRun, gRun, fError, gError, goodRun }: { d: Diagnosis; fRun: StepsView | null; gRun: StepsView | null; fError: string | null; gError: string | null; goodRun?: RunSummary }) {
   const blamed = [...new Set(d.summary.minimal_sets.flat())]
   const first = fRun && gRun ? firstDifference(alignSteps(fRun.steps, gRun.steps)) : null
   const tabs: TabDef[] = [
     { id: 'pipeline', label: 'Pipeline', render: () => <Pipeline d={d} fRun={fRun} gRun={gRun} /> },
-    { id: 'steps', label: 'Steps', render: () => <Steps d={d} fRun={fRun} gRun={gRun} /> },
-    { id: 'compare', label: 'Compare', render: () => <Compare d={d} fRun={fRun} gRun={gRun} /> },
+    { id: 'steps', label: 'Steps', render: () => <Steps d={d} fRun={fRun} gRun={gRun} fError={fError} gError={gError} /> },
+    { id: 'compare', label: 'Compare', render: () => <Compare d={d} fRun={fRun} gRun={gRun} fError={fError} gError={gError} /> },
     { id: 'proof', label: 'Proof', render: () => <Proof d={d} /> },
   ]
   return (

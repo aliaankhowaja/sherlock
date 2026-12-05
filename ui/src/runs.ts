@@ -10,19 +10,24 @@ export interface RunSummary {
   status: string | null
   input: Record<string, unknown>
   outcome: 'pass' | 'fail' | 'error' | 'no_output' | null
+  /** The state key the team's check reads, when the check ran. */
+  output_key: string | null
+  /** The intake kind when the engineer marked this run's answer wrong, else null. */
+  marked_wrong: 'wrong' | 'expected' | 'check' | null
   failed: string[]
 }
 
-export type RunStatus = 'failed' | 'passed' | 'crashed' | 'unchecked'
+export type RunStatus = 'failed' | 'marked' | 'passed' | 'crashed' | 'unchecked'
 
 export const STATUS_TEXT: Record<RunStatus, string> = {
   failed: 'Failed',
+  marked: 'Marked wrong',
   passed: 'Passed',
   crashed: 'Crashed',
   unchecked: 'Not checked',
 }
 
-export const STATUS_TAG: Record<RunStatus, string> = { failed: 'tag-fail', crashed: 'tag-fail', passed: 'tag-pass', unchecked: 'tag-unk' }
+export const STATUS_TAG: Record<RunStatus, string> = { failed: 'tag-fail', marked: 'tag-fail', crashed: 'tag-fail', passed: 'tag-pass', unchecked: 'tag-unk' }
 
 /** "5 min ago", "3 h ago", "2 d ago". Callers put the exact time in a `title`. */
 export function ago(iso: string | null | undefined): string {
@@ -35,11 +40,12 @@ export function ago(iso: string | null | undefined): string {
   return `${Math.floor(s / 86400)} d ago`
 }
 
-/** A diagnosed run failed its check, whatever the check run says. */
+/** A diagnosed run failed its check, whatever the check run says. A run marked wrong by the engineer is "marked" until its check fails. */
 export function statusOf(r: RunSummary, diagnosed: boolean): RunStatus {
   if (diagnosed || r.outcome === 'fail' || r.outcome === 'no_output') return 'failed'
-  if (r.outcome === 'pass') return 'passed'
   if (r.outcome === 'error' || r.status === 'error') return 'crashed'
+  if (r.marked_wrong) return 'marked'
+  if (r.outcome === 'pass') return 'passed'
   return 'unchecked'
 }
 
@@ -55,6 +61,7 @@ export function questionOf(r: RunSummary): string {
 /** The failed check in one line. */
 export function wentWrong(r: RunSummary, status: RunStatus): string {
   if (status === 'crashed') return 'The run crashed before it gave an answer'
+  if (status === 'marked') return 'You marked the answer as wrong'
   if (r.outcome === 'no_output') return 'The run finished without an answer'
   if (r.failed.length > 0) return r.failed.length > 1 ? `${r.failed[0]} (+${r.failed.length - 1} more)` : r.failed[0]
   return status === 'failed' ? 'Failed its check' : ''
@@ -62,7 +69,7 @@ export function wentWrong(r: RunSummary, status: RunStatus): string {
 
 /** Failures first, then newest first. */
 export function byFailureThenNewest(a: { status: RunStatus; run: RunSummary }, b: { status: RunStatus; run: RunSummary }): number {
-  const rank = (s: RunStatus) => (s === 'failed' || s === 'crashed' ? 0 : s === 'unchecked' ? 1 : 2)
+  const rank = (s: RunStatus) => (s === 'failed' || s === 'marked' || s === 'crashed' ? 0 : s === 'unchecked' ? 1 : 2)
   return rank(a.status) - rank(b.status) || (b.run.created_at ?? '').localeCompare(a.run.created_at ?? '')
 }
 
