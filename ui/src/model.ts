@@ -20,6 +20,8 @@ export interface RunStep {
   output: Data | null
   error: string | null
   duration_ms: number | null
+  started_at?: string | null
+  finished_at?: string | null
   log: string[]
 }
 

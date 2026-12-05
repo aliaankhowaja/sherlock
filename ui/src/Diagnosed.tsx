@@ -7,6 +7,7 @@ import Proof from './Proof'
 import { runPath } from './route'
 import { ago, type RunSummary } from './runs'
 import { stepOf } from './script'
+import Steps from './Steps'
 import Tabs, { type TabDef } from './Tabs'
 import { causeSentence } from './terms'
 
@@ -41,6 +42,7 @@ export default function Diagnosed({ d, fRun, gRun, goodRun }: { d: Diagnosis; fR
   const blamed = [...new Set(d.summary.minimal_sets.flat())]
   const tabs: TabDef[] = [
     { id: 'pipeline', label: 'Pipeline', render: () => <Pipeline d={d} fRun={fRun} gRun={gRun} /> },
+    { id: 'steps', label: 'Steps', render: () => <Steps d={d} fRun={fRun} gRun={gRun} /> },
     { id: 'proof', label: 'Proof', render: () => <Proof d={d} /> },
   ]
   return (
