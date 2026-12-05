@@ -193,24 +193,10 @@
 .legend .st-differs {
   color: var(--abstain);
 }
-.health.is-bad,
+
 .judgment.is-fail {
   border-left: 3px solid var(--abstain);
   padding-left: 0.8rem;
-}
-.health ul {
-  list-style: none;
-  padding: 0;
-}
-.health li {
-  display: flex;
-  gap: 0.6rem;
-  align-items: baseline;
-  padding: 0.25rem 0;
-}
-.health li span {
-  font-size: 0.85rem;
-  opacity: 0.75;
 }
 .judge-table {
   width: 100%;
@@ -230,12 +216,4 @@
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
-}
-
-.welcome-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 1.5rem;
-  margin-bottom: 0.8rem;
 }

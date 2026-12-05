@@ -136,15 +136,6 @@ export interface Frame {
   reset?: boolean
 }
 
-/** `k=v` summary in the same style as the server log lines. */
-export function brief(d: Data | null | undefined, max = 3): string {
-  if (!d) return 'nothing'
-  const keys = Object.keys(d)
-  const parts = keys.slice(0, max).map((k) => `${k}=${value(d[k], 36)}`)
-  if (keys.length > max) parts.push(`+${keys.length - max} more`)
-  return parts.join(', ') || 'nothing'
-}
-
 /** The run's own input is the start marker, not a team node. */
 export function nodeName(id: string): string {
   return id === '__start__' ? 'run input' : id

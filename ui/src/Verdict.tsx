@@ -50,7 +50,7 @@ const WHY_NOT: Record<string, string> = {
   cannot_attribute: 'a difference could not be tied to one node',
 }
 
-export default function Verdict({ failed, onDiagnose, onReplay }: { failed: string; onDiagnose: () => void; onReplay: () => void }) {
+export default function Verdict({ failed }: { failed: string }) {
   const id = encodeURIComponent(failed)
   const diag = useJson<Diagnosis>(failed ? `/api/diagnoses/${id}` : null)
   const graph = useJson<GraphView>(failed ? `/api/diagnoses/${id}/graph` : null)
@@ -67,7 +67,6 @@ export default function Verdict({ failed, onDiagnose, onReplay }: { failed: stri
     return (
       <div className="screen blank">
         <p className="lede">{missing ? `Run ${short(failed)} has no verdict yet.` : upstream(diag.error ?? 'The verdict did not load.')}</p>
-        <button type="button" className="btn-primary" onClick={onDiagnose}>Go to Diagnose</button>
       </div>
     )
   }
@@ -128,7 +127,6 @@ export default function Verdict({ failed, onDiagnose, onReplay }: { failed: stri
           <div className="actions" data-noshare>
             <button type="button" onClick={() => report.current && downloadHtml(report.current, d)}>Download report (HTML)</button>
             <button type="button" onClick={() => downloadJson(d)}>Download artifact (JSON)</button>
-            <button type="button" onClick={onReplay}>Replay the failed run</button>
             <Wrong failed={failed} />
           </div>
         </section>

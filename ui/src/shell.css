@@ -1,5 +1,5 @@
 .app {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 0 28px 64px;
 }
@@ -13,100 +13,9 @@
 }
 
 .brand {
-  display: flex;
-  flex-direction: column;
-  font: 700 22px/1 var(--display);
-  font-stretch: condensed;
-  letter-spacing: 0.22em;
+  font: 700 20px/1 var(--display);
   color: var(--ink);
   text-decoration: none;
-}
-.brand span {
-  margin-top: 6px;
-  font: 400 12px/1 var(--display);
-  letter-spacing: 0.08em;
-  color: var(--mute);
-}
-
-.stepper {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-}
-.stepper li + li {
-  border-left: 1px solid var(--rule);
-}
-.stepper button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
-  border: 0;
-  background: none;
-  font-size: 14px;
-  color: var(--mute);
-  cursor: pointer;
-  text-align: left;
-}
-.stepper button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-.stepper .step-n {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--rule);
-  font: 600 12px/1 var(--display);
-}
-.stepper .is-done button {
-  color: var(--ink);
-}
-.stepper .is-now button {
-  background: var(--ink);
-  color: var(--panel);
-}
-.stepper .is-now .step-n {
-  border-color: var(--panel);
-}
-.stepper button:not(:disabled):hover {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--signal);
-}
-.stepper .is-now button:hover {
-  color: var(--panel);
-}
-
-.advanced {
-  font-size: 13px;
-  color: var(--mute);
-}
-
-.nextline {
-  display: flex;
-  gap: 14px;
-  align-items: baseline;
-  margin: 0;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
-  font: italic 16px/1.45 var(--prose);
-}
-.nextline span {
-  flex: none;
-  font: 700 11px/1 var(--display);
-  font-style: normal;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--panel);
-  background: var(--signal);
-  padding: 4px 7px;
 }
 
 .main {
@@ -148,10 +57,6 @@
 .caption b {
   color: var(--ink);
 }
-.caption .diff-key {
-  color: var(--abstain);
-  font-family: var(--mono);
-}
 .small {
   font-size: 13px;
 }
@@ -168,8 +73,7 @@
   gap: 12px;
 }
 .actions button,
-.inspect-close,
-.seg button {
+.inspect-close {
   padding: 8px 14px;
   border: 1px solid var(--ink);
   background: var(--panel);
@@ -196,10 +100,6 @@
 .btn-primary:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-.btn-big {
-  font-size: 18px;
-  padding: 16px 30px !important;
 }
 
 .tag {
@@ -252,10 +152,6 @@
     flex-wrap: wrap;
     gap: 12px;
   }
-  .stepper {
-    order: 3;
-    flex-basis: 100%;
-  }
 }
 
 .glyph {
@@ -271,9 +167,6 @@
 }
 .glyph.g-dot {
   fill: currentColor;
-}
-.step-n .glyph {
-  margin: 0;
 }
 ::selection {
   background: var(--signal);

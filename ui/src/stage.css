@@ -72,26 +72,9 @@
   font: 12px var(--mono);
   color: var(--mute);
 }
-.seg {
-  display: inline-flex;
-}
-.seg button {
-  font-size: 13px;
-  padding: 6px 12px;
-  border-color: var(--rule);
-}
-.seg button + button {
-  border-left: 0;
-}
-.seg .is-on {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--panel);
-}
 
 /* the graticule: the graph sits on an instrument grid */
 .stage-graph,
-.preview,
 .verdict-graph {
   padding: 14px;
   background-color: #f2f4f1;

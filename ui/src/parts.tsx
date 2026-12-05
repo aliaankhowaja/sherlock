@@ -1,15 +1,6 @@
 import type { ReactNode } from 'react'
 import { navigate } from './route'
 
-export function ErrorBanner({ message, hint }: { message: string; hint?: string }) {
-  return (
-    <div className="banner banner-error" role="alert">
-      <div>{message}</div>
-      {hint && <div className="banner-hint">{hint}</div>}
-    </div>
-  )
-}
-
 /** In-app link: real href (so it can be copied or opened in a tab), no page reload on click. */
 export function Link({
   to,

@@ -1,4 +1,4 @@
-import type { Info, NodeStatus, Trial } from './api'
+import type { NodeStatus, Trial } from './api'
 
 /** Plain-language labels for the verified node statuses. The colour never says more than this. */
 export const STATUS_LABEL: Record<NodeStatus, string> = {
@@ -72,21 +72,6 @@ export const GLOSSARY: { term: string; meaning: string }[] = [
       'Skipped to save trials because it could not matter, for example it wrote the same output as the known-good run. Skipped is not the same as cleared.',
   },
 ]
-
-/** The exact terminal command for step 3, filled in from the picks (placeholders until picked). */
-export function buildCommand(info: Info | null, failed: string, good: string): string {
-  const url = info?.source === 'langgraph' ? info.url : 'http://127.0.0.1:2024'
-  const parts = [
-    'sherlock-rec diagnose',
-    `--thread-id ${failed || '<failed-run-id>'}`,
-    `--good-run ${good || '<known-good-run-id>'}`,
-    `--url ${url}`,
-  ]
-  if (info && info.sherlock_dir !== '.sherlock') {
-    parts.push(`--out ${info.sherlock_dir}`)
-  }
-  return parts.join(' ')
-}
 
 export function setText(sets: string[][]): string {
   return sets.map((s) => `{${s.join(' + ')}}`).join(' or ')

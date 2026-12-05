@@ -6,29 +6,6 @@ export interface Team {
   name: string | null
 }
 
-export interface TeamRun {
-  thread_id: string
-  status: string | null
-  assistant_id: string | null
-  created_at: string | null
-  metadata: unknown
-}
-
-export interface RunEvent {
-  checkpoint_id: string | null
-  step: number | null
-  node: string
-  writes: unknown
-  error: string | null
-  run_id: string | null
-  created_at: string | null
-}
-
-export interface RunLogs {
-  thread_id: string
-  events: RunEvent[]
-}
-
 export interface Info {
   source: 'langgraph' | 'langsmith'
   url: string
@@ -188,12 +165,6 @@ export async function getJson<T>(url: string): Promise<T> {
   return readJson<T>(await fetch(url))
 }
 
-/** Threads Sherlock forks while testing a node set are its own trials, not runs of the user's team. */
-export function isTrial(run: { metadata: unknown }): boolean {
-  const m = run.metadata as { sherlock_fork_of?: unknown } | null
-  return !!m && typeof m === 'object' && 'sherlock_fork_of' in m
-}
-
 /** A LangGraph or LangSmith failure, named as the upstream rather than a blank screen. */
 export function upstream(error: string | null): string | null {
   if (!error) return null
@@ -210,7 +181,7 @@ export function when(iso: string | null | undefined): string {
 }
 
 /** First 8 and last 4 of a long id. Short ids are left whole. */
-export function clipId(id: string): string {
+function clipId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id
 }
 
