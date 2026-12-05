@@ -1,11 +1,42 @@
 import type { GEdge, GlyphName, GNode, GraphView, Mark } from './model'
 import type { NodeStatus } from './api'
+import { STATUS_LABEL } from './terms'
 
 export const W = 148
-export const H = 54
-export const COL = 214
+export const H = 58
 export const ROW = 86
 export const PAD = 22
+/** Room between two columns for the edges and their labels. */
+const GAP = 80
+export const MAX_W = 224
+/** Name text size in graph units; the fit never lets it drop under MIN_PX on screen. */
+export const NAME_PX = 14
+export const KIND_PX = 11
+export const KIND_SPACE = 0.63
+export const BADGE_PX = 12
+export const TAG_PX = 11
+/** Space between the kind word and the status mark on a box's bottom row. */
+export const BADGE_GAP = 8
+export const MIN_PX = 11
+
+let ctx: CanvasRenderingContext2D | null | undefined
+/** Width of text in graph units, measured with the UI font; a rough per-letter guess where there is no canvas. */
+export function measure(text: string, px: number, weight = 600, spacing = 0): number {
+  if (ctx === undefined) ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
+  if (!ctx) return text.length * px * 0.6 + text.length * spacing
+  ctx.font = `${weight} ${px}px ${getComputedStyle(document.documentElement).getPropertyValue('--display') || 'sans-serif'}`
+  return ctx.measureText(text).width + text.length * spacing
+}
+
+/** The text cut with an ellipsis until it fits in `max` graph units. */
+export function clip(text: string, max: number, px: number, weight = 600, spacing = 0): string {
+  if (measure(text, px, weight, spacing) <= max) return text
+  let t = text
+  while (t.length > 1 && measure(`${t}…`, px, weight, spacing) > max) t = t.slice(0, -1)
+  return `${t.trimEnd()}…`
+}
+
+export const nameOf = (n: GNode) => (n.id.startsWith('stage:') ? n.id.slice(6) : n.id)
 
 export interface Box {
   x: number
@@ -73,23 +104,31 @@ export function place(g: GraphView, collapsed: Set<string>): Placed {
   const boxes = new Map<string, Box>()
   const byLayer = new Map<number, GNode[]>()
   for (const n of nodes) byLayer.set(n.layer, [...(byLayer.get(n.layer) ?? []), n])
+  // a box is as wide as its name, but never narrower than its kind and status word need
+  const words = [...Object.values(STATUS_LABEL), ...Object.values(MARK_BADGE).map((b) => b[1]), PRUNED_BADGE[1]]
+  const bottom = 10 + Math.max(...['CODE', 'TOOL', 'LLM'].map((k) => measure(k, KIND_PX, 600, KIND_SPACE))) + BADGE_GAP + 18 + Math.max(...words.map((t) => measure(t, BADGE_PX))) + 10
+  const tags = 8 + measure(CAUSE_TAG, TAG_PX, 700, 0.3) + 12 + 6 + measure(DIFFERS_BADGE[1], TAG_PX, 700, 0.3) + 12 + 8
+  const minW = Math.ceil(Math.max(W, bottom, tags))
+  const widthOf = (n: GNode) => (n.role !== 'node' ? 64 : Math.min(MAX_W, Math.max(minW, Math.ceil(measure(nameOf(n), NAME_PX, 700)) + 24)))
   let maxY = 0
-  for (const [layer, list] of byLayer) {
+  let x = PAD
+  for (const layer of [...byLayer.keys()].sort((a, b) => a - b)) {
+    const list = byLayer.get(layer) ?? []
     list.sort((a, b) => a.row - b.row)
+    const colW = Math.max(...list.map(widthOf))
     let prev = -Infinity
     for (const n of list) {
       const y = Math.max(PAD + n.row * ROW, prev + ROW)
       prev = y
-      const term = n.role !== 'node'
-      const w = term ? 64 : W
-      const h = term ? 26 : H
-      boxes.set(n.id, { x: PAD + layer * COL + (W - w) / 2, y: y + (H - h) / 2, w, h })
+      const w = widthOf(n)
+      const h = n.role !== 'node' ? 26 : H
+      boxes.set(n.id, { x: x + (colW - w) / 2, y: y + (H - h) / 2, w, h })
       maxY = Math.max(maxY, y)
     }
+    x += colW + GAP
   }
-  const maxL = Math.max(0, ...nodes.map((n) => n.layer))
   const back = edges.some((e) => e.back) ? 34 : 0
-  return { nodes, edges, boxes, groups, width: PAD * 2 + maxL * COL + W, height: maxY + H + PAD + back }
+  return { nodes, edges, boxes, groups, width: x - GAP + PAD, height: maxY + H + PAD + back }
 }
 
 /** SVG path for an edge, plus where its label goes. Back edges loop underneath. */
@@ -119,14 +158,15 @@ export const MARK_BADGE: Record<Mark, Badge> = {
 }
 
 export const STATUS_BADGE: Record<NodeStatus, Badge> = {
-  culprit: ['bang', 'must change'],
-  cleared: ['check', 'not needed'],
-  abstained: ['question', 'cannot say'],
-  unverified: ['ring', 'not verified'],
+  culprit: ['bang', STATUS_LABEL.culprit],
+  cleared: ['check', STATUS_LABEL.cleared],
+  abstained: ['question', STATUS_LABEL.abstained],
+  unverified: ['ring', STATUS_LABEL.unverified],
 }
 
-export const PRUNED_BADGE: Badge = ['dash', 'not tested']
-export const DIFFERS_BADGE: Badge = ['ring', 'ran ok, ≠ output']
+export const PRUNED_BADGE: Badge = ['dash', 'Not tested']
+export const DIFFERS_BADGE: Badge = ['ring', 'Output differs']
+export const CAUSE_TAG = 'cause'
 
 export function verdictBadge(n: GNode): Badge | null {
   if (!n.status) return null

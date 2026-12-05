@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DIFFERS_BADGE, MARK_BADGE, edgePath, place, verdictBadge, type Badge, type Box } from './layout'
-import { Minimap, NodeEl } from './GraphParts'
+import { MARK_BADGE, MIN_PX, NAME_PX, edgePath, place, verdictBadge, type Badge, type Box } from './layout'
+import { Legend, Minimap, NodeEl } from './GraphParts'
 import type { Frame, GraphView, HandOff, Mark } from './model'
 
 export interface GraphProps {
@@ -14,13 +14,18 @@ export interface GraphProps {
   relevant?: Set<string>
   selected?: string | null
   onSelect?: (id: string) => void
+  /** Draw the legend under the graph. Defaults to on for a verdict graph. */
+  legend?: boolean
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)))
-const around = (b: Box, c: Box, w = 1100, h = 470): Box => {
-  const vw = Math.min(c.w, w)
-  const vh = Math.min(c.h, h)
-  return { x: clamp(b.x + b.w / 2 - vw / 2, 0, c.w - vw), y: clamp(b.y + b.h / 2 - vh / 2, 0, c.h - vh), w: vw, h: vh }
+const short = (k: string, n: number) => (k.length > n ? `${k.slice(0, n - 1)}…` : k)
+const MAX_SCALE = 1.25
+const EDGE_PX = 12
+/** A window of size w by h centred on b, kept inside c (centred in c along an axis where it is larger). */
+const around = (b: Box, c: Box, w: number, h: number): Box => {
+  const at = (mid: number, len: number, whole: number) => (len >= whole ? (whole - len) / 2 : clamp(mid - len / 2, 0, whole - len))
+  return { x: at(b.x + b.w / 2, w, c.w), y: at(b.y + b.h / 2, h, c.h), w, h }
 }
 const zoom = (v: Box, f: number, px = v.x + v.w / 2, py = v.y + v.h / 2): Box => ({ x: px - (px - v.x) * f, y: py - (py - v.y) * f, w: v.w * f, h: v.h * f })
 
@@ -33,8 +38,10 @@ export default function Graph(p: GraphProps) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; v: Box } | null>(null)
   const L = useMemo(() => place(p.graph, collapsed), [p.graph, collapsed])
-  const big = L.nodes.length > 14 || L.width > 1500
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   const content: Box = { x: 0, y: 0, w: L.width, h: L.height }
+  // a graph whose names would fall under MIN_PX on screen when fitted whole is panned instead
+  const big = L.nodes.length > 14 || L.width > 1500 || (!!size && (size.w / L.width) * NAME_PX < MIN_PX)
   const stageOf = (id: string) => [...L.groups].find(([s, ids]) => collapsed.has(s) && ids.includes(id))?.[0]
   const boxOf = (id: string) => {
     const s = stageOf(id)
@@ -42,12 +49,24 @@ export default function Graph(p: GraphProps) {
   }
   const f = p.frame
   const focus = f?.node ? boxOf(f.node) : undefined
-  // a large team opens on a readable window: the verified nodes in a verdict, else the start of the run
-  const key = L.nodes.filter((n) => p.verdict && (n.status === 'culprit' || n.status === 'cleared')).map((n) => L.boxes.get(n.id)).filter((b): b is Box => !!b)
-  const kx = Math.min(...key.map((b) => b.x))
-  const ky = Math.min(...key.map((b) => b.y))
-  const home: Box = !big ? content : key.length ? around({ x: kx, y: ky, w: Math.max(...key.map((b) => b.x + b.w)) - kx, h: Math.max(...key.map((b) => b.y + b.h)) - ky }, content, Math.max(1300, Math.max(...key.map((b) => b.x + b.w)) - kx + 240)) : around({ x: 0, y: content.h / 2, w: 0, h: 0 }, content, 1300)
-  const view = vb ?? (big && follow && focus ? around(focus, content, 1300) : home)
+  // the first blamed node in a verdict: a panned view opens at the start, moved only as far as needed to show it
+  const key = L.nodes.filter((n) => p.verdict && (n.status === 'culprit')).map((n) => L.boxes.get(n.id)).filter((b): b is Box => !!b)
+  const keyBox: Box | undefined = key.sort((a, b) => a.x - b.x)[0]
+  // a window of the container's own shape, so nothing is letterboxed: whole graph centred if it fits, else the start (moved on to show `at`)
+  const windowAt = (s: number, at?: Box): Box => {
+    const w = size!.w / s
+    const h = size!.h / s
+    let x0 = at ? Math.max(0, at.x + at.w + 40 - w) : 0
+    // a left edge that would slice through a node moves to just after it, while `at` stays in view
+    for (const b of [...L.boxes.values()].sort((a, c) => a.x - c.x)) if (b.x < x0 && x0 < b.x + b.w && (!at || b.x + b.w + 12 < at.x)) x0 = b.x + b.w + 12
+    return { x: w >= content.w ? (content.w - w) / 2 : clamp(x0, 0, content.w - w), y: h >= content.h ? (content.h - h) / 2 : clamp(at ? at.y + at.h / 2 - h / 2 : 0, 0, content.h - h), w, h }
+  }
+  const sFit = size ? Math.min(size.w / content.w, size.h / content.h) : 1
+  const fitAll = size ? windowAt(Math.min(MAX_SCALE, sFit)) : content
+  // too wide to read when fitted whole: fit the height instead and pan sideways
+  const home: Box = !big || !size ? content : sFit * NAME_PX >= MIN_PX ? fitAll : windowAt(Math.min(MAX_SCALE, Math.max(size.h / content.h, MIN_PX / NAME_PX)), keyBox)
+  const view = vb ?? (big && follow && focus && size ? around(focus, content, home.w, home.h) : home)
+  const pxScale = size ? Math.min(size.w / view.w, size.h / view.h) : 1
   const q = query.trim().toLowerCase()
   const matches = new Set(q ? L.nodes.filter((n) => n.role === 'node' && n.id.toLowerCase().includes(q)).map((n) => n.id) : [])
 
@@ -69,6 +88,14 @@ export default function Graph(p: GraphProps) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [big])
 
+  useEffect(() => {
+    const el = svg.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const pick = (id: string) => {
     if (id.startsWith('stage:')) setCollapsed((c) => new Set([...c].filter((x) => x !== id.slice(6))))
     else p.onSelect?.(id)
@@ -84,7 +111,7 @@ export default function Graph(p: GraphProps) {
   }
   const toFit = () => {
     setFollow(false)
-    setVb(content)
+    setVb(big ? fitAll : null)
   }
 
   const active = f?.edge
@@ -95,7 +122,7 @@ export default function Graph(p: GraphProps) {
           <input type="search" placeholder="Find a node" aria-label="Find a node" value={query} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               const b = e.key === 'Enter' ? L.boxes.get([...matches][0] ?? '') : undefined
-              if (b) { setFollow(false); setVb(around(b, content)) }
+              if (b) { setFollow(false); setVb(around(b, content, view.w, view.h)) }
             }} />
         )}
         {L.groups.size > 0 && <button type="button" onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(L.groups.keys()))}>{collapsed.size ? 'Expand stages' : 'Group by stage'}</button>}
@@ -105,7 +132,7 @@ export default function Graph(p: GraphProps) {
         <button type="button" onClick={toFit}>Fit</button>
         {big && <button type="button" onClick={() => { setFollow(true); setVb(null) }}>Reset view</button>}
       </div>
-      <svg ref={svg} className={`graph${big ? ' graph-big' : ''}${view.w > 1500 ? ' is-far' : ''}`} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} style={big ? undefined : { maxWidth: L.width }} role="img" aria-label="Pipeline graph"
+      <svg ref={svg} className={`graph${big ? ' graph-big' : ''}${pxScale * NAME_PX < 8 ? ' is-far' : ''}${pxScale * EDGE_PX < 9 ? ' lo-edge' : ''}`} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} style={big ? { maxHeight: Math.ceil(L.height * MAX_SCALE) } : { maxWidth: L.width }} role="img" aria-label="Pipeline graph"
         onPointerDown={(e) => {
           if (!(e.target as Element).classList.contains('gbg')) return
           drag.current = { x: e.clientX, y: e.clientY, v: view }
@@ -143,7 +170,7 @@ export default function Graph(p: GraphProps) {
           const { d, mx, my } = edgePath(A, B, e.back)
           const on = !!active && boxOf(active.source) === A && boxOf(active.target) === B
           const keys = (on ? active?.keys : undefined) ?? keysOf(e.source, e.target)
-          const label = keys?.length ? (keys.length > 1 ? `${keys[0].slice(0, 8)} +${keys.length - 1}` : keys[0].slice(0, 11)) : ''
+          const label = keys?.length ? (keys.length > 1 ? `${short(keys[0], 9)} +${keys.length - 1}` : short(keys[0], 12)) : ''
           return (
             <g key={i} className={`ge${on ? ' is-on' : ''}${e.conditional ? ' is-cond' : ''}`}>
               <path d={d} pathLength={100} markerEnd="url(#arrow)" />
@@ -158,11 +185,13 @@ export default function Graph(p: GraphProps) {
           const mark = p.marks?.[n.id]
           const isFocus = !!f?.node && boxOf(f.node) === b
           const badge: Badge | null = p.verdict && n.status ? verdictBadge(n) : isFocus && f?.phase === 'in' ? ['dot', 'running'] : isFocus && f?.phase === 'edge' ? ['arrow', 'receiving'] : mark ? MARK_BADGE[mark] : null
-          const okButDiffers = !!p.diff?.has(n.id) && !!badge && ['check', 'ring', 'dash'].includes(badge[0])
-          return <NodeEl key={n.id} n={n} b={b} cls={classOf(n.id)} badge={okButDiffers ? DIFFERS_BADGE : badge} diff={!!p.diff?.has(n.id)} onSelect={pick} />
+          return <NodeEl key={n.id} n={n} b={b} cls={classOf(n.id)} badge={badge} diff={!!p.diff?.has(n.id)} cause={!!p.verdict && n.status === 'culprit'} onSelect={pick} />
         })}
       </svg>
-      {big && <Minimap boxes={L.boxes} classOf={classOf} width={L.width} height={L.height} view={view} onJump={(x, y) => { setFollow(false); setVb(around({ x, y, w: 0, h: 0 }, content, view.w, view.h)) }} />}
+      <div className="gfoot">
+        {(p.legend ?? p.verdict) && <Legend nodes={L.nodes} diff={!!p.diff?.size} />}
+        {big && <Minimap boxes={L.boxes} classOf={classOf} width={L.width} height={L.height} view={view} onJump={(x, y) => { setFollow(false); setVb(around({ x, y, w: 0, h: 0 }, content, view.w, view.h)) }} />}
+      </div>
     </div>
   )
 }
