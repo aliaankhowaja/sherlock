@@ -415,14 +415,61 @@ fn render_json(value: &impl serde::Serialize) -> anyhow::Result<String> {
     Ok(serde_json::to_string_pretty(value)?)
 }
 
+/// Sets are alternatives ("or"); nodes inside one set are needed together ("+").
 fn set_text(sets: &[Vec<String>]) -> String {
     sets.iter()
-        .map(|s| format!("{{{}}}", s.join(", ")))
+        .map(|s| s.join(" + "))
         .collect::<Vec<_>>()
-        .join(" and ")
+        .join(" or ")
 }
 
-/// One line per diagnosis: the verdict in words, not a bare status.
+/// Drop internal spec references like `(FR-K1)`, as `plain()` does in ui/src/terms.ts.
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find('(') {
+        let inner = &rest[i + 1..];
+        let spec = inner.find(')').filter(|&j| {
+            let body = &inner[..j];
+            body.strip_prefix("FR-").is_some_and(|t| {
+                t.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || " ,-".contains(c))
+            }) || body
+                .strip_prefix("spec ")
+                .is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit() || c == '.'))
+        });
+        match spec {
+            Some(j) => {
+                out.push_str(rest[..i].trim_end());
+                rest = &inner[j + 1..];
+            }
+            None => {
+                out.push_str(&rest[..=i]);
+                rest = inner;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.replace("to known-good", "to the passing run")
+        .replace("known-good", "passing-run")
+}
+
+/// Short phrases for the engine's internal reason codes; unknown codes pass through.
+fn reason_phrase(code: &str) -> &str {
+    match code {
+        "unrecorded_call" => "a call was not recorded",
+        "no_known_good" => "no passing run to compare with",
+        "no_history" => "no saved history for this run",
+        "no_check" => "no pass/fail check",
+        "already_passes" => "this run already passes",
+        "path_check_failed" => "no suspect matches the recorded path",
+        "interrupt_unsupported" => "the run was interrupted",
+        "sources_disagree" => "the passing runs disagree",
+        other => other,
+    }
+}
+
+/// One line per diagnosis: the cause in words, not a bare status.
 fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     let mut out = String::new();
     if list.diagnoses.is_empty() {
@@ -433,11 +480,11 @@ fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     }
     for d in &list.diagnoses {
         let verdict = if d.status == "found" {
-            format!("culprit set {}", set_text(&d.minimal_sets))
+            format!("cause: {}", set_text(&d.minimal_sets))
         } else {
             format!(
                 "cannot say ({})",
-                d.reason_code.as_deref().unwrap_or("abstain")
+                reason_phrase(d.reason_code.as_deref().unwrap_or("abstain"))
             )
         };
         out.push_str(&format!(
@@ -453,56 +500,110 @@ fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     out
 }
 
+fn cause_sentence(s: &app_core::diagnosis::Summary) -> String {
+    let mut text = match s.minimal_sets.as_slice() {
+        _ if s.status != "found" => format!("Cannot say: {}", plain(&s.reason)),
+        [set] if set.len() == 1 => format!(
+            "{} caused the failure. Restoring its behaviour from the passing run makes this run pass.",
+            set[0]
+        ),
+        [set] if set.len() == 2 => format!(
+            "{} and {} both caused the failure. If both of them had behaved as in the passing run, this run would pass; either one alone is not enough.",
+            set[0], set[1]
+        ),
+        [set] => format!(
+            "{} and {} all caused the failure. If all of them had behaved as in the passing run, this run would pass; any one alone is not enough.",
+            set[..set.len() - 1].join(", "),
+            set[set.len() - 1]
+        ),
+        sets => format!(
+            "There are {} separate fixes; any one of them makes this run pass: {}.",
+            sets.len(),
+            sets.iter()
+                .map(|s| format!("restore {}", s.join(" + ")))
+                .collect::<Vec<_>>()
+                .join("; or ")
+        ),
+    };
+    if s.status == "found" && !s.complete {
+        text.push_str(" The search was incomplete, so there may be more.");
+    }
+    text
+}
+
+/// Wording for a group of `n` untested nodes sharing one reason.
+fn group_line(n: usize, reason: &str) -> String {
+    let reason = reason.replace(", so it is not tested", "");
+    if n == 1 {
+        return format!("1 other node {reason}.");
+    }
+    let reason = reason
+        .replace("it wrote", "they wrote")
+        .replace("restoring it", "restoring them")
+        .replace("its passing-run behaviour", "their passing-run behaviour");
+    format!("{n} other nodes {reason}.")
+}
+
 fn render_diagnosis(d: &app_core::diagnosis::Diagnosis) -> String {
     use app_core::diagnosis::NodeStatus;
     let s = &d.summary;
-    let mut out = format!("Run {}\n", s.thread_id);
-    if s.status == "found" {
-        out.push_str(&format!(
-            "Verdict: restoring {} to known-good makes the run pass{}.\n",
-            set_text(&s.minimal_sets),
-            if s.complete {
-                ""
-            } else {
-                " (search incomplete)"
-            }
-        ));
-    } else {
-        out.push_str(&format!("Verdict: cannot say. {}\n", s.reason));
+    let trials = d.artifact["trials"].as_array();
+    let mut out = format!("{}\n\n", cause_sentence(s));
+    let replays = s
+        .trials_used
+        .unwrap_or_else(|| trials.map_or(0, |t| t.len() as u64));
+    out.push_str(&format!(
+        "{} {replays} {}",
+        if s.status == "found" {
+            "Proven by"
+        } else {
+            "Tried"
+        },
+        if replays == 1 { "replay" } else { "replays" }
+    ));
+    if let Some(id) = d.artifact["known_good_source"]["thread_id"].as_str() {
+        out.push_str(&format!(" · compared with passing run {id}"));
     }
-    if let (Some(used), Some(fewer)) = (s.trials_used, s.fewer_pct) {
-        out.push_str(&format!(
-            "Trials: {used} ({fewer}% fewer than trying every subset)\n"
-        ));
+    out.push('\n');
+    for n in d.nodes.iter().filter(|n| n.status == NodeStatus::Culprit) {
+        out.push_str(&format!("  {}  {}\n", n.node, plain(&n.reason)));
     }
-    out.push_str("\nNodes (verified status only):\n");
-    for n in &d.nodes {
-        let label = match n.status {
-            NodeStatus::Culprit => "CULPRIT   ",
-            NodeStatus::Cleared => "cleared   ",
-            NodeStatus::Unverified => "unverified",
-            NodeStatus::Abstained => "cannot say",
-        };
-        out.push_str(&format!("  {label}  {}  {}\n", n.node, n.reason));
-    }
-    if let Some(trials) = d.artifact["trials"].as_array() {
-        out.push_str("\nTrial log:\n");
+    if let Some(trials) = trials {
+        out.push_str("\nReplays:\n");
         for t in trials {
-            out.push_str(&format!(
-                "  #{} restore {{{}}} -> {}: {}\n",
-                t["n"],
-                t["restored"]
-                    .as_array()
-                    .map(|a| a
-                        .iter()
-                        .filter_map(|v| v.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", "))
-                    .unwrap_or_default(),
-                t["label"].as_str().unwrap_or("?"),
-                t["reason"].as_str().unwrap_or("")
-            ));
+            let restored = t["restored"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>())
+                .unwrap_or_default()
+                .join(" + ");
+            let label = match t["label"].as_str() {
+                Some("fixes") => "fixes the run",
+                Some("partly_helps") => "partly helps",
+                Some("does_not_help") => "does not help",
+                Some("cannot_say") => "cannot say",
+                Some(other) => other,
+                None => "?",
+            };
+            out.push_str(&format!("  #{} restored {restored} → {label}\n", t["n"]));
         }
+    }
+    let mut groups: Vec<(String, usize)> = Vec::new();
+    for n in d
+        .nodes
+        .iter()
+        .filter(|n| !matches!(n.status, NodeStatus::Culprit | NodeStatus::Abstained))
+    {
+        let reason = plain(&n.reason);
+        match groups.iter_mut().find(|(r, _)| *r == reason) {
+            Some(g) => g.1 += 1,
+            None => groups.push((reason, 1)),
+        }
+    }
+    if !groups.is_empty() {
+        out.push('\n');
+    }
+    for (reason, n) in groups {
+        out.push_str(&format!("{}\n", group_line(n, &reason)));
     }
     out
 }
@@ -570,47 +671,82 @@ mod tests {
     fn list_text_says_the_verdict_and_the_empty_state_says_what_to_run() {
         let list = app_core::diagnosis::DiagnosisStore::new(DEMO).list();
         let text = render_diagnosis_list(&list);
+        assert!(text.contains("cause: retriever + extractor"), "{text}");
+        assert!(text.contains("cause: writer"), "{text}");
+        assert!(!text.contains(" and {"), "{text}");
         assert!(
-            text.contains("culprit set {retriever, extractor}"),
+            text.contains("cannot say (no passing run to compare with)"),
             "{text}"
         );
-        assert!(text.contains("culprit set {writer}"), "{text}");
-        assert!(text.contains("cannot say (no_known_good)"), "{text}");
         let empty = app_core::diagnosis::DiagnosisStore::new("nowhere").list();
         let text = render_diagnosis_list(&empty);
         assert!(text.contains("No diagnoses") && text.contains("sherlock-rec diagnose"));
     }
 
+    fn show(pred: impl Fn(&app_core::diagnosis::Summary) -> bool) -> String {
+        let store = app_core::diagnosis::DiagnosisStore::new(DEMO);
+        let list = store.list();
+        let id = &list.diagnoses.iter().find(|d| pred(d)).unwrap().thread_id;
+        render_diagnosis(&store.get(id).unwrap())
+    }
+
     #[test]
-    fn show_text_has_verdict_verified_nodes_and_trial_log() {
-        let list = app_core::diagnosis::DiagnosisStore::new(DEMO).list();
-        let id = &list
-            .diagnoses
-            .iter()
-            .find(|d| d.minimal_sets.iter().any(|s| s.len() == 2))
-            .unwrap()
-            .thread_id;
-        let d = app_core::diagnosis::DiagnosisStore::new(DEMO)
-            .get(id)
-            .unwrap();
-        let text = render_diagnosis(&d);
-        assert!(text.contains("restoring {retriever, extractor} to known-good makes the run pass"));
-        assert!(text.contains("CULPRIT") && text.contains("unverified"));
-        assert!(text.contains("Trial log:") && text.contains("#3"));
+    fn show_text_joint_cause_first_then_replays() {
+        let text = show(|d| d.minimal_sets.iter().any(|s| s.len() == 2));
         assert!(
-            !text.contains("cleared"),
-            "pruned nodes must not be cleared: {text}"
+            text.starts_with("retriever and extractor both caused the failure."),
+            "{text}"
         );
-        let abstain = list
-            .diagnoses
-            .iter()
-            .find(|d| d.status == "abstain")
-            .unwrap();
-        let d = app_core::diagnosis::DiagnosisStore::new(DEMO)
-            .get(&abstain.thread_id)
-            .unwrap();
-        let text = render_diagnosis(&d);
-        assert!(text.contains("Verdict: cannot say.") && !text.contains("CULPRIT"));
+        assert!(text.contains("either one alone is not enough"), "{text}");
+        assert!(text.contains("Proven by 3 replays"), "{text}");
+        assert!(
+            text.contains("Replays:") && text.contains("#3 restored"),
+            "{text}"
+        );
+        assert!(text.contains(" + ") && text.contains("→"), "{text}");
+        assert!(
+            !text.contains("fewer than") && !text.contains("FR-"),
+            "{text}"
+        );
+        assert!(!text.contains("known-good"), "{text}");
+    }
+
+    #[test]
+    fn show_text_single_and_alternatives() {
+        let text = show(|d| d.minimal_sets.len() == 1 && d.minimal_sets[0].len() == 1);
+        assert!(
+            text.contains(" caused the failure. Restoring its behaviour from the passing run makes this run pass."),
+            "{text}"
+        );
+        let raw = r#"{"schema":1,"thread_id":"t","status":"found","complete":true,
+            "minimal_sets":[["a"],["b","c"]],"trials":[]}"#;
+        let text = render_diagnosis(&app_core::diagnosis::parse_artifact(raw).unwrap());
+        assert!(text.starts_with("There are 2 separate fixes; any one of them makes this run pass: restore a; or restore b + c."), "{text}");
+    }
+
+    #[test]
+    fn show_text_cannot_say() {
+        let text = show(|d| d.status == "abstain");
+        assert!(text.starts_with("Cannot say: "), "{text}");
+        assert!(
+            text.contains("Tried ") && !text.contains("caused the failure"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn plain_strips_spec_references_and_groups_read_naturally() {
+        assert_eq!(
+            plain("not tested: same output (FR-K1) ok (spec 4.2 x) (keep)"),
+            "not tested: same output ok (keep)"
+        );
+        assert_eq!(
+            group_line(
+                28,
+                "not tested: it wrote the same output as the passing run, so it is not tested"
+            ),
+            "28 other nodes not tested: they wrote the same output as the passing run."
+        );
     }
 
     fn parse(args: &[&str]) -> Cli {
