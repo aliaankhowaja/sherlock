@@ -9,9 +9,9 @@ use axum::{
 };
 use std::sync::Arc;
 
-type Transport = Arc<dyn LangGraphTransport + Send + Sync>;
+pub(crate) type Transport = Arc<dyn LangGraphTransport + Send + Sync>;
 
-fn langgraph(state: &AppState) -> Result<Transport, ApiError> {
+pub(crate) fn langgraph(state: &AppState) -> Result<Transport, ApiError> {
     match &state.upstream {
         Upstream::LangGraph(t) => Ok(t.clone()),
         Upstream::LangSmith(_) => Err(ApiError::bad_request(

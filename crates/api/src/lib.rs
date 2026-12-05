@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 mod run;
 mod spawn;
+mod summary;
 mod views;
 
 pub use app_core::runner::Project;
@@ -545,6 +546,7 @@ pub fn build_router(state: AppState) -> axum::Router {
             "/api/diagnoses/{thread_id}/graph",
             get(views::diagnosis_graph),
         )
+        .route("/api/runs/summary", get(summary::run_summaries))
         .route("/api/runs/{thread_id}/steps", get(views::run_steps))
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))
