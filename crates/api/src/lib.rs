@@ -347,6 +347,13 @@ impl ApiError {
         }
     }
 
+    fn not_found(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::NOT_FOUND,
+            message: message.into(),
+        }
+    }
+
     fn bad_gateway(err: anyhow::Error) -> Self {
         Self {
             status: StatusCode::BAD_GATEWAY,

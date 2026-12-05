@@ -215,15 +215,21 @@ impl Project {
         Ok(argv)
     }
 
-    /// `sherlock-rec outcomes` for one team: which runs pass or fail the check.
-    pub fn outcomes_argv(&self, graph_id: &str) -> Result<Vec<String>, String> {
+    /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
+    /// or only `thread_id` (any age) when given.
+    pub fn outcomes_argv(
+        &self,
+        graph_id: &str,
+        limit: u32,
+        thread_id: Option<&str>,
+    ) -> Result<Vec<String>, String> {
         if !id_ok(graph_id) {
             return Err("the team's graph id cannot name a check file".into());
         }
         let check = self
             .check_file(graph_id)
             .ok_or_else(|| format!("no check for {graph_id}"))?;
-        Ok([
+        let mut argv: Vec<String> = [
             self.program.as_str(),
             "outcomes",
             "--graph-id",
@@ -232,10 +238,16 @@ impl Project {
             &path_str(&check),
             "--url",
             &self.langgraph_url,
+            "--limit",
+            &limit.to_string(),
         ]
         .iter()
         .map(|s| s.to_string())
-        .collect())
+        .collect();
+        if let Some(id) = thread_id {
+            argv.extend(["--thread-id".to_string(), id.to_string()]);
+        }
+        Ok(argv)
     }
 }
 

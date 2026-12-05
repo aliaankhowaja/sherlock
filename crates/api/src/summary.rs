@@ -1,6 +1,7 @@
 //! `GET /api/runs/summary`: one row per run for the runs list, in one request. Joins what the UI
 //! would otherwise fetch per run: the run's input (history step -1) and, when the run button is on,
 //! pass/fail against the team's check (`sherlock-rec outcomes`, one process per team).
+//! `thread_id=` returns just that run, whatever its age, for a run page opened by URL.
 
 use crate::views::langgraph;
 use crate::{ApiError, AppState, fetch_runs};
@@ -12,6 +13,12 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// How many history calls run at once when loading run inputs.
+const INPUT_WORKERS: usize = 8;
 
 fn default_limit() -> u32 {
     200
@@ -20,6 +27,7 @@ fn default_limit() -> u32 {
 #[derive(Deserialize)]
 pub(crate) struct SummaryParams {
     assistant_id: Option<String>,
+    thread_id: Option<String>,
     #[serde(default = "default_limit")]
     limit: u32,
 }
@@ -34,6 +42,10 @@ pub struct RunSummary {
     status: Option<String>,
     input: Map<String, Value>,
     outcome: Option<String>,
+    /// The state key the team's check reads; the run page shows that key as the answer.
+    output_key: Option<String>,
+    /// How the engineer marked the run wrong (intake kind: "wrong" | "expected" | "check"); null when not marked.
+    marked_wrong: Option<String>,
     failed: Vec<String>,
 }
 
@@ -41,6 +53,7 @@ pub struct RunSummary {
 struct Outcome {
     thread_id: String,
     outcome: String,
+    output_key: Option<String>,
     #[serde(default)]
     failed: Vec<String>,
 }
@@ -64,6 +77,21 @@ fn input_of(
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The `kind` of the run's intake record (`<sherlock_dir>/intake/<thread_id>.json`), if it was marked wrong.
+fn marked_wrong_of(sherlock_dir: &Path, thread_id: &str) -> Option<String> {
+    if !app_core::runner::id_ok(thread_id) {
+        return None;
+    }
+    let text = std::fs::read_to_string(
+        sherlock_dir
+            .join("intake")
+            .join(format!("{thread_id}.json")),
+    )
+    .ok()?;
+    let record: Value = serde_json::from_str(&text).ok()?;
+    record.get("kind")?.as_str().map(String::from)
 }
 
 /// Run one `sherlock-rec outcomes` argv. Any failure means "not checked", never a guess.
@@ -90,6 +118,7 @@ fn merge(
     runs: Vec<TeamRun>,
     inputs: Vec<Map<String, Value>>,
     outcomes: Vec<Outcome>,
+    sherlock_dir: &Path,
 ) -> Vec<RunSummary> {
     let mut by_id: HashMap<String, Outcome> = outcomes
         .into_iter()
@@ -99,6 +128,7 @@ fn merge(
         .zip(inputs)
         .map(|(r, input)| {
             let o = by_id.remove(&r.thread_id);
+            let marked_wrong = marked_wrong_of(sherlock_dir, &r.thread_id);
             RunSummary {
                 graph_id: r
                     .metadata
@@ -110,11 +140,60 @@ fn merge(
                 created_at: r.created_at,
                 status: r.status,
                 input,
+                marked_wrong,
                 outcome: o.as_ref().map(|o| o.outcome.clone()),
+                output_key: o.as_ref().and_then(|o| o.output_key.clone()),
                 failed: o.map(|o| o.failed).unwrap_or_default(),
             }
         })
         .collect()
+}
+
+/// The run inputs, `INPUT_WORKERS` history calls at a time, in the order of `ids`.
+fn inputs_of(
+    t: &(dyn app_core::ingestion::LangGraphTransport + Send + Sync),
+    ids: &[String],
+) -> Vec<Map<String, Value>> {
+    let next = AtomicUsize::new(0);
+    let inputs = Mutex::new(vec![Map::new(); ids.len()]);
+    std::thread::scope(|s| {
+        for _ in 0..INPUT_WORKERS.min(ids.len()) {
+            s.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(id) = ids.get(at) else { break };
+                    let input = input_of(t, id);
+                    inputs.lock().expect("lock")[at] = input;
+                }
+            });
+        }
+    });
+    inputs.into_inner().expect("lock")
+}
+
+/// The newest `limit` runs. Sherlock's own trial forks are skipped while paging, so they cannot push real runs out.
+fn team_runs(
+    state: &AppState,
+    assistant_id: Option<String>,
+    limit: u32,
+) -> Result<Vec<TeamRun>, ApiError> {
+    let mut query = TeamRunsQuery::new(limit);
+    query.assistant_id = assistant_id;
+    let mut runs: Vec<TeamRun> = Vec::new();
+    while runs.len() < limit as usize {
+        let page = fetch_runs(state, &query).map_err(ApiError::bad_gateway)?;
+        let full = page.len() >= limit as usize;
+        runs.extend(
+            page.into_iter()
+                .filter(|r| r.metadata.get("sherlock_fork_of").is_none()),
+        );
+        if !full {
+            break;
+        }
+        query.offset += limit;
+    }
+    runs.truncate(limit as usize);
+    Ok(runs)
 }
 
 pub(crate) async fn run_summaries(
@@ -122,35 +201,47 @@ pub(crate) async fn run_summaries(
     Query(p): Query<SummaryParams>,
 ) -> Result<Json<Vec<RunSummary>>, ApiError> {
     let t = langgraph(&state)?;
-    let mut query = TeamRunsQuery::new(p.limit.min(1000));
-    query.assistant_id = p.assistant_id;
-    let runs: Vec<TeamRun> = fetch_runs(&state, &query)
-        .map_err(ApiError::bad_gateway)?
-        .into_iter()
-        .filter(|r| r.metadata.get("sherlock_fork_of").is_none())
-        .collect();
+    let limit = p.limit.min(1000);
+    let runs = match &p.thread_id {
+        Some(id) if !app_core::runner::id_ok(id) => {
+            return Err(ApiError::bad_request("not a valid thread id"));
+        }
+        Some(id) => vec![
+            app_core::ingestion::fetch_team_run(t.as_ref(), id).map_err(|e| {
+                if format!("{e:#}").contains("404") {
+                    ApiError::not_found(format!("this server has no run {id}"))
+                } else {
+                    ApiError::bad_gateway(e)
+                }
+            })?,
+        ],
+        None => team_runs(&state, p.assistant_id, limit)?,
+    };
     let graphs: HashSet<&str> = runs
         .iter()
         .filter_map(|r| r.metadata.get("graph_id")?.as_str())
         .collect();
     let checks: Vec<_> = graphs
         .into_iter()
-        .filter_map(|g| state.run.project.as_ref()?.outcomes_argv(g).ok())
+        .filter_map(|g| {
+            state
+                .run
+                .project
+                .as_ref()?
+                .outcomes_argv(g, limit, p.thread_id.as_deref())
+                .ok()
+        })
         .map(|argv| tokio::spawn(outcomes_of(argv)))
         .collect();
     let ids: Vec<String> = runs.iter().map(|r| r.thread_id.clone()).collect();
-    let inputs = tokio::task::spawn_blocking(move || {
-        ids.iter()
-            .map(|id| input_of(t.as_ref(), id))
-            .collect::<Vec<_>>()
-    })
-    .await
-    .map_err(|e| ApiError::bad_gateway(e.into()))?;
+    let inputs = tokio::task::spawn_blocking(move || inputs_of(t.as_ref(), &ids))
+        .await
+        .map_err(|e| ApiError::bad_gateway(e.into()))?;
     let mut outcomes = Vec::new();
     for c in checks {
         outcomes.extend(c.await.unwrap_or_default());
     }
-    Ok(Json(merge(runs, inputs, outcomes)))
+    Ok(Json(merge(runs, inputs, outcomes, &state.sherlock_dir)))
 }
 
 #[cfg(test)]
@@ -208,6 +299,104 @@ mod tests {
         assert_eq!(rows[0]["graph_id"], "order_desk");
         assert_eq!(rows[0]["input"], json!({"order": "3 widget"}));
         assert_eq!(rows[0]["outcome"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn says_which_runs_were_marked_wrong() {
+        let (mut state, _) = state_with(&routes());
+        let dir = std::env::temp_dir().join(format!("sherlock-api-marked-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("intake")).unwrap();
+        std::fs::write(dir.join("intake/r1.json"), r#"{"kind": "expected"}"#).unwrap();
+        state.sherlock_dir = dir;
+        assert_eq!(get(state).await[0]["marked_wrong"], "expected");
+        let (state, _) = state_with(&routes());
+        assert_eq!(get(state).await[0]["marked_wrong"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn thread_id_returns_just_that_run() {
+        let mut r = routes();
+        r.push((
+            "/threads/old",
+            json!({"thread_id": "old", "status": "idle", "metadata": {"graph_id": "order_desk"}}),
+        ));
+        r.push((
+            "/threads/old/history",
+            json!([{"values": {}, "tasks": [{"name": "__start__", "result": {"order": "1 gear"}}]}]),
+        ));
+        let (state, _) = state_with(&r);
+        let res = crate::build_router(state)
+            .oneshot(
+                Request::get("/api/runs/summary?thread_id=old")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 200);
+        let rows: Value =
+            serde_json::from_slice(&to_bytes(res.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["thread_id"], "old");
+        assert_eq!(rows[0]["input"], json!({"order": "1 gear"}));
+    }
+
+    #[tokio::test]
+    async fn thread_id_must_be_a_plain_id() {
+        let (state, _) = state_with(&routes());
+        let res = crate::build_router(state)
+            .oneshot(
+                Request::get("/api/runs/summary?thread_id=..%2Fx")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 400);
+    }
+
+    #[test]
+    fn inputs_keep_the_order_of_the_ids() {
+        let ids: Vec<String> = (0..20).map(|i| format!("t{i}")).collect();
+        let routes: Vec<(String, Value)> = ids
+            .iter()
+            .map(|id| {
+                (
+                    format!("/threads/{id}/history"),
+                    json!([{"tasks": [{"result": {"id": id}}]}]),
+                )
+            })
+            .collect();
+        let routes: Vec<(&str, Value)> = routes
+            .iter()
+            .map(|(p, v)| (p.as_str(), v.clone()))
+            .collect();
+        let (state, _) = state_with(&routes);
+        let Ok(t) = langgraph(&state) else {
+            panic!("no transport")
+        };
+        let inputs = inputs_of(t.as_ref(), &ids);
+        assert!(inputs.iter().zip(&ids).all(|(m, id)| m["id"] == json!(id)));
+    }
+
+    #[test]
+    fn forks_do_not_use_up_the_limit() {
+        // The fake answers every page alike: one fork and one real run. Limit 2 needs two pages.
+        let page = json!([
+            {"thread_id": "f", "metadata": {"sherlock_fork_of": "x"}},
+            {"thread_id": "a", "metadata": {}},
+        ]);
+        let (state, seen) = state_with(&[("/threads/search", page)]);
+        let runs = team_runs(&state, None, 2).unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!(runs.len(), 2);
+        assert!(runs.iter().all(|r| r.thread_id == "a"));
+        let offsets: Vec<_> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, b)| b["offset"].clone())
+            .collect();
+        assert_eq!(offsets, [json!(0), json!(2)]);
     }
 
     #[cfg(unix)]

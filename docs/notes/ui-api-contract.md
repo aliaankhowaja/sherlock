@@ -14,13 +14,17 @@ Read endpoints:
 - `GET /api/teams` -> `[{assistant_id, graph_id, name}]`; `GET /api/runs?assistant_id=&limit=&offset=` ->
   `[{thread_id, status, assistant_id, created_at, metadata}]` (`metadata.sherlock_fork_of` = Sherlock's own trial run);
   `GET /api/logs?thread_id=` -> `{thread_id, events: [{checkpoint_id, step, node, writes, error, run_id, created_at}]}`.
-- `GET /api/runs/summary?assistant_id=&limit=` (limit default 200, max 1000) -> the runs list in one request, newest
-  first as LangGraph returns them, Sherlock's own forks left out (LangGraph source only, else 400):
-  `[{thread_id, assistant_id, graph_id, created_at, status, input: {key: value}, outcome, failed: [string]}]`.
+- `GET /api/runs/summary?assistant_id=&thread_id=&limit=` (limit default 200, max 1000) -> the runs list in one request,
+  newest first as LangGraph returns them, Sherlock's own forks left out (LangGraph source only, else 400). The server
+  pages past forks, so `limit` counts real runs and the check covers the same `limit` runs per team. With `thread_id`
+  it returns just that run, whatever its age (404 if the server has no such thread; 400 for a bad id):
+  `[{thread_id, assistant_id, graph_id, created_at, status, input: {key: value}, outcome, output_key, marked_wrong, failed: [string]}]`.
   `input` = what the run was started with (writes of its `__start__` task, values size-capped like `/steps`; one history
-  call per run, server side). `outcome` = `"pass" | "fail" | "error" | "no_output"` and `failed` = the failed assertions'
-  reasons, from `sherlock-rec outcomes` (one process per team, 30 s cap); `null` / `[]` when the run button is off, the
-  team has no check file, or that command fails. Diagnoses are not joined: read `/api/diagnoses`.
+  call per run, server side, 8 at a time). `outcome` = `"pass" | "fail" | "error" | "no_output"`, `output_key` = the state
+  key the team's check reads, and `failed` = the failed assertions' reasons, from `sherlock-rec outcomes` (one process
+  per team, 30 s cap); `null` / `[]` when the run button is off, the team has no check file, or that command fails.
+  `marked_wrong` = the kind of the run's intake record (`"wrong" | "expected" | "check"`), `null` when it was not marked
+  wrong. Diagnoses are not joined: read `/api/diagnoses`.
 - `GET /api/runs/{thread_id}/steps` -> a recorded run replayed (`app_core::steps`):
   ```
   {thread_id, graph_id, assistant_id, note,          // note: e.g. graph unavailable -> no kinds, hand-offs by order

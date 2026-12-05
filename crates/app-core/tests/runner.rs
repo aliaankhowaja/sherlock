@@ -109,12 +109,15 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
     assert!(at("--node-map").ends_with("order_desk.node-map.json"));
     assert!(at("--cassette").ends_with("cassette.db"));
     assert_eq!(at("--out"), "out");
-    let o = p.outcomes_argv("order_desk").unwrap();
+    let o = p.outcomes_argv("order_desk", 200, None).unwrap();
     assert_eq!(
         o[..4],
         ["sherlock-rec", "outcomes", "--graph-id", "order_desk"]
     );
-    assert!(p.outcomes_argv("../x").is_err());
+    assert_eq!(o[o.len() - 2..], ["--limit", "200"]);
+    let one = p.outcomes_argv("order_desk", 200, Some("t-1")).unwrap();
+    assert_eq!(one[one.len() - 2..], ["--thread-id", "t-1"]);
+    assert!(p.outcomes_argv("../x", 200, None).is_err());
 }
 
 #[test]

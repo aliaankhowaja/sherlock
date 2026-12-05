@@ -13,7 +13,7 @@ def outcomes(threads: list[dict], checks: Checks) -> list[dict]:
         meta = t.get("metadata") or {}
         if "sherlock_fork_of" in meta:
             continue
-        row = {"thread_id": t.get("thread_id"), "created_at": t.get("created_at"), "failed": []}
+        row = {"thread_id": t.get("thread_id"), "created_at": t.get("created_at"), "output_key": checks.output_key, "failed": []}
         out = (t.get("values") or {}).get(checks.output_key)
         if t.get("status") == "error":
             row["outcome"] = "error"

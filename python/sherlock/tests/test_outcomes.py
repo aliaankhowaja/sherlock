@@ -52,3 +52,40 @@ def test_cli_prints_the_outcomes_as_json(tmp_path, monkeypatch, capsys):
     assert [r["outcome"] for r in rows] == ["pass", "fail"]
     assert calls[0] == "http://h:1" and calls[1][1] == "/threads/search"
     assert calls[1][2]["metadata"] == {"graph_id": "g"}
+
+
+def test_forks_do_not_use_up_the_limit(tmp_path, monkeypatch, capsys):
+    (tmp_path / "sherlock.yaml").write_text("assert:\n  - type: contains\n    value: ok\n", encoding="utf-8")
+    pages = {0: [thread("f1", "ok", fork=True), thread("a", "ok")], 2: [thread("b", "ok"), thread("f2", "ok", fork=True)],
+             4: []}
+
+    class FakeClient:
+        def __init__(self, url, key=None):
+            pass
+
+        def request(self, method, path, body=None):
+            return pages[body["offset"]]
+
+    monkeypatch.setattr("sherlock.g3.Client", FakeClient)
+    code = cli.main(["outcomes", "--graph-id", "g", "-c", str(tmp_path / "sherlock.yaml"), "--limit", "2"])
+    assert code == 0
+    assert [r["thread_id"] for r in json.loads(capsys.readouterr().out)] == ["a", "b"]
+
+
+def test_one_run_of_any_age_can_be_checked(tmp_path, monkeypatch, capsys):
+    (tmp_path / "sherlock.yaml").write_text("assert:\n  - type: contains\n    value: ok\n", encoding="utf-8")
+    calls = []
+
+    class FakeClient:
+        def __init__(self, url, key=None):
+            pass
+
+        def request(self, method, path, body=None):
+            calls.append((method, path))
+            return thread("old", "no")
+
+    monkeypatch.setattr("sherlock.g3.Client", FakeClient)
+    assert cli.main(["outcomes", "--graph-id", "g", "-c", str(tmp_path / "sherlock.yaml"), "--thread-id", "old"]) == 0
+    assert calls == [("GET", "/threads/old")]
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["outcome"] == "fail" and row["output_key"] == "final_output"

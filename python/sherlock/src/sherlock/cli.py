@@ -202,6 +202,20 @@ def _diagnose(args) -> int:
     return 0 if result["status"] == "found" else EXIT_ABSTAIN
 
 
+def _team_threads(client, graph_id: str, limit: int) -> list[dict]:
+    """The newest `limit` runs of the team. Trial forks are skipped while paging, so they cannot push real runs out."""
+    runs: list[dict] = []
+    offset = 0
+    while len(runs) < limit:
+        page = client.request("POST", "/threads/search",
+                              {"metadata": {"graph_id": graph_id}, "limit": limit, "offset": offset}) or []
+        runs += [t for t in page if "sherlock_fork_of" not in (t.get("metadata") or {})]
+        if len(page) < limit:
+            break
+        offset += limit
+    return runs[:limit]
+
+
 def _outcomes(args) -> int:
     from sherlock.checks import CheckError, load_checks
     from sherlock.g3 import Client, G3Error
@@ -209,8 +223,11 @@ def _outcomes(args) -> int:
 
     try:
         checks = load_checks(args.config)
-        threads = Client(args.url, args.api_key).request(
-            "POST", "/threads/search", {"metadata": {"graph_id": args.graph_id}, "limit": args.limit})
+        client = Client(args.url, args.api_key)
+        if args.thread_id:
+            threads = [client.request("GET", f"/threads/{args.thread_id}")]
+        else:
+            threads = _team_threads(client, args.graph_id, args.limit)
     except (G3Error, CheckError, ValueError, OSError) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
@@ -310,7 +327,8 @@ def main(argv: list[str] | None = None) -> int:
     oc.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from cwd)")
     oc.add_argument("--url", default="http://127.0.0.1:2024", help="the LangGraph server holding the runs")
     oc.add_argument("--api-key")
-    oc.add_argument("--limit", type=int, default=100)
+    oc.add_argument("--limit", type=int, default=100, help="how many of the newest runs to check")
+    oc.add_argument("--thread-id", help="check only this run (any age), not the newest ones")
     it = sub.add_parser("intake", help="mark a run wrong (no node named), or give the output it should have had, "
                                        "or a check file; `diagnose` picks the record up")
     it.add_argument("--thread-id", required=True, help="the failed run")
