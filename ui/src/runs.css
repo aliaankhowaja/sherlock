@@ -1,4 +1,4 @@
-/* The runs list (home) and the stopgap run page. Text is sans; monospace only for ids and code. */
+/* The runs list (home). Text is sans; monospace only for ids and code. */
 .runs {
   display: grid;
   gap: 16px;
@@ -112,40 +112,4 @@
 .mono {
   font-family: var(--mono);
   font-size: 0.9em;
-}
-
-.runpage {
-  display: grid;
-  gap: 18px;
-}
-.runpage-back {
-  justify-self: start;
-  color: var(--mute);
-  font-size: 13px;
-}
-.runpage-head {
-  display: grid;
-  gap: 12px;
-}
-.runpage-head > p {
-  max-width: 80ch;
-}
-.runpage-question {
-  font: 600 18px/1.4 var(--display);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.runpage-cause {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-}
-.runpage-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
 }

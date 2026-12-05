@@ -26,10 +26,6 @@
   display: grid;
   gap: 22px;
 }
-.screen.blank {
-  justify-items: start;
-  padding: 40px 0;
-}
 
 .eyebrow {
   font: 700 12px/1 sans-serif;
@@ -39,10 +35,6 @@
   margin: 0 0 10px;
 }
 
-.lede {
-  font: 17px/1.55 var(--prose);
-  max-width: 72ch;
-}
 .muted {
   color: var(--mute);
 }
@@ -66,20 +58,12 @@
   background: var(--culprit-soft);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-.actions button,
 .inspect-close {
   padding: 8px 14px;
   border: 1px solid var(--ink);
   background: var(--panel);
   cursor: pointer;
 }
-.actions button:hover,
 .inspect-close:hover {
   background: var(--ink);
   color: var(--panel);
@@ -121,27 +105,6 @@
 }
 .tag-unk {
   border-style: dashed;
-}
-
-.term {
-  position: relative;
-  border-bottom: 1px dotted currentColor;
-  cursor: help;
-}
-.term:hover::after,
-.term:focus::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 30;
-  left: 0;
-  top: calc(100% + 6px);
-  width: 300px;
-  padding: 10px 12px;
-  background: var(--ink);
-  color: var(--panel);
-  font: 13px/1.45 var(--display);
-  font-style: normal;
-  white-space: normal;
 }
 
 @media (max-width: 1000px) {

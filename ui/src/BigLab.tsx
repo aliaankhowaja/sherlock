@@ -1,5 +1,4 @@
-import { bigFrames, bigGates, bigGraph } from './fixture'
-import Gates from './Gates'
+import { bigFrames, bigGraph } from './fixture'
 import Graph from './Graph'
 import PipelineStage from './Stage'
 
@@ -11,8 +10,7 @@ export default function BigLab() {
   return (
     <div className="screen">
       <p className="caption"><b>Layout check</b><span>synthetic 40-node team, not real data</span></p>
-      <Gates g={bigGates} />
-      <div className="verdict-graph">
+      <div className="graph-frame">
         <Graph graph={g} verdict />
       </div>
       <PipelineStage graph={g} frames={frames} labels={labels} relevant={ran} />

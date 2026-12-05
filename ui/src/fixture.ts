@@ -62,4 +62,3 @@ export function bigFrames(g: GraphView): { frames: Frame[]; labels: HandOff[] } 
   return { frames, labels }
 }
 
-export const bigGates = { nodes_total: 40, pruned_by_ancestry: 26, g0_flagged: 6, g1_nominated: 4, g2_cut: 1, g3_trials: 3, exhaustive_count: 9880 }

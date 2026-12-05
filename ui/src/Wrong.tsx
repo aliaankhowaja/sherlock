@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorText, useJson, type Info } from './api'
 import { markWrong } from './jobs'
 
-/** The "Wrong" button on a run page: says this answer is wrong (and what it should have been) by writing intake. */
+/** The "This answer is wrong" button on a passed run: says this answer is wrong (and what it should have been) by writing intake. */
 export default function Wrong({ failed }: { failed: string }) {
   const info = useJson<Info>('/api/info')
   const [open, setOpen] = useState(false)
@@ -15,7 +15,7 @@ export default function Wrong({ failed }: { failed: string }) {
       .catch((e) => setMsg({ ok: false, text: errorText(e) }))
   return (
     <span className="wrong">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Wrong</button>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>This answer is wrong</button>
       {open && (
         <>
           <input aria-label="What the answer should have been" placeholder="What it should have said (optional)" value={expected} onChange={(e) => setExpected(e.target.value)} />

@@ -75,7 +75,7 @@
 
 /* the graticule: the graph sits on an instrument grid */
 .stage-graph,
-.verdict-graph {
+.graph-frame {
   padding: 14px;
   background-color: #f2f4f1;
   background-image: radial-gradient(circle, #c9cfc9 1px, transparent 1.2px);

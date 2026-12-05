@@ -22,6 +22,19 @@ export const STATUS_TEXT: Record<RunStatus, string> = {
   unchecked: 'Not checked',
 }
 
+export const STATUS_TAG: Record<RunStatus, string> = { failed: 'tag-fail', crashed: 'tag-fail', passed: 'tag-pass', unchecked: 'tag-unk' }
+
+/** "5 min ago", "3 h ago", "2 d ago". Callers put the exact time in a `title`. */
+export function ago(iso: string | null | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN
+  if (Number.isNaN(t)) return ''
+  const s = Math.max(0, (Date.now() - t) / 1000)
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  return `${Math.floor(s / 86400)} d ago`
+}
+
 /** A diagnosed run failed its check, whatever the check run says. */
 export function statusOf(r: RunSummary, diagnosed: boolean): RunStatus {
   if (diagnosed || r.outcome === 'fail' || r.outcome === 'no_output') return 'failed'

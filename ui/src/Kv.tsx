@@ -16,11 +16,11 @@ export function Kv({ data, fresh, only, diff }: { data: Data | null | undefined;
             <dt>
               {k}
               {fresh?.includes(k) && <span className="kv-tag">new</span>}
-              {differs && <span className="kv-tag kv-tag-diff">≠ good run</span>}
+              {differs && <span className="kv-tag kv-tag-diff">≠ passing run</span>}
             </dt>
             <dd title={full}>{value(data[k], 220, false)}</dd>
             {differs && diff && (
-              <dd className="kv-good" title={JSON.stringify(diff[k])}>good run: {value(diff[k], 220, false)}</dd>
+              <dd className="kv-good" title={JSON.stringify(diff[k])}>passing run: {value(diff[k], 220, false)}</dd>
             )}
           </div>
         )
@@ -51,7 +51,7 @@ export function Now({ frame, lastOut, lastIn }: { frame: Frame | null; lastOut: 
       <div className="now">
         <h4 className="now-head">
           <span>{frame.node}</span>
-          {frame.restored && <span className="now-tag">restored to known-good</span>}
+          {frame.restored && <span className="now-tag">restored to the passing run</span>}
         </h4>
         <section className="now-io">
           <h5>Input</h5>

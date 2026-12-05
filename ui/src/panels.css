@@ -1,23 +1,13 @@
-.stage-lower,
-.verdict-lower {
+.stage-lower {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   border-top: 1px solid var(--rule);
 }
-.verdict-lower {
-  border: 1px solid var(--rule);
-  background: var(--panel);
-}
-.verdict-lower.is-log {
-  grid-template-columns: minmax(0, 1fr);
-}
-.stage-lower > section,
-.verdict-lower > section {
+.stage-lower > section {
   padding: 16px 18px;
   min-width: 0;
 }
-.stage-lower > section + section,
-.verdict-lower > section + section {
+.stage-lower > section + section {
   border-left: 1px solid var(--rule);
 }
 
@@ -183,12 +173,10 @@
 }
 
 @media (max-width: 760px) {
-  .stage-lower,
-  .verdict-lower {
+  .stage-lower {
     grid-template-columns: minmax(0, 1fr);
   }
-  .stage-lower > section + section,
-  .verdict-lower > section + section {
+  .stage-lower > section + section {
     border-left: 0;
     border-top: 1px solid var(--rule);
   }

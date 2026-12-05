@@ -69,6 +69,7 @@ export interface Trial {
   reason: string
   elapsed_s?: number
   cassette_miss?: boolean
+  check?: CheckReport | null
   gates?: string[]
 }
 
@@ -81,6 +82,7 @@ export interface Clue {
 
 export interface Source {
   kind: string
+  created_at?: string
   thread_id?: string
   confirmed?: boolean
   eligible?: boolean

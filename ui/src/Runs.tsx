@@ -3,7 +3,9 @@ import { upstream, useJson, when, type DiagnosisList, type Team } from './api'
 import { Link } from './parts'
 import { runPath } from './route'
 import {
+  STATUS_TAG,
   STATUS_TEXT,
+  ago,
   byFailureThenNewest,
   causeOf,
   questionOf,
@@ -15,24 +17,11 @@ import {
 
 type Filter = 'failed' | 'passed' | 'all'
 
-const TAG: Record<RunStatus, string> = { failed: 'tag-fail', crashed: 'tag-fail', passed: 'tag-pass', unchecked: 'tag-unk' }
-
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'failed', label: 'Failed' },
   { id: 'passed', label: 'Passed' },
   { id: 'all', label: 'All' },
 ]
-
-/** "5 min ago", "3 h ago", "2 d ago". The exact time is the cell's title. */
-function ago(iso: string | null): string {
-  const t = iso ? Date.parse(iso) : NaN
-  if (Number.isNaN(t)) return ''
-  const s = Math.max(0, (Date.now() - t) / 1000)
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
-  return `${Math.floor(s / 86400)} d ago`
-}
 
 function Empty() {
   return (
@@ -117,7 +106,7 @@ export default function Runs() {
               const cause = status === 'failed' && !diags.error ? causeOf(diagnosed.get(run.thread_id)) : ''
               return (
                 <tr key={run.thread_id}>
-                  <td><span className={`tag ${TAG[status]}`}>{STATUS_TEXT[status]}</span></td>
+                  <td><span className={`tag ${STATUS_TAG[status]}`}>{STATUS_TEXT[status]}</span></td>
                   <td className="q" title={question}>
                     <span className="clamp"><Link to={runPath(run.thread_id)}>{question || <span className="mono">{run.thread_id}</span>}</Link></span>
                   </td>
