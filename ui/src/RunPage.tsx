@@ -110,7 +110,7 @@ export default function RunPage({ id }: { id: string }) {
           {status === 'marked' && <p>You marked this run&apos;s answer as wrong.</p>}
           {status === 'crashed' && !d && <p>This run crashed before it gave an answer, so there is nothing to check.</p>}
           {status === 'unchecked' && <p>Sherlock has not checked this run: no check is set up for its team.</p>}
-          {down && d && <p className="muted" role="status">{DOWN} The saved diagnosis below still works.</p>}
+          {down && d && <p className="muted" role="status">The saved diagnosis below still works.</p>}
         </RunHeader>
         {d ? (
           <Diagnosed d={d} fRun={fRun.data} gRun={gRun.data} fError={stepsError} gError={down ? DOWN : upstream(gRun.error)} goodRun={runs.data?.find((r) => r.thread_id === goodId)} />

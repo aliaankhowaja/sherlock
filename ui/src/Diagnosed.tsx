@@ -71,7 +71,7 @@ export default function Diagnosed({ d, fRun, gRun, fError, gError, goodRun }: { 
   return (
     <>
       <CauseCard d={d} goodRun={goodRun} first={first} />
-      {d.summary.status === 'found' && blamed.length > 0 && (
+      {d.summary.status === 'found' && blamed.length > 0 && fRun && gRun && (
         <section className="agents" aria-label="Agents that caused the failure">
           {blamed.map((n) => <AgentCard key={n} node={n} step={stepOf(fRun, n)} good={stepOf(gRun, n)} />)}
         </section>
