@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface TabDef {
   id: string
@@ -17,6 +17,14 @@ export default function Tabs({ tabs, label }: { tabs: TabDef[]; label: string })
   const ids = tabs.map((t) => t.id)
   const [current, setCurrent] = useState(() => fromUrl(ids))
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
+
+  // A link elsewhere on the page can change `?tab=` (pushState + popstate); the back button does too.
+  const idList = ids.join()
+  useEffect(() => {
+    const sync = () => setCurrent(fromUrl(idList.split(',')))
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [idList])
 
   const select = (id: string) => {
     setCurrent(id)

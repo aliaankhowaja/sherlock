@@ -1,0 +1,35 @@
+/* Changed characters inside a value. Not colour alone: strike-through (passing run) and underline (this run). */
+ins,
+del {
+  padding: 0 1px;
+  border-radius: 2px;
+}
+del {
+  background: var(--cleared-soft);
+  color: var(--ink);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+ins {
+  background: var(--culprit-soft);
+  color: var(--culprit);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+/* a pure insertion or deletion leaves an empty tag on the other side: show where */
+ins:empty,
+del:empty {
+  display: inline-block;
+  width: 3px;
+  height: 1.1em;
+  padding: 0;
+  vertical-align: text-bottom;
+}
+ins:empty {
+  background: var(--culprit);
+}
+del:empty {
+  background: var(--cleared);
+}

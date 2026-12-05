@@ -122,6 +122,10 @@
   font-size: 14px;
   color: var(--mute);
 }
+.cause-first {
+  font-size: 14px;
+}
+.cause-first a,
 .cause-meta a,
 .find a {
   color: var(--signal);
@@ -200,9 +204,6 @@
 }
 .diff-row .diff-v {
   padding-top: 0;
-}
-.diff-row .diff-v + .diff-v {
-  color: var(--culprit);
 }
 .diff-none {
   grid-column: 1 / -1;

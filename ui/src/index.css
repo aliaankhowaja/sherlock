@@ -19,7 +19,7 @@
 
   --display: 'Bahnschrift', 'DIN Alternate', 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
   --prose: 'Sitka Text', 'Charter', 'Iowan Old Style', Georgia, serif;
-  --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, ui-monospace, monospace;
+  --mono: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, Consolas, monospace;
 
   /* names the Explorer page still uses */
   --text: var(--mute);

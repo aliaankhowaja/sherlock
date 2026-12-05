@@ -1,17 +1,12 @@
 import { Kv, RunError } from './Kv'
-import { value, type Data, type RunStep } from './model'
+import { differingKeys, inlineDiff, textOf, type Seg } from './diff'
+import Marked from './Marked'
+import type { RunStep } from './model'
 import { KIND_LABEL } from './terms'
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-
-/** Keys whose values differ between two key/value maps, in the order they first appear. */
-function differingKeys(a: Data | null | undefined, b: Data | null | undefined): string[] {
-  return [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter((k) => !same(a?.[k], b?.[k]))
-}
-
-function Cell({ data, k }: { data: Data | null | undefined; k: string }) {
-  if (!data || !(k in data)) return <div className="diff-v muted">(absent)</div>
-  return <div className="diff-v mono" title={JSON.stringify(data[k])}>{value(data[k], 400, false)}</div>
+function Cell({ text, segs, tag }: { text?: string; segs?: Seg[]; tag: 'ins' | 'del' }) {
+  if (text === undefined) return <div className="diff-v muted">(absent)</div>
+  return <div className="diff-v mono" title={text}><Marked segs={segs ?? [{ text, changed: false }]} tag={tag} max={400} /></div>
 }
 
 /** One blamed agent: whether its input matched the passing run, then only the output fields that differ. */
@@ -41,13 +36,18 @@ export default function AgentCard({ node, step, good }: { node: string; step?: R
               <div className="diff-v"><RunError text={step.error} /></div>
             </>
           ) : (
-            outKeys.map((k) => (
-              <div key={k} className="diff-row">
-                <div className="diff-k mono">{k}</div>
-                <Cell data={good.output} k={k} />
-                <Cell data={step.output} k={k} />
-              </div>
-            ))
+            outKeys.map((k) => {
+              const g = textOf(good.output, k)
+              const t = textOf(step.output, k)
+              const d = g !== undefined && t !== undefined ? inlineDiff(g, t) : null
+              return (
+                <div key={k} className="diff-row">
+                  <div className="diff-k mono">{k}</div>
+                  <Cell text={g} segs={d?.a} tag="del" />
+                  <Cell text={t} segs={d?.b} tag="ins" />
+                </div>
+              )
+            })
           )}
           {!step.error && outKeys.length === 0 && <p className="diff-none muted small">Its recorded output is the same as in the passing run.</p>}
         </div>
