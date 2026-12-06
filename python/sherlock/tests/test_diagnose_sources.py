@@ -159,3 +159,18 @@ def test_artifact_keeps_every_phase_three_field(cassette):
                 "check", "context", "limitations", "complete", "notes", "reason", "reason_code", "created"):
         assert key in r
     assert json.loads(json.dumps(r)) == r and r["schema"] == 1
+
+
+def test_cli_abstaining_before_any_trial_exits_75_and_saves_the_artifact(cassette, tmp_path, monkeypatch, capsys):
+    from sherlock import cli
+
+    check = tmp_path / "sherlock.yaml"
+    check.write_text("assert:\n  - type: contains\n    value: ISO 27001\n  - type: not-contains\n    value: SOC 2\n", encoding="utf-8")
+    server = SrcServer(TWO, {"G1": (good_history(), {"faults": [], "mystery": 1})})
+    monkeypatch.setattr("sherlock.g3.Client", lambda *a, **kw: server)
+    code = cli.main(["diagnose", "--thread-id", "T", "--good-run", "G1", "-c", str(check),
+                     "--cassette", str(cassette), "--out", str(tmp_path / "out")])
+    assert code == 75
+    saved = json.loads((tmp_path / "out" / "diagnoses" / "T.json").read_text(encoding="utf-8"))
+    assert saved["reason_code"] == "cannot_attribute" and saved["counts"].get("total", 0) == 0
+    assert "0 fix" in capsys.readouterr().err

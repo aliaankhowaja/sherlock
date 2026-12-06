@@ -243,7 +243,7 @@ def _diagnose(args) -> int:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
     print(json.dumps(result, indent=2))
-    c = result["counts"]
+    c = result["counts"] or dict.fromkeys(("fixes", "partly_helps", "does_not_help", "cannot_say", "total"), 0)  # {}: abstained before any trial
     print(f"sherlock-rec: {result['reason']} ({c['fixes']} fix, {c['partly_helps']} partly, "
           f"{c['does_not_help']} no help, {c['cannot_say']} cannot say of {c['total']} trials; "
           f"{len(result['clues'])} clue(s)) -> {path}", file=sys.stderr)
