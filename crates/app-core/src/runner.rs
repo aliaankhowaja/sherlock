@@ -31,6 +31,10 @@ pub struct Pick {
     pub good: String,
 }
 
+/// How `diagnose` restores a node (`--operator`): through the run context (the engine's default), or by swapping
+/// in its output from the passing run.
+pub const OPERATORS: [&str; 2] = ["context", "output"];
+
 /// Longest free text the intake endpoint accepts.
 pub const INTAKE_TEXT_MAX: usize = 2000;
 
@@ -149,8 +153,17 @@ impl Project {
     }
 
     /// The one command the server may run for this pick. Program first; no shell involved.
-    pub fn diagnose_argv(&self, pick: &Pick) -> Result<Vec<String>, String> {
-        self.diagnose_argv_with(&pick.graph_id, &pick.failed, &["--good-run", &pick.good])
+    pub fn diagnose_argv(
+        &self,
+        pick: &Pick,
+        operator: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        self.diagnose_argv_with(
+            &pick.graph_id,
+            &pick.failed,
+            &["--good-run", &pick.good],
+            operator,
+        )
     }
 
     /// Like `diagnose_argv`, but the engine looks for a passing run of the same input itself
@@ -159,8 +172,9 @@ impl Project {
         &self,
         graph_id: &str,
         failed: &str,
+        operator: Option<&str>,
     ) -> Result<Vec<String>, String> {
-        self.diagnose_argv_with(graph_id, failed, &["--discover-good"])
+        self.diagnose_argv_with(graph_id, failed, &["--discover-good"], operator)
     }
 
     fn diagnose_argv_with(
@@ -168,7 +182,11 @@ impl Project {
         graph_id: &str,
         failed: &str,
         good: &[&str],
+        operator: Option<&str>,
     ) -> Result<Vec<String>, String> {
+        if let Some(op) = operator.filter(|op| !OPERATORS.contains(op)) {
+            return Err(format!("unknown operator `{op}`: use context or output"));
+        }
         let check = self
             .check_file(graph_id)
             .ok_or_else(|| format!("no check for {graph_id}"))?;
@@ -193,6 +211,9 @@ impl Project {
         argv.splice(5..5, good.iter().map(|s| s.to_string()));
         if let Some(map) = self.node_map_file(graph_id) {
             argv.extend(["--node-map".to_string(), path_str(&map)]);
+        }
+        if let Some(op) = operator {
+            argv.extend(["--operator".to_string(), op.to_string()]);
         }
         Ok(argv)
     }

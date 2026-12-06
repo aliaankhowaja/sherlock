@@ -141,6 +141,8 @@ pub struct WhyArgs {
     pub out: Option<PathBuf>,
     pub langgraph_url: String,
     pub program: String,
+    /// `--operator` passed on to `sherlock-rec diagnose`; None leaves its default.
+    pub operator: Option<String>,
 }
 
 /// `Err((exit code, plain message))`: what to print and how to exit.
@@ -229,13 +231,18 @@ pub fn why(
                 "the failed run and the passing run must be different runs.",
             ));
         }
-        Some(g) => project.diagnose_argv(&Pick {
-            graph_id,
-            failed: args.run_id.clone(),
-            good: g.clone(),
-        }),
+        Some(g) => project.diagnose_argv(
+            &Pick {
+                graph_id,
+                failed: args.run_id.clone(),
+                good: g.clone(),
+            },
+            args.operator.as_deref(),
+        ),
         // The engine picks a passing run of the same input (`--discover-good`).
-        None => project.diagnose_argv_discovering(&graph_id, &args.run_id),
+        None => {
+            project.diagnose_argv_discovering(&graph_id, &args.run_id, args.operator.as_deref())
+        }
     }
     .map_err(fail)?;
     let mut child = Command::new(&argv[0])
@@ -411,6 +418,7 @@ mod tests {
                 out: None,
                 langgraph_url: "http://fake".into(),
                 program: program.display().to_string(),
+                operator: None,
             };
             (dir, args)
         }
@@ -480,7 +488,7 @@ mod tests {
                 failed: FOUND.into(),
                 good: GOOD.into(),
             };
-            let server_argv = project.diagnose_argv(&pick).unwrap();
+            let server_argv = project.diagnose_argv(&pick, None).unwrap();
             assert_eq!(logged(&dir, "diagnose"), server_argv[1..]);
         }
 
@@ -524,6 +532,20 @@ mod tests {
             std::fs::remove_file(dir.join("checks/g.yaml")).unwrap();
             let (_, message) = why(&args, &FakeLangGraph).err().unwrap();
             assert!(message.contains("no check for g: add"), "{message}");
+        }
+
+        #[test]
+        fn the_operator_is_passed_on_to_the_engine() {
+            let _serial = serial();
+            let (dir, args) = setup("operator", "[]", "diagnosis-found-joint.json", FOUND, 0);
+            let args = WhyArgs {
+                good_run: Some(GOOD.into()),
+                operator: Some("output".into()),
+                ..args
+            };
+            why(&args, &FakeLangGraph).unwrap();
+            let argv = logged(&dir, "diagnose");
+            assert_eq!(argv[argv.len() - 2..], ["--operator", "output"]);
         }
 
         #[test]

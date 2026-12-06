@@ -135,6 +135,9 @@ pub(crate) struct DiagnoseRequest {
     assistant_id: String,
     failed_thread_id: String,
     good_thread_id: String,
+    /// `context` or `output`; absent leaves the engine's default (`context`).
+    #[serde(default)]
+    operator: Option<String>,
 }
 
 fn status(code: StatusCode, message: impl Into<String>) -> ApiError {
@@ -185,7 +188,7 @@ pub(crate) async fn start(
         ));
     }
     let argv = project
-        .diagnose_argv(&pick)
+        .diagnose_argv(&pick, req.operator.as_deref())
         .map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
     let command = app_core::runner::display_command(&argv);
     let id = state

@@ -17,7 +17,7 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 
 | Verb | Who runs it | Argv (after `sherlock-rec`) | Output Rust reads |
 |---|---|---|---|
-| `diagnose` | server's Run button, `sherlock why` | `diagnose --progress --thread-id FAILED --good-run GOOD --url LANGGRAPH_URL --cassette <project>/.sherlock/cassette.db -c CHECK --out SHERLOCK_DIR [--node-map MAP]` | the diagnosis file; progress lines on stderr |
+| `diagnose` | server's Run button, `sherlock why` | `diagnose --progress --thread-id FAILED --good-run GOOD --url LANGGRAPH_URL --cassette <project>/.sherlock/cassette.db -c CHECK --out SHERLOCK_DIR [--node-map MAP] [--operator context\|output]` | the diagnosis file; progress lines on stderr |
 | `outcomes` | server's runs list | `outcomes --graph-id G -c CHECK --url LANGGRAPH_URL --limit N [--thread-id ID]` | stdout: JSON array |
 | `calls` | server's `GET /api/runs/{id}/calls` | `calls --thread-id ID --cassette <project>/.sherlock/cassette.db [--against GOOD_ID]` | stdout: JSON object (`calls.schema.json`) |
 | `intake` | server's "Wrong" button | `intake --thread-id ID --dir SHERLOCK_DIR [--expected TEXT] [--note TEXT]` | stdout: JSON object (also saved as a file) |
@@ -25,6 +25,8 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 | `check` | `sherlock check` | whatever the user typed after `check` | none; stdio passes through |
 
 `sherlock why` without `--good-run` passes `--discover-good` instead of `--good-run GOOD`: the engine finds a passing run of the same input itself (choosing the reference is a diagnosis decision). If none qualifies it abstains with `no_known_good` (exit 75) and `why` adds a line saying how to name one.
+
+`--operator` comes from `sherlock why --operator` or the `operator` field of `POST /api/diagnose`; without it the engine uses `context`. The artifact records it at the top level and on every trial (`operator`, additive; absent in older files means `context`).
 
 `diagnose` also prints the artifact on stdout, but Rust ignores that and reads the file.
 
