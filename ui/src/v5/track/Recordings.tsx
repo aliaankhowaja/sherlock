@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, errorText, short, useJson, when, type RunRow, type SessionRow } from '../lib/api'
+import { api, errorText, short, useJson, when, type PrunePlan, type RunRow, type SessionRow } from '../lib/api'
 import { useTeam } from '../lib/team'
 import { Icon } from '../shell/Icon'
 import { Crumbs, Page } from '../shell/Shell'
@@ -58,18 +58,16 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-interface Plan { removed: { sessions: number; runs: string[]; calls: number; bytes: number }; kept: { baseline_runs: string[]; diagnosed_runs: string[] } }
-
 function PruneDialog({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
   const [days, setDays] = useState(7)
-  const [plan, setPlan] = useState<Plan | null>(null)
+  const [plan, setPlan] = useState<PrunePlan | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const seq = useRef(0)
   useEffect(() => {
     const mine = ++seq.current
     api.recordingsPrune({ older_than_days: days, dry_run: true }).then(
-      (p) => mine === seq.current && (setPlan(p as unknown as Plan), setErr(null)),
+      (p) => mine === seq.current && (setPlan(p), setErr(null)),
       (e) => mine === seq.current && (setPlan(null), setErr(errorText(e))),
     )
   }, [days])
@@ -77,7 +75,7 @@ function PruneDialog({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
   const confirm = async () => {
     setBusy(true)
     try {
-      const done = (await api.recordingsPrune({ older_than_days: days, dry_run: false })) as unknown as Plan
+      const done = await api.recordingsPrune({ older_than_days: days, dry_run: false, force: plan?.unprotected ? true : undefined })
       onDone(`Deleted ${done.removed.runs.length} runs, freed ${size(done.removed.bytes)}.`)
       onClose()
     } catch (e) {
@@ -98,7 +96,11 @@ function PruneDialog({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
           <>
             <b>{n} run{n === 1 ? '' : 's'} will go</b> ({plan.removed.calls} recorded calls, {size(plan.removed.bytes)}).
             <ul>
-              <li>The passing runs your tests need are kept ({plan.kept.baseline_runs.length}), and so are runs with a diagnosis ({plan.kept.diagnosed_runs.length}).</li>
+              {plan.unprotected ? (
+                <li className="err">{plan.unprotected.reason}. {plan.unprotected.runs.length} of the {n} would go.</li>
+              ) : (
+                <li>The passing runs your tests need are kept ({plan.kept.baseline_runs.length}), and so are runs with a diagnosis ({plan.kept.diagnosed_runs.length}).</li>
+              )}
               <li>Your app's own runs are not touched.</li>
             </ul>
           </>
@@ -107,7 +109,7 @@ function PruneDialog({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
       <p className="warn">This cannot be undone. There is no undo.</p>
       <div className="dact">
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn danger" disabled={!plan || n === 0 || busy} onClick={confirm}>{n ? `Delete ${n} run${n === 1 ? '' : 's'}` : 'Delete'}</button>
+        <button className="btn danger" disabled={!plan || n === 0 || busy} onClick={confirm}>{plan?.unprotected ? 'Delete anyway' : n ? `Delete ${n} run${n === 1 ? '' : 's'}` : 'Delete'}</button>
       </div>
     </Dialog>
   )

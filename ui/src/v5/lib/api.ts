@@ -390,6 +390,16 @@ export interface Recordings {
 export interface PruneRequest {
   older_than_days: number
   dry_run: boolean
+  /** Delete even runs in `unprotected` (the engine refuses those otherwise). */
+  force?: boolean
+}
+
+/** `POST /api/recordings/prune`: what goes and what stays. `unprotected` is there when some runs to delete were recorded without
+ *  `sherlock test --inputs`, so Sherlock cannot tell which are the passing runs the tests need. */
+export interface PrunePlan {
+  removed: { sessions: number; runs: string[]; calls: number; bytes: number }
+  kept: { baseline_runs: string[]; diagnosed_runs: string[] }
+  unprotected?: { runs: string[]; reason: string }
 }
 
 /** `GET /api/diagnoses/{id}/trials`: one row per experiment. */
@@ -482,5 +492,5 @@ export const api = {
   testsAccept: (ids?: string[]) => postJson<{ command: string; session: string; accepted: unknown }>('/api/tests/accept', ids?.length ? { ids } : {}),
   appStart: () => postJson<AppState>('/api/app/start'),
   appStop: () => postJson<AppState>('/api/app/stop'),
-  recordingsPrune: (req: PruneRequest) => postJson<Record<string, unknown>>('/api/recordings/prune', req),
+  recordingsPrune: (req: PruneRequest) => postJson<PrunePlan>('/api/recordings/prune', req),
 }

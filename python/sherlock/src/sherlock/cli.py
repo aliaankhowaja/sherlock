@@ -243,7 +243,7 @@ def _diagnose(args) -> int:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
     print(json.dumps(result, indent=2))
-    c = result["counts"]
+    c = result["counts"] or dict.fromkeys(("fixes", "partly_helps", "does_not_help", "cannot_say", "total"), 0)  # {}: abstained before any trial
     print(f"sherlock-rec: {result['reason']} ({c['fixes']} fix, {c['partly_helps']} partly, "
           f"{c['does_not_help']} no help, {c['cannot_say']} cannot say of {c['total']} trials; "
           f"{len(result['clues'])} clue(s)) -> {path}", file=sys.stderr)
@@ -328,7 +328,7 @@ def _rules(args) -> int:
 
 
 def _prune(args) -> int:
-    from sherlock.prune import PruneError, prune
+    from sherlock.prune import PruneError, PruneRefused, prune
 
     if args.older_than_days < 0:
         print("sherlock-rec: --older-than-days must be 0 or more", file=sys.stderr)
@@ -339,7 +339,11 @@ def _prune(args) -> int:
         print(f"sherlock-rec: no recording at {path}", file=sys.stderr)
         return EXIT_ERROR
     try:
-        print(json.dumps(prune(Cassette(path), project / ".sherlock", args.older_than_days, args.dry_run), indent=2))
+        print(json.dumps(prune(Cassette(path), project / ".sherlock", args.older_than_days, args.dry_run,
+                           force=args.force), indent=2))
+    except PruneRefused as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_USAGE
     except (PruneError, OSError, sqlite3.Error) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
@@ -481,9 +485,11 @@ def main(argv: list[str] | None = None) -> int:
     ru.add_argument("--project", default=".")
     pr = sub.add_parser("prune", help="delete recordings older than N days from the cassette, keeping each test's newest "
                                       "passing run and every run a saved diagnosis names (JSON; never touches the "
-                                      "LangGraph server's threads)")
+                                      "LangGraph server's threads); refuses runs it cannot classify unless --force")
     pr.add_argument("--older-than-days", type=int, required=True, metavar="N")
     pr.add_argument("--dry-run", action="store_true", help="report what would be removed; delete nothing")
+    pr.add_argument("--force", action="store_true", help="delete even runs whose baseline status is unknown (no saved "
+                                                         "`sherlock test --inputs` summary for their session)")
     pr.add_argument("--project", default=".", help="the project directory (holds .sherlock)")
     ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
                                        "(the baseline: today's answers are right)")

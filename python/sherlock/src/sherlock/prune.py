@@ -4,6 +4,10 @@ A run is one thread's calls. A run is removed when its newest call is older than
 the newest passing run of a test id (from the saved summaries in `.sherlock/tests/`), or a run a saved diagnosis
 names (`.sherlock/diagnoses/`). Calls made outside any node (no thread) go with their session once it holds no
 surviving run. Sessions left with no calls are dropped, then the file is vacuumed.
+
+A run recorded in a session with no saved summary (pytest, `sherlock rec`: only `sherlock test --inputs` writes one)
+has an unknown baseline status, so it may be a passing run a test needs. Such runs are listed as `unprotected`, and
+a real delete that includes any refuses unless `force`.
 """
 
 import json
@@ -18,6 +22,10 @@ _THREAD_KEYS = ("thread_id", "good_thread", "fork_thread")
 
 class PruneError(Exception):
     """A saved result cannot be read, so what to keep is unknown: nothing is deleted."""
+
+
+class PruneRefused(PruneError):
+    """The runs to delete include ones whose baseline status is unknown; nothing is deleted without `force`."""
 
 
 def _read(path: Path):
@@ -50,6 +58,10 @@ def baseline_runs(sherlock_dir: Path, session_times: dict) -> set:
     return {t for _, t in newest.values()}
 
 
+def summarised_sessions(sherlock_dir: Path) -> set:
+    return {s for f in (sherlock_dir / "tests").glob("*.json") if (s := _read(f).get("session"))}
+
+
 def diagnosed_runs(sherlock_dir: Path) -> set:
     found = set()
     for f in (sherlock_dir / "diagnoses").glob("*.json"):
@@ -57,7 +69,8 @@ def diagnosed_runs(sherlock_dir: Path) -> set:
     return found
 
 
-def prune(cassette: Cassette, sherlock_dir: Path, older_than_days: float, dry_run: bool, now: float | None = None) -> dict:
+def prune(cassette: Cassette, sherlock_dir: Path, older_than_days: float, dry_run: bool, now: float | None = None,
+          force: bool = False) -> dict:
     cutoff = (time.time() if now is None else now) - older_than_days * DAY
     conn = cassette._conn()
     try:
@@ -66,6 +79,15 @@ def prune(cassette: Cassette, sherlock_dir: Path, older_than_days: float, dry_ru
         last = {r["thread_id"]: r["m"] for r in conn.execute(
             "SELECT thread_id, MAX(started) AS m FROM calls WHERE thread_id IS NOT NULL GROUP BY thread_id")}
         gone = sorted(t for t, m in last.items() if m < cutoff and t not in baseline | diagnosed)
+        known = summarised_sessions(sherlock_dir)
+        unknown = {r["thread_id"] for r in conn.execute(
+            "SELECT thread_id, session FROM calls WHERE thread_id IS NOT NULL GROUP BY thread_id, session")
+            if r["session"] not in known}
+        unprotected = [t for t in gone if t in unknown]
+        reason = ("Some of the runs to delete were recorded without sherlock test --inputs, so Sherlock can't tell "
+                  "which are the passing runs your tests need")
+        if unprotected and not dry_run and not force:
+            raise PruneRefused(f"{reason}; nothing was deleted (--force deletes them anyway)")
         conn.execute("CREATE TEMP TABLE gone_runs(t TEXT PRIMARY KEY)")
         conn.executemany("INSERT INTO gone_runs VALUES (?)", [(t,) for t in gone])
         conn.execute("CREATE TEMP TABLE doomed AS SELECT id FROM calls WHERE thread_id IN (SELECT t FROM gone_runs)"
@@ -89,7 +111,10 @@ def prune(cassette: Cassette, sherlock_dir: Path, older_than_days: float, dry_ru
             conn.execute("VACUUM")
     finally:
         conn.close()
-    return {"dry_run": dry_run, "older_than_days": older_than_days,
-            "removed": {"sessions": len(sessions), "runs": gone, "calls": n_calls, "bytes": size},
-            "kept": {"baseline_runs": sorted(baseline & last.keys()), "diagnosed_runs": sorted(diagnosed & last.keys())},
-            "threads": "not touched"}
+    out = {"dry_run": dry_run, "older_than_days": older_than_days,
+           "removed": {"sessions": len(sessions), "runs": gone, "calls": n_calls, "bytes": size},
+           "kept": {"baseline_runs": sorted(baseline & last.keys()), "diagnosed_runs": sorted(diagnosed & last.keys())},
+           "threads": "not touched"}
+    if unprotected:
+        out["unprotected"] = {"runs": unprotected, "reason": reason}
+    return out

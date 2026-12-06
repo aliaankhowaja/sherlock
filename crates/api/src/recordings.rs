@@ -28,14 +28,17 @@ pub(crate) struct PruneRequest {
     /// Absent means a dry run: leaving the field out must never delete anything.
     #[serde(default = "yes")]
     dry_run: bool,
+    /// Delete even runs whose baseline status is unknown (the engine refuses those otherwise).
+    #[serde(default)]
+    force: bool,
 }
 
 fn yes() -> bool {
     true
 }
 
-/// `POST /api/recordings/prune {older_than_days, dry_run}` -> the engine's `sherlock-rec prune` JSON
-/// (`{dry_run, older_than_days, removed, kept, threads}`). 409 while a job runs, 400 for days outside 1..=36500.
+/// `POST /api/recordings/prune {older_than_days, dry_run, force}` -> the engine's `sherlock-rec prune` JSON
+/// (`{dry_run, older_than_days, removed, kept, threads, unprotected?}`). 409 while a job runs, 400 for days outside 1..=36500.
 pub(crate) async fn prune(
     State(state): State<AppState>,
     Json(req): Json<PruneRequest>,
@@ -48,6 +51,6 @@ pub(crate) async fn prune(
     }
     // Pruning changes what a running test or diagnosis reads, so it waits for them.
     idle(&state)?;
-    let argv = project.prune_argv(req.older_than_days, req.dry_run);
+    let argv = project.prune_argv(req.older_than_days, req.dry_run, req.force);
     engine_json(&argv, "prune", &[]).await.map(Json)
 }

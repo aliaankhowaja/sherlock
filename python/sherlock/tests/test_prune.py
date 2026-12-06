@@ -74,6 +74,7 @@ def project(tmp_path):
     save(sherlock, "tests", "s1.json", {"session": "s1", "results": [
         {"id": "a", "thread_id": "a-old-pass", "outcome": "pass"}, {"id": "b", "thread_id": "b-only-pass", "outcome": "pass"},
         {"id": "c", "thread_id": "c-old-pass", "outcome": "pass"}]})
+    save(sherlock, "tests", "s0.json", {"session": "s0", "results": []})
     save(sherlock, "tests", "s2.json", {"session": "s2", "results": [
         {"id": "a", "thread_id": "a-new-pass", "outcome": "pass"}, {"id": "c", "thread_id": "recent-fail", "outcome": "fail"}]})
     save(sherlock, "diagnoses", "diag-failed.json", {"thread_id": "diag-failed", "known_good_source": {"thread_id": "diag-good"},
@@ -170,7 +171,7 @@ def test_a_kept_run_replays_after_pruning_and_a_removed_one_no_longer_does(tmp_p
         finally:
             shim_httpx.unpatch(httpx)
     save(sherlock, "tests", "kept.json", {"session": "kept", "results": [{"id": "t", "thread_id": "kept", "outcome": "pass"}]})
-    out = prune(cassette, sherlock, 30, dry_run=False, now=NOW)
+    out = prune(cassette, sherlock, 30, dry_run=False, now=NOW, force=True)  # no summary for the old session
     assert out["removed"]["runs"] == ["gone"] and out["kept"]["baseline_runs"] == ["kept"]
 
     shim_httpx.patch(httpx, Runtime(Cassette(sherlock / "cassette.db"), "replay", "hash"))  # the stub is gone: replay only
@@ -181,3 +182,38 @@ def test_a_kept_run_replays_after_pruning_and_a_removed_one_no_longer_does(tmp_p
             httpx.post(stub.url + PATH, json=plan[0][2][1])
     finally:
         shim_httpx.unpatch(httpx)
+
+
+@pytest.fixture
+def untested(tmp_path):
+    """Recorded with pytest or `sherlock rec`: no `.sherlock/tests/` summary, so no run's baseline status is known."""
+    sherlock = tmp_path / ".sherlock"
+    c = Cassette(sherlock / "cassette.db")
+    add_session(c, "p1", 60)
+    add_run(c, "old-pass", "p1", 60)
+    add_run(c, "new", "p1", 1)
+    return tmp_path
+
+
+def test_runs_with_no_saved_summary_are_listed_as_unprotected(untested):
+    c = Cassette(untested / ".sherlock" / "cassette.db")
+    out = prune(c, untested / ".sherlock", 30, dry_run=True, now=NOW)
+    assert out["removed"]["runs"] == ["old-pass"] and out["unprotected"]["runs"] == ["old-pass"]
+    assert "without sherlock test --inputs" in out["unprotected"]["reason"]
+    validator("prune").validate(out)
+
+
+def test_a_real_delete_refuses_unprotected_runs_unless_forced(untested, capsys):
+    argv = ["prune", "--older-than-days", "30", "--project", str(untested)]
+    c = Cassette(untested / ".sherlock" / "cassette.db")
+    before = len(c.calls())
+    assert main(argv) == 2 and "nothing was deleted" in capsys.readouterr().err
+    assert len(c.calls()) == before
+    assert main([*argv, "--force"]) == 0
+    assert json.loads(capsys.readouterr().out)["removed"]["runs"] == ["old-pass"]
+    assert {r["thread_id"] for r in c.calls()} == {"new"}
+
+
+def test_runs_with_a_summary_are_not_unprotected(project):
+    c = Cassette(project / ".sherlock" / "cassette.db")
+    assert "unprotected" not in prune(c, project / ".sherlock", 30, dry_run=True, now=NOW)

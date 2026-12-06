@@ -699,6 +699,24 @@ mod tests {
         }
 
         #[test]
+        fn why_passes_the_projects_shared_node_map_to_the_engine() {
+            let _serial = serial();
+            let (dir, args) = setup("nodemap", "[]", "diagnosis-found-joint.json", FOUND, 0);
+            std::fs::write(
+                dir.join("checks/node-map.yaml"),
+                "fees_api: fee_calculator\n",
+            )
+            .unwrap();
+            why(&args, &FakeLangGraph).unwrap();
+            let argv = logged(&dir, "diagnose");
+            let at = argv
+                .iter()
+                .position(|a| a == "--node-map")
+                .expect("--node-map");
+            assert!(argv[at + 1].ends_with("checks/node-map.yaml"), "{argv:?}");
+        }
+
+        #[test]
         fn without_good_run_the_engine_is_asked_to_find_one() {
             let _serial = serial();
             let (dir, args) = setup("auto", "[]", "diagnosis-found-joint.json", FOUND, 0);

@@ -116,8 +116,8 @@ The run button (live diagnosis):
   and no `Sec-Fetch-Site: cross-site`. Only the fixed `sherlock-rec diagnose --progress` argv from `app_core::runner`
   is spawned (no shell), for ids the server lists; one job at a time; stopped after 15 minutes.
 - Project layout (`--project DIR`, default `<sherlock-dir>/lab` or the parent of a project's `.sherlock`, whichever
-  holds a recording): `DIR/.sherlock/cassette.db`, `DIR/checks/<graph_id>.yaml` (else `DIR/sherlock.yaml`), optional
-  `DIR/checks/<graph_id>.node-map.json`; the verdict goes to `<sherlock-dir>/diagnoses/`. The live demo
+  holds a recording): `DIR/.sherlock/cassette.db`, `DIR/checks/<graph_id>.yaml` (else `DIR/checks/sherlock.yaml`, else `DIR/sherlock.yaml`), optional node map
+  (`DIR/checks/<graph_id>.node-map.{json,yaml,yml}`, else `DIR/checks/node-map.*`, else `DIR/node-map.*`; passed as `--node-map`); the verdict goes to `<sherlock-dir>/diagnoses/`. The live demo
   (`eval/live_demo.py OUTDIR`) writes exactly this: `sherlock serve --langgraph-url <SERVER> --sherlock-dir OUTDIR
   --sherlock-rec <python/sherlock/.venv/Scripts/sherlock-rec(.exe)>`.
 
@@ -167,7 +167,7 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
 (403 otherwise), and answer 503 with the button off. Engine failures are 502 with the engine's last line.
 
 - `GET /api/rules[?graph=ID]` -> the engine's `sherlock-rec rules --project DIR [-c CHECK]` JSON, unchanged:
-  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `sherlock.yaml`).
+  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `checks/sherlock.yaml`, else `sherlock.yaml`).
   404 `{error}` when there is no check file or no `--project`; 400 for a bad `graph`.
 - `GET /api/diagnoses/{id}/trials` -> `[{n, restored: [node], verdict, label, fork_node, fork_thread}]`, from the artifact's
   `trials[]` in trial order (`[]` when it has none; a field the artifact lacks is `null`). `fork_thread` is the run
@@ -182,10 +182,13 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
 - `GET /api/recordings` -> `{cassette: {path, bytes} | null, sessions: [<row of GET /api/sessions>]}`, sessions newest
   first. `cassette` is `null` without `--project` or before anything was recorded. If the LangGraph server cannot be read,
   the sessions still list, with 0 runs counted.
-- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true}` -> the engine's `sherlock-rec prune --older-than-days N
-  [--dry-run] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
-  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched"}`. **`dry_run` left out means a dry run**:
-  only `false` deletes. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
+- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true, force?: false}` -> the engine's `sherlock-rec prune --older-than-days N
+  [--dry-run] [--force] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
+  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched", unprotected?: {runs: [id], reason}}`. **`dry_run` left out means a dry run**:
+  only `false` deletes. `unprotected` is present when some runs to delete were recorded in a session with no
+  `sherlock test --inputs` summary (pytest, `sherlock rec`), so the engine cannot tell which are the passing runs the tests need;
+  a real delete then fails (502, the engine's last line says nothing was deleted) unless `force: true`. The Recordings dialog shows
+  `reason` and turns its button into "Delete anyway", which sends `force: true`. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
 - **App server control** (`serve [--app-command "CMD ARGS"]`). The server is the one at `--langgraph-url` (LangGraph source only).
   - `GET /api/app` -> `{state: "running"|"stopped"|"starting", url, started_by_sherlock}`. `running` = `GET <url>/ok` answers
     (whoever started it); `starting` = Sherlock started a process and `/ok` does not answer yet; else `stopped`.
