@@ -1,0 +1,14 @@
+/* Syntax colours for highlight.js. GitHub-style palette; each token is at least 4.5:1 on the light and dark code backgrounds. */
+.tk-kw { color: #cf222e; }
+.tk-str { color: #116329; }
+.tk-key { color: #0550ae; }
+.tk-num, .tk-lit, .tk-dec { color: #953800; }
+.tk-fn { color: #8250df; }
+.tk-com { color: #59636e; font-style: italic; }
+.tk-pun { color: #59636e; }
+[data-theme='dark'] .tk-kw { color: #ff7b72; }
+[data-theme='dark'] .tk-str { color: #7ee787; }
+[data-theme='dark'] .tk-key { color: #79c0ff; }
+[data-theme='dark'] .tk-num, [data-theme='dark'] .tk-lit, [data-theme='dark'] .tk-dec { color: #ffa657; }
+[data-theme='dark'] .tk-fn { color: #d2a8ff; }
+[data-theme='dark'] .tk-com, [data-theme='dark'] .tk-pun { color: #9198a1; }
