@@ -11,6 +11,7 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 mod run;
+mod sessions;
 mod spawn;
 mod summary;
 mod views;
@@ -554,6 +555,10 @@ pub fn build_router(state: AppState) -> axum::Router {
             get(views::diagnosis_graph),
         )
         .route("/api/runs/summary", get(summary::run_summaries))
+        .route("/api/sessions", get(sessions::list))
+        .route("/api/sessions/{id}", get(sessions::one))
+        .route("/api/agents/stats", get(sessions::agents_stats))
+        .route("/api/overview", get(sessions::overview))
         .route("/api/runs/{thread_id}/steps", get(views::run_steps))
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))

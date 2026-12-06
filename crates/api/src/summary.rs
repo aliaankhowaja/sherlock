@@ -35,18 +35,18 @@ pub(crate) struct SummaryParams {
 /// `outcome`: "pass" | "fail" | "error" | "no_output", or null when the check could not be run.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct RunSummary {
-    thread_id: String,
-    assistant_id: Option<String>,
-    graph_id: Option<String>,
-    created_at: Option<String>,
-    status: Option<String>,
-    input: Map<String, Value>,
-    outcome: Option<String>,
+    pub(crate) thread_id: String,
+    pub(crate) assistant_id: Option<String>,
+    pub(crate) graph_id: Option<String>,
+    pub(crate) created_at: Option<String>,
+    pub(crate) status: Option<String>,
+    pub(crate) input: Map<String, Value>,
+    pub(crate) outcome: Option<String>,
     /// The state key the team's check reads; the run page shows that key as the answer.
-    output_key: Option<String>,
+    pub(crate) output_key: Option<String>,
     /// How the engineer marked the run wrong (intake kind: "wrong" | "expected" | "check"); null when not marked.
-    marked_wrong: Option<String>,
-    failed: Vec<String>,
+    pub(crate) marked_wrong: Option<String>,
+    pub(crate) failed: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -149,26 +149,34 @@ fn merge(
         .collect()
 }
 
-/// The run inputs, `INPUT_WORKERS` history calls at a time, in the order of `ids`.
-fn inputs_of(
-    t: &(dyn app_core::ingestion::LangGraphTransport + Send + Sync),
-    ids: &[String],
-) -> Vec<Map<String, Value>> {
+/// `f` over `items`, `INPUT_WORKERS` calls at a time, results in the order of `items`.
+pub(crate) fn par_map<T: Sync, R: Send + Default>(
+    items: &[T],
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
     let next = AtomicUsize::new(0);
-    let inputs = Mutex::new(vec![Map::new(); ids.len()]);
+    let out = Mutex::new((0..items.len()).map(|_| R::default()).collect::<Vec<R>>());
     std::thread::scope(|s| {
-        for _ in 0..INPUT_WORKERS.min(ids.len()) {
+        for _ in 0..INPUT_WORKERS.min(items.len()) {
             s.spawn(|| {
                 loop {
                     let at = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(id) = ids.get(at) else { break };
-                    let input = input_of(t, id);
-                    inputs.lock().expect("lock")[at] = input;
+                    let Some(item) = items.get(at) else { break };
+                    let r = f(item);
+                    out.lock().expect("lock")[at] = r;
                 }
             });
         }
     });
-    inputs.into_inner().expect("lock")
+    out.into_inner().expect("lock")
+}
+
+/// The run inputs, in the order of `ids`.
+fn inputs_of(
+    t: &(dyn app_core::ingestion::LangGraphTransport + Send + Sync),
+    ids: &[String],
+) -> Vec<Map<String, Value>> {
+    par_map(ids, |id| input_of(t, id))
 }
 
 /// The newest `limit` runs. Sherlock's own trial forks are skipped while paging, so they cannot push real runs out.
@@ -200,9 +208,20 @@ pub(crate) async fn run_summaries(
     State(state): State<AppState>,
     Query(p): Query<SummaryParams>,
 ) -> Result<Json<Vec<RunSummary>>, ApiError> {
-    let t = langgraph(&state)?;
-    let limit = p.limit.min(1000);
-    let runs = match &p.thread_id {
+    summaries(&state, p.assistant_id, p.thread_id, p.limit.min(1000))
+        .await
+        .map(Json)
+}
+
+/// The run rows for `assistant_id` (or one `thread_id`), joined to inputs and check outcomes.
+pub(crate) async fn summaries(
+    state: &AppState,
+    assistant_id: Option<String>,
+    thread_id: Option<String>,
+    limit: u32,
+) -> Result<Vec<RunSummary>, ApiError> {
+    let t = langgraph(state)?;
+    let runs = match &thread_id {
         Some(id) if !app_core::runner::id_ok(id) => {
             return Err(ApiError::bad_request("not a valid thread id"));
         }
@@ -215,7 +234,7 @@ pub(crate) async fn run_summaries(
                 }
             })?,
         ],
-        None => team_runs(&state, p.assistant_id, limit)?,
+        None => team_runs(state, assistant_id, limit)?,
     };
     let graphs: HashSet<&str> = runs
         .iter()
@@ -228,7 +247,7 @@ pub(crate) async fn run_summaries(
                 .run
                 .project
                 .as_ref()?
-                .outcomes_argv(g, limit, p.thread_id.as_deref())
+                .outcomes_argv(g, limit, thread_id.as_deref())
                 .ok()
         })
         .map(|argv| tokio::spawn(outcomes_of(argv)))
@@ -241,7 +260,7 @@ pub(crate) async fn run_summaries(
     for c in checks {
         outcomes.extend(c.await.unwrap_or_default());
     }
-    Ok(Json(merge(runs, inputs, outcomes, &state.sherlock_dir)))
+    Ok(merge(runs, inputs, outcomes, &state.sherlock_dir))
 }
 
 #[cfg(test)]

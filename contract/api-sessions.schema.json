@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/api-sessions.schema.json",
+  "title": "GET /api/sessions",
+  "description": "Newest first. Written by crates/api/src/sessions.rs; rules in docs/internal/notes/ui-api-contract.md.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "command",
+      "started_at",
+      "finished_at",
+      "exit_code",
+      "cwd",
+      "git_sha",
+      "runs",
+      "passed",
+      "failed",
+      "broke",
+      "fixed"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "command": {
+        "type": "string"
+      },
+      "started_at": {
+        "type": "string"
+      },
+      "finished_at": {
+        "type": "string"
+      },
+      "exit_code": {
+        "type": "integer"
+      },
+      "cwd": {
+        "type": "string"
+      },
+      "git_sha": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "runs": {
+        "type": "integer"
+      },
+      "passed": {
+        "type": "integer"
+      },
+      "failed": {
+        "type": "integer"
+      },
+      "broke": {
+        "type": "integer"
+      },
+      "fixed": {
+        "type": "integer"
+      }
+    }
+  }
+}

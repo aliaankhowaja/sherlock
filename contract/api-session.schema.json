@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/api-session.schema.json",
+  "title": "GET /api/sessions/{id}",
+  "description": "The session row, its runs (rows of /api/runs/summary, newest first) and what broke or got fixed since the last earlier session that ran the same input.",
+  "type": "object",
+  "required": [
+    "session",
+    "runs",
+    "broke",
+    "fixed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "session": {
+      "type": "object",
+      "required": [
+        "id",
+        "command",
+        "started_at",
+        "finished_at",
+        "exit_code",
+        "cwd",
+        "git_sha",
+        "runs",
+        "passed",
+        "failed",
+        "broke",
+        "fixed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "finished_at": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "git_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "broke": {
+          "type": "integer"
+        },
+        "fixed": {
+          "type": "integer"
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "thread_id",
+          "outcome",
+          "input",
+          "created_at"
+        ]
+      }
+    },
+    "broke": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "thread_id",
+          "graph_id",
+          "input",
+          "previous_thread_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "graph_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "type": "object"
+          },
+          "previous_thread_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fixed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "thread_id",
+          "graph_id",
+          "input",
+          "previous_thread_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "graph_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "type": "object"
+          },
+          "previous_thread_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

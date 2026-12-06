@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/api-overview.schema.json",
+  "title": "GET /api/overview",
+  "description": "Pass rate of the last 12 sessions (oldest first), the five most blamed agents, the five newest diagnosis summaries.",
+  "type": "object",
+  "required": [
+    "assistant_id",
+    "pass_rate",
+    "top_blamed",
+    "recent_diagnoses"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "assistant_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pass_rate": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "started_at",
+          "runs",
+          "passed",
+          "failed",
+          "pass_rate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer"
+          },
+          "passed": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "pass_rate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "top_blamed": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "node",
+          "times_blamed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "times_blamed": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "recent_diagnoses": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "thread_id",
+          "status",
+          "minimal_sets"
+        ]
+      }
+    }
+  }
+}

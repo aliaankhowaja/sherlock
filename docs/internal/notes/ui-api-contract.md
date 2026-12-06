@@ -25,6 +25,32 @@ Read endpoints:
   per team, 30 s cap); `null` / `[]` when the run button is off, the team has no check file, or that command fails.
   `marked_wrong` = the kind of the run's intake record (`"wrong" | "expected" | "check"`), `null` when it was not marked
   wrong. Diagnoses are not joined: read `/api/diagnoses`.
+- Sessions, agent stats, overview (LangGraph source only, else 400; all `GET`, read-only). Each reads the newest 200 runs
+  (`/api/runs/summary` rows, so outcomes need the run button on; without them runs count but are neither passed nor failed).
+  Schemas: `contract/sessions.schema.json` (the file line), `contract/api-sessions.schema.json`,
+  `contract/api-session.schema.json`, `contract/api-agents-stats.schema.json`, `contract/api-overview.schema.json`.
+  - A *session* is one line of `<sherlock_dir>/sessions.jsonl`, appended by `sherlock test` / `sherlock rec` when the command
+    ends: `{id, command, started_at, finished_at, exit_code, cwd, git_sha}` (`git_sha` null outside git; the dir is
+    `--sherlock-dir`, `$SHERLOCK_DIR`, else `.sherlock`). **Membership:** a run is in the session whose window
+    `[started_at, finished_at]` holds the run's `created_at` (latest-started wins on overlap); runs in no window are in no session.
+    Run times and session times must come from the same clock (same machine).
+  - `GET /api/sessions?assistant_id=` -> newest first: `[{id, command, started_at, finished_at, exit_code, cwd, git_sha,
+    runs, passed, failed, broke, fixed}]`. `passed` = outcome `pass`; `failed` = `fail`/`error`/`no_output`; unchecked runs
+    are only in `runs`. **Broke / fixed:** a test input = `graph_id` + the run's input; its outcome in a session is its newest
+    run's. It *broke* when it passed the last time an earlier session ran it and fails now; *fixed* is the reverse. Inputs
+    not run before, or only unchecked, are not compared. So a `-k` subset session compares only what it ran.
+  - `GET /api/sessions/{id}` -> `{session: <row above>, runs: [<runs/summary row>] (newest first), broke: [Change], fixed: [Change]}`,
+    `Change = {thread_id, graph_id, input, previous_thread_id}` (404 unknown id).
+  - `GET /api/agents/stats?assistant_id=` -> `{assistant_id, runs_sampled, agents: [{node, times_blamed, runs_seen, avg_duration_ms,
+    last_blamed_at, flaky}]}`, most blamed first. `times_blamed` / `last_blamed_at` = found diagnoses (of the team's graphs) with the
+    node in any minimal set, and their `created`. `runs_seen`, `avg_duration_ms` (mean step `duration_ms`, null if none) and `flaky`
+    come from the steps of the newest 50 runs (`runs_sampled`; `__start__`/`__end__` left out). **Flaky** = in at least two steps the
+    node received the same input state and returned different outputs (values the API cut short are never compared). A node blamed
+    but not in the sampled runs is listed with `runs_seen` 0. `times_changed_as_result` is not offered: diagnosis artifacts do not
+    keep the downstream outputs of a trial, so it cannot be derived honestly.
+  - `GET /api/overview?assistant_id=` -> `{assistant_id, pass_rate: [{session_id, started_at, runs, passed, failed, pass_rate}]
+    (last 12 sessions, oldest first; `pass_rate` = passed/(passed+failed), null when nothing was checked),
+    top_blamed: [{node, times_blamed}] (5), recent_diagnoses: [diagnosis summary] (5, newest first)}`.
 - `GET /api/runs/{thread_id}/steps` -> a recorded run replayed (`app_core::steps`):
   ```
   {thread_id, graph_id, assistant_id, note,          // note: e.g. graph unavailable -> no kinds, hand-offs by order
