@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 /// Request body cap on the import route: the text limit (5 MB) plus room for JSON escaping.
 pub(crate) const IMPORT_BODY_LIMIT: usize = 4 * files::MAX_IMPORT_BYTES;
 
-fn project_of(state: &AppState) -> Result<Project, ApiError> {
+pub(crate) fn project_of(state: &AppState) -> Result<Project, ApiError> {
     state.run.project.clone().ok_or_else(|| {
         status(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -24,7 +24,7 @@ fn project_of(state: &AppState) -> Result<Project, ApiError> {
 }
 
 /// Tests and the tests file must not change under a running job.
-fn idle(state: &AppState) -> Result<(), ApiError> {
+pub(crate) fn idle(state: &AppState) -> Result<(), ApiError> {
     match state.run.board.lock().expect("job board lock").running() {
         Some(id) => Err(status(
             StatusCode::CONFLICT,

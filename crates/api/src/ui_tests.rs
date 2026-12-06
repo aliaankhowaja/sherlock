@@ -279,3 +279,165 @@ mod export {
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 }
+
+/// The `POST`s are guarded like `/api/diagnose`: token, a local Host and Origin, the button on.
+#[cfg(unix)]
+async fn assert_guarded(state: &AppState, token: &str, uri: &str, body: Value) {
+    let (status, _) = call(state, "POST", uri, None, Some(body.clone())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{uri} without a token");
+    let (status, _) = call(state, "POST", uri, Some("wrong"), Some(body.clone())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{uri} with a wrong token");
+    let req = |extra: (&str, &str)| {
+        Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(TOKEN_HEADER, token)
+            .header("content-type", "application/json")
+            .header(extra.0, extra.1)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    for bad in [("origin", "http://evil.example"), ("host", "evil.example")] {
+        let res = crate::build_router(state.clone())
+            .oneshot(req(bad))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{uri} with {bad:?}");
+    }
+    let (off, _) = state_with(&[]);
+    let (status, _) = call(&off, "POST", uri, None, Some(body)).await;
+    assert_eq!(
+        status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "{uri} with the button off"
+    );
+}
+
+#[cfg(unix)]
+mod recordings {
+    use super::*;
+
+    const ENGINE: &str = r#"echo "$@" > "$0.argv"
+echo '{"dry_run":true,"older_than_days":30,"removed":{"sessions":1,"runs":["r1"],"calls":4,"bytes":99},"kept":{"baseline_runs":[],"diagnosed_runs":["r2"]},"threads":"not touched"}'"#;
+
+    #[tokio::test]
+    async fn the_recordings_page_shows_the_cassette_and_the_sessions() {
+        let d = dir("recordings");
+        let (state, _) = on(&d, "rec", &[]);
+        let state = state.with_sherlock_dir(d.join(".sherlock"));
+        let (status, none) = call(&state, "GET", "/api/recordings", None, None).await;
+        assert_eq!(status, StatusCode::OK, "{none}");
+        assert!(
+            none["cassette"].is_null() && none["sessions"] == json!([]),
+            "{none}"
+        );
+
+        std::fs::create_dir_all(d.join(".sherlock")).unwrap();
+        std::fs::write(d.join(".sherlock/cassette.db"), "12345").unwrap();
+        let session = app_core::sessions::Session {
+            id: "s1".into(),
+            command: "test".into(),
+            started_at: "2026-01-01T00:00:00Z".into(),
+            finished_at: "2026-01-01T00:01:00Z".into(),
+            exit_code: 0,
+            cwd: d.display().to_string(),
+            git_sha: None,
+        };
+        app_core::sessions::append(&d.join(".sherlock"), &session).unwrap();
+        let (_, page) = call(&state, "GET", "/api/recordings", None, None).await;
+        assert_eq!(page["cassette"]["bytes"], 5);
+        assert!(
+            page["cassette"]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("cassette.db")
+        );
+        assert_eq!(page["sessions"][0]["id"], "s1");
+        assert_eq!(
+            page["sessions"][0]["runs"], 0,
+            "the fake server lists no runs"
+        );
+    }
+
+    #[tokio::test]
+    async fn pruning_goes_to_the_engine_and_is_guarded() {
+        let d = dir("prune");
+        let engine = script(&d, "rec.sh", ENGINE);
+        let (state, token) = on(&d, &engine, &[]);
+        let t = Some(token.as_str());
+        let uri = "/api/recordings/prune";
+        assert_guarded(&state, &token, uri, json!({"older_than_days": 30})).await;
+
+        let (status, out) = call(
+            &state,
+            "POST",
+            uri,
+            t,
+            Some(json!({"older_than_days": 30, "dry_run": false})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["removed"]["runs"], json!(["r1"]));
+        let argv = std::fs::read_to_string(format!("{engine}.argv")).unwrap();
+        assert!(
+            argv.starts_with("prune --older-than-days 30 --project "),
+            "{argv}"
+        );
+        assert!(!argv.contains("--dry-run"), "{argv}");
+
+        let (_, _) = call(&state, "POST", uri, t, Some(json!({"older_than_days": 7}))).await;
+        let argv = std::fs::read_to_string(format!("{engine}.argv")).unwrap();
+        assert!(
+            argv.trim_end().ends_with("--dry-run"),
+            "leaving dry_run out must not delete: {argv}"
+        );
+
+        for days in [0, 99999999] {
+            let (status, _) = call(
+                &state,
+                "POST",
+                uri,
+                t,
+                Some(json!({"older_than_days": days})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{days}");
+        }
+        state
+            .run
+            .board
+            .lock()
+            .unwrap()
+            .start_test("x".into(), 0)
+            .unwrap();
+        let (status, _) = call(&state, "POST", uri, t, Some(json!({"older_than_days": 7}))).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn an_engine_that_fails_is_a_502_with_its_last_line() {
+        let d = dir("prune-fail");
+        let engine = script(
+            &d,
+            "rec.sh",
+            "echo 'sherlock-rec: the cassette is locked' >&2; exit 1",
+        );
+        let (state, token) = on(&d, &engine, &[]);
+        let (status, out) = call(
+            &state,
+            "POST",
+            "/api/recordings/prune",
+            Some(&token),
+            Some(json!({"older_than_days": 7})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(
+            out["error"]
+                .as_str()
+                .unwrap()
+                .contains("the cassette is locked"),
+            "{out}"
+        );
+    }
+}

@@ -162,6 +162,19 @@ fn the_rules_argv_reads_the_project_check_or_the_graphs_own() {
 }
 
 #[test]
+fn the_prune_argv_names_the_age_the_project_and_a_dry_run() {
+    let p = project(&temp("prune"));
+    let real = p.prune_argv(30, false);
+    assert_eq!(
+        real[..4],
+        ["sherlock-rec", "prune", "--older-than-days", "30"]
+    );
+    assert_eq!(real[4], "--project");
+    assert_eq!(real.len(), 6);
+    assert_eq!(p.prune_argv(7, true).last().unwrap(), "--dry-run");
+}
+
+#[test]
 fn a_shared_sherlock_yaml_is_the_fallback_and_missing_files_are_named() {
     let d = temp("fallback");
     let p = project(&d);

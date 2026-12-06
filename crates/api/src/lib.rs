@@ -10,6 +10,7 @@ use rust_embed::RustEmbed;
 use serde::Deserialize;
 use std::path::PathBuf;
 
+mod recordings;
 mod run;
 mod sessions;
 mod setup;
@@ -570,6 +571,11 @@ pub fn build_router(state: AppState) -> axum::Router {
         .route("/api/runs/{thread_id}/calls", get(views::run_calls))
         .route("/api/runs/{thread_id}/export", get(views::run_export))
         .route("/api/rules", get(views::rules))
+        .route("/api/recordings", get(recordings::list))
+        .route(
+            "/api/recordings/prune",
+            axum::routing::post(recordings::prune),
+        )
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))
         .route("/api/intake", axum::routing::post(run::intake))

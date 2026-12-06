@@ -167,6 +167,15 @@ pub(crate) async fn list(
     Ok(Json(grouped.into_iter().rev().map(|g| g.row).collect()))
 }
 
+/// Session rows, newest first. Without a readable server the sessions still list, with no runs counted.
+pub(crate) async fn rows(state: &AppState) -> Vec<SessionRow> {
+    let grouped = match load(state, None).await {
+        Ok((grouped, _)) => grouped,
+        Err(_) => group(sessions::read(&state.sherlock_dir), &[]),
+    };
+    grouped.into_iter().rev().map(|g| g.row).collect()
+}
+
 #[derive(Serialize)]
 pub(crate) struct SessionDetail<'a> {
     session: SessionRow,

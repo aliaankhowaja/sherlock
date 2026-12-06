@@ -362,6 +362,22 @@ impl Project {
         Ok(argv)
     }
 
+    /// `sherlock-rec prune`: delete recorded sessions and runs older than `days` (or only count them).
+    pub fn prune_argv(&self, days: u32, dry_run: bool) -> Vec<String> {
+        let mut argv = vec![
+            self.program.clone(),
+            "prune".into(),
+            "--older-than-days".into(),
+            days.to_string(),
+            "--project".into(),
+            path_str(&self.dir),
+        ];
+        if dry_run {
+            argv.push("--dry-run".into());
+        }
+        argv
+    }
+
     /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
     /// or only `thread_id` (any age) when given.
     pub fn outcomes_argv(

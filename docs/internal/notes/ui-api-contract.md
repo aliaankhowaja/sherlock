@@ -176,3 +176,10 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
   `/api/runs/{id}/steps`, `calls` = `/api/runs/{id}/calls`, `diagnosis` = `/api/diagnoses/{id}`. A part that is missing is
   `null` (no recording or engine failure -> `calls`; never diagnosed -> `diagnosis`). 404 when the server has no such run,
   400 for a bad id or a LangSmith source.
+- `GET /api/recordings` -> `{cassette: {path, bytes} | null, sessions: [<row of GET /api/sessions>]}`, sessions newest
+  first. `cassette` is `null` without `--project` or before anything was recorded. If the LangGraph server cannot be read,
+  the sessions still list, with 0 runs counted.
+- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true}` -> the engine's `sherlock-rec prune --older-than-days N
+  [--dry-run] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
+  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched"}`. **`dry_run` left out means a dry run**:
+  only `false` deletes. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
