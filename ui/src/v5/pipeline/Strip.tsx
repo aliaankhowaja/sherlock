@@ -23,7 +23,9 @@ export function SessionStrip({ tests, sessions, find, onFind, loading }: { tests
   }
   if (!broke && !st) {
     return (
-      <div className="banner pstrip calm"><div className="lead"><Icon name="focus" size="sm" /></div><div className="txt"><span className="h">{last ? `Session ${ordered.length}: every test passes.` : 'Every test passes.'}</span><span className="s">Nothing to debug right now.</span></div></div>
+      <div className="banner pstrip calm"><div className="lead"><Icon name="focus" size="sm" /></div><div className="txt">{ref
+          ? <><span className="h">{ref} of {total} tests have not been checked.</span><span className="s">Pass or fail is only known when Sherlock runs inside your project (a read-only server does not check).</span></>
+          : <><span className="h">{last ? `Session ${ordered.length}: every test passes.` : 'Every test passes.'}</span><span className="s">Nothing to debug right now.</span></>}</div></div>
     )
   }
   const head = last ? `Session ${ordered.length}: ${last.failed} of ${last.runs} tests broke` : `${broke} of ${total} tests broke`

@@ -63,7 +63,7 @@ export function buildTests(rows: RunRow[], diagnoses: Summary[], testIds: Record
     let group: Group
     let line: string
     if (run.outcome === 'pass') [group, line] = ['pass', 'Passing']
-    else if (run.outcome === null) [group, line] = ['ref', 'No check has run on it yet']
+    else if (run.outcome === null && !diagnosis) [group, line] = ['ref', 'No check has run on it yet']
     else if (diagnosis?.status === 'abstain') [group, line] = ['unknown', "Can't tell which agent caused it"]
     else if (diagnosis) [group, line] = ['broke', causeLine(diagnosis.minimal_sets) || 'Diagnosed']
     else if (good) [group, line] = ['broke', 'Wrong answer, cause not found yet']
