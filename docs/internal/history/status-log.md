@@ -4,6 +4,8 @@
 
 ## Decision log
 
+- **2026-12-06 — proposed (agent, behaviour swap); the team should confirm.** The `output` operator swaps in a node's passing-run output only when the node starts from the same state as in the passing run. Without that rule the node that writes the final answer always "fixes" the run, and a downstream node hides an upstream fault (GCJR's gap). Cost: a node whose upstream also differs cannot be tested alone, so chained causes come back unverified.
+
 - **2026-11-10 — final public-trace Laya run; ship decision re-confirmed on real traces.** `eval/public_g1.py` (`make g1-public`, in-process `laya`, seed 1) over 4,112 public headline rows: Laya's zero-shot ranking clearly beats random (faster on 1,449 rows, MRR 0.759 vs 0.732), but the deterministic orders are still better where it matters — mean `trials_to_label` laya 6.74 vs path 6.10 and the shipped G0 order 6.33, and paired against G0 Laya is slower on 1,229 rows and faster on 912 (+0.42 mean check calls per diagnosis). Null result against the pre-declared rule; Laya stays optional and off by default, and the 2026-11-04 ship decision now rests on both the harness/generated cases and real traces. Result tables committed in `aa526e7` (`docs/eval/public_traces/public_g1.{md,json}`).
 
 - **2026-10-12/13 — team meeting; spec by Ibraheem.** Final scope is `docs/notes/spec.md`. No live calls: cache or abstain. The 9 October brief is superseded on method.
@@ -83,6 +85,8 @@
 
 
 ## Session log
+
+- **2026-12-06** — Behaviour swap on branch `feat/behaviour-swap`: `--operator output` in `sherlock-rec diagnose`, passed through by `sherlock why` and the server; `operator` recorded in the artifact (top level and per trial), schema and samples updated. Spike `eval/harness/spikes/output_swap.py` (15/15); team `quote_desk` with feed faults; live tests `tests/test_swap_live.py`. Default `context` unchanged; the evaluation check still matches `docs/eval/results.json`.
 
 - **2026-11-18** — Replay corpus pilot and full run on Qwen3.8 27B (xhigh, 120k cap): 185 of 300 kept, every automatic rule held, abstain case correct (summary in `docs/notes/status.md`). Fixed `sherlock run` orphaning its child on Windows (`dc198d0`; 73 leaked dev servers found). Pre-existing failure, not touched: `test_g1_laya.py::test_local_mode_uses_a_longer_default_total_timeout` fails on `main` too.
 
