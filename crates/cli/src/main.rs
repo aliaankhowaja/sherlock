@@ -42,6 +42,10 @@ struct RecArgs {
     #[arg(long)]
     replay: bool,
 
+    /// Keep the calls already recorded and add this session's (default: start a fresh recording)
+    #[arg(long, conflicts_with = "replay")]
+    append: bool,
+
     /// Recording file (default `.sherlock/cassette.db`)
     #[arg(long)]
     cassette: Option<std::path::PathBuf>,
@@ -252,6 +256,7 @@ async fn main() -> anyhow::Result<()> {
             let argv = forward::rec_argv(
                 &program,
                 args.replay,
+                args.append,
                 args.cassette.as_deref(),
                 &args.command,
             );

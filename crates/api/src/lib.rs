@@ -555,6 +555,7 @@ pub fn build_router(state: AppState) -> axum::Router {
         )
         .route("/api/runs/summary", get(summary::run_summaries))
         .route("/api/runs/{thread_id}/steps", get(views::run_steps))
+        .route("/api/runs/{thread_id}/calls", get(views::run_calls))
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))
         .route("/api/intake", axum::routing::post(run::intake))

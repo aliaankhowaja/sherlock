@@ -125,6 +125,21 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
 }
 
 #[test]
+fn the_calls_argv_names_the_run_the_cassette_and_the_run_to_compare_with() {
+    let p = project(&temp("calls"));
+    let c = p.calls_argv("t-1", None).unwrap();
+    assert_eq!(
+        c[..5],
+        ["sherlock-rec", "calls", "--thread-id", "t-1", "--cassette"]
+    );
+    assert!(c[5].ends_with("cassette.db") && c.len() == 6);
+    let d = p.calls_argv("t-1", Some("g-1")).unwrap();
+    assert_eq!(d[d.len() - 2..], ["--against", "g-1"]);
+    assert!(p.calls_argv("../x", None).is_err());
+    assert!(p.calls_argv("t-1", Some("a b")).is_err());
+}
+
+#[test]
 fn a_shared_sherlock_yaml_is_the_fallback_and_missing_files_are_named() {
     let d = temp("fallback");
     let p = project(&d);

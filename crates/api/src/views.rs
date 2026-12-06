@@ -5,8 +5,9 @@ use crate::{ApiError, AppState, Upstream, diagnosis_error};
 use app_core::ingestion::LangGraphTransport;
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
 };
+use serde::Deserialize;
 use std::sync::Arc;
 
 pub(crate) type Transport = Arc<dyn LangGraphTransport + Send + Sync>;
@@ -65,4 +66,64 @@ pub(crate) async fn diagnosis_graph(
     app_core::topology::graph_for_diagnosis(t.as_ref(), &d)
         .map(Json)
         .map_err(ApiError::bad_gateway)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct CallsParams {
+    /// A known-good run to compare each step with.
+    against: Option<String>,
+}
+
+/// `GET /api/runs/{thread_id}/calls[?against=GOOD]`: the run's recorded calls per node, each node's
+/// code and git commit, and what changed against a passing run. Python reads the cassette
+/// (`sherlock-rec calls`); the JSON is passed through (`contract/calls.schema.json`).
+pub(crate) async fn run_calls(
+    State(state): State<AppState>,
+    Path(thread_id): Path<String>,
+    Query(p): Query<CallsParams>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let project = state.run.project.as_ref().ok_or_else(|| {
+        ApiError::not_found("no recorded project: start serve with --project DIR".to_string())
+    })?;
+    let argv = project
+        .calls_argv(&thread_id, p.against.as_deref())
+        .map_err(ApiError::bad_request)?;
+    if !project.cassette().is_file() {
+        return Err(ApiError::not_found("this project has no recording yet"));
+    }
+    let (program, args) = argv.split_first().expect("argv has the program");
+    let run = tokio::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let out = match tokio::time::timeout(std::time::Duration::from_secs(30), run).await {
+        Ok(Ok(out)) if out.status.success() => out,
+        Ok(Ok(out)) => {
+            let why = String::from_utf8_lossy(&out.stderr);
+            let last = why.lines().last().unwrap_or("it failed").to_string();
+            return Err(ApiError::bad_gateway(anyhow::anyhow!(
+                "`sherlock-rec calls`: {last}"
+            )));
+        }
+        Ok(Err(e)) => {
+            return Err(ApiError::bad_gateway(anyhow::anyhow!(
+                "could not start `{program}`: {e} (pass --sherlock-rec PATH to serve)"
+            )));
+        }
+        Err(_) => {
+            return Err(ApiError::bad_gateway(anyhow::anyhow!(
+                "`sherlock-rec calls` took over 30 seconds"
+            )));
+        }
+    };
+    let calls: serde_json::Value =
+        serde_json::from_slice(&out.stdout).map_err(|e| ApiError::bad_gateway(e.into()))?;
+    if calls["schema"] != 1 {
+        return Err(ApiError::bad_gateway(anyhow::anyhow!(
+            "`sherlock-rec calls` answered with schema {}, this build reads 1",
+            calls["schema"]
+        )));
+    }
+    Ok(Json(calls))
 }
