@@ -2,8 +2,7 @@ import { Placeholder } from '../shell/Placeholder'
 
 // The track screens: how the pipeline is doing over time. Owned by the track wave.
 export { OverviewScreen } from './Overview'
-export const SessionsScreen = () => <Placeholder title="Sessions" purpose="Each time you ran sherlock test." route="/sessions" />
-export const SessionScreen = ({ id }: { id: string }) => <Placeholder title="Session" purpose="One test session." route={`/sessions/${id}`} />
+export { SessionsScreen, SessionScreen } from './Sessions'
 export const AgentsScreen = () => <Placeholder title="Agents" purpose="Each agent's track record." route="/agents" />
 export const AgentScreen = ({ node }: { node: string }) => <Placeholder title="Agent" purpose="One agent's record." route={`/agents/${node}`} />
 export const RulesScreen = () => <Placeholder title="Rules" purpose="What counts as a right answer." route="/rules" />
