@@ -14,6 +14,8 @@ Sherlock finds which agent in a multi-agent LangGraph team broke a run. Given a 
 - `scripts/` — what `make` wraps (`setup`, `demo`, `test`, `doctor`).
 - `docs/` — evaluation evidence (`docs/eval`) and working notes. Start at `docs/README.md`.
 
+**Split:** Python owns what runs in or next to the user's app (record, replay, checks, diagnosis); Rust owns the `sherlock` command, the server and GUI, and reading saved results. The only link is Rust running `sherlock-rec <verb>` and reading JSON. Rules, argv and exit codes: `docs/internal/notes/python-rust-contract.md`.
+
 ## Commands
 
 ```sh

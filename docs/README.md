@@ -23,6 +23,7 @@ Our own notes were once treated as truth by agents. Every document now has an au
   - `replay-corpus-plan.md` why those logs cannot host a replay test, and the scripted corpus that can
   - `spec.md` the 12 October scope spec by Ibraheem
   - `architecture.md` module layout, rules, commands, CLI
+  - `python-rust-contract.md` the one interface between the Python engine and the Rust app
   - `ui-api-contract.md` web API contract for the UI
   - `verification.md` how claims were checked against real software
   - `fork-recipe.md` the dated fork-recipe spike
