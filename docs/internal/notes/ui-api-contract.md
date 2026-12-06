@@ -166,3 +166,8 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
 - `GET /api/rules[?graph=ID]` -> the engine's `sherlock-rec rules --project DIR [-c CHECK]` JSON, unchanged:
   `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `sherlock.yaml`).
   404 `{error}` when there is no check file or no `--project`; 400 for a bad `graph`.
+- `GET /api/diagnoses/{id}/trials` -> `[{n, restored: [node], verdict, label, fork_node, fork_thread}]`, from the artifact's
+  `trials[]` in trial order (`[]` when it has none; a field the artifact lacks is `null`). `fork_thread` is the run
+  Sherlock forked on the LangGraph server for that trial; `GET /api/runs/{fork_thread}/steps` reads it like any run (same
+  shape; the parent's steps up to the fork point are copied into it, and it has no `__start__` row). The server keeps
+  the fork only while it keeps the thread; once the server no longer has it, `/steps` answers 502.

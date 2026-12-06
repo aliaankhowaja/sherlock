@@ -153,3 +153,33 @@ pub(crate) async fn rules(
         .await
         .map(Json)
 }
+
+/// `GET /api/diagnoses/{id}/trials`: each trial the diagnosis ran, with the run it forked on the
+/// LangGraph server (`fork_thread`, readable at `/api/runs/{fork_thread}/steps`). Fields the artifact
+/// lacks are `null`.
+pub(crate) async fn diagnosis_trials(
+    State(state): State<AppState>,
+    Path(thread_id): Path<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let d = app_core::diagnosis::DiagnosisStore::new(&state.sherlock_dir)
+        .get(&thread_id)
+        .map_err(diagnosis_error)?;
+    let trials = d.artifact["trials"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let keep = [
+        "n",
+        "restored",
+        "verdict",
+        "label",
+        "fork_node",
+        "fork_thread",
+    ];
+    Ok(Json(
+        trials
+            .iter()
+            .map(|t| keep.iter().map(|k| (k.to_string(), t[k].clone())).collect())
+            .map(serde_json::Value::Object)
+            .collect(),
+    ))
+}

@@ -6,7 +6,7 @@ use crate::tests::state_with;
 use crate::{AppState, Project};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use tower::ServiceExt;
 
@@ -129,5 +129,73 @@ echo '{"file":"sherlock.yaml","output_key":"answer","rules":[{"type":"contains",
         let (state, _) = state_with(&[]);
         let (status, _) = call(&state, "GET", "/api/rules", None, None).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+}
+
+mod trials {
+    use super::*;
+
+    fn demo_state() -> AppState {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../eval/harness/fixtures/sherlock-demo");
+        state_with(&[]).0.with_sherlock_dir(dir)
+    }
+
+    #[tokio::test]
+    async fn a_diagnosis_lists_its_trials_with_the_fork_thread_of_each() {
+        let state = demo_state();
+        let id = "01a1371a-f0a7-79f2-bb6e-4b065c36df4b";
+        let (status, trials) = call(
+            &state,
+            "GET",
+            &format!("/api/diagnoses/{id}/trials"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{trials}");
+        let trials = trials.as_array().unwrap();
+        assert_eq!(trials.len(), 3);
+        assert_eq!(trials[0]["n"], 1);
+        assert_eq!(trials[0]["restored"], json!(["retriever", "extractor"]));
+        assert_eq!(
+            trials[0]["fork_thread"],
+            "01a1371b-1ba3-7082-be3c-36273e6b3eec"
+        );
+        for key in ["verdict", "label", "fork_node"] {
+            assert!(!trials[0][key].is_null(), "{key}");
+        }
+        let (status, _) = call(&state, "GET", "/api/diagnoses/nope/trials", None, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _) = call(&state, "GET", "/api/diagnoses/.x/trials", None, None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    /// A trial's fork on the server: the parent's checkpoints copied as `update`s, then the re-run (`loop`).
+    #[tokio::test]
+    async fn the_steps_of_a_fork_thread_load_like_any_run() {
+        let cp = |step: i64, source: &str, node: Option<&str>, out: Value| {
+            json!({"values": {"answer": step}, "next": [],
+                   "checkpoint": {"checkpoint_id": format!("c{step}")},
+                   "metadata": {"step": step, "source": source, "sherlock_fork_of": "bad"},
+                   "created_at": format!("2026-01-01T00:00:0{step}Z"),
+                   "tasks": node.map(|n| json!({"id": n, "name": n, "result": out})).into_iter().collect::<Vec<_>>()})
+        };
+        let history = json!([
+            cp(2, "loop", None, Value::Null),
+            cp(1, "update", Some("writer"), json!({"answer": 2})),
+            cp(0, "update", Some("router"), json!({"answer": 1})),
+        ]);
+        let (state, _) = state_with(&[("/threads/fork-1/history", history)]);
+        let (status, steps) = call(&state, "GET", "/api/runs/fork-1/steps", None, None).await;
+        assert_eq!(status, StatusCode::OK, "{steps}");
+        let nodes: Vec<_> = steps["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["node"].as_str().unwrap())
+            .collect();
+        assert_eq!(nodes, ["router", "writer"]);
+        assert_eq!(steps["final_state"]["answer"], 2);
     }
 }

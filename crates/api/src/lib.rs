@@ -557,6 +557,10 @@ pub fn build_router(state: AppState) -> axum::Router {
             "/api/diagnoses/{thread_id}/graph",
             get(views::diagnosis_graph),
         )
+        .route(
+            "/api/diagnoses/{thread_id}/trials",
+            get(views::diagnosis_trials),
+        )
         .route("/api/runs/summary", get(summary::run_summaries))
         .route("/api/sessions", get(sessions::list))
         .route("/api/sessions/{id}", get(sessions::one))
