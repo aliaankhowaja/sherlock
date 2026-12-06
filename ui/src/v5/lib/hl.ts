@@ -6,9 +6,10 @@ const RE: Record<string, RegExp> = {
   python: /(?<com>#[^\n]*)|(?<str>(?:\b[rbfu]{1,2})?(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))|(?<dec>@[\w.]+)|(?<kw>\b(?:def|return|async|await|for|in|if|elif|else|while|import|from|as|with|class|lambda|and|or|not|is|try|except|finally|raise|yield|pass|assert|global)\b)|(?<lit>\b(?:None|True|False|self)\b)|(?<num>\b\d+(?:\.\d+)?\b)|(?<fn>\b[A-Za-z_]\w*(?=\())/g,
   json: /(?<key>"(?:\\.|[^"\\\n])*"(?=\s*:))|(?<str>"(?:\\.|[^"\\\n])*")|(?<lit>\b(?:true|false|null)\b)|(?<num>-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(?<pun>[{}[\],:])/g,
   shell: /(?<com>(?:^|(?<=\s))#[^\n]*)|(?<str>"(?:\\.|[^"\\])*"|'[^']*')|(?<pun>^\$|(?<=\s)(?:&&|\||>))|(?<key>(?<=\s)--?[\w-]+)|(?<fn>(?<=^|\n|\$ |&& |\| )[\w./-]+)/gm,
+  yaml: /(?<com>#[^\n]*)|(?<str>"(?:\\.|[^"\\\n])*"|'[^'\n]*')|(?<key>[\w-]+(?=\s*:))|(?<lit>\b(?:true|false|null)\b)|(?<num>-?\b\d+(?:\.\d+)?\b)|(?<pun>[{}[\],:])/g,
   csv: /(?<str>"(?:""|[^"])*")|(?<pun>,)|(?<num>(?<=^|,)-?\d+(?:\.\d+)?(?=,|$))/g,
 }
-const ALIAS: Record<string, string> = { py: 'python', jsonl: 'json', sh: 'shell', bash: 'shell', console: 'shell' }
+const ALIAS: Record<string, string> = { py: 'python', yml: 'yaml', jsonl: 'json', sh: 'shell', bash: 'shell', console: 'shell' }
 
 function tok(code: string, re: RegExp): string {
   let out = ''
@@ -24,7 +25,7 @@ function tok(code: string, re: RegExp): string {
 /** CSV header row gets the key colour; separators and quoted fields keep their own. */
 const csv = (code: string) => code.split('\n').map((l, n) => (n ? tok(l, RE.csv) : `<span class="tk-key">${tok(l, RE.csv)}</span>`)).join('\n')
 
-/** Highlight `code` as `lang` (python, json/jsonl, shell, csv). Unknown languages come back escaped, uncoloured. */
+/** Highlight `code` as `lang` (python, json/jsonl, shell, csv, yaml). Unknown languages come back escaped, uncoloured. */
 export function hl(code: unknown, lang: string): string {
   const l = ALIAS[lang] ?? lang
   const c = String(code)
