@@ -9,7 +9,8 @@ Sherlock finds which agent in a multi-agent LangGraph team broke a run. Given a 
 - `crates/cli/` — the `sherlock` CLI, a thin controller over `app-core`.
 - `crates/api/` — the HTTP server for the web app (`sherlock serve`), a thin controller over `app-core`.
 - `ui/` — the web app (vanilla React + Vite + TS).
-- `harness/` — demo LangGraph teams with injected faults.
+- `eval/` — evaluation scripts (`run_eval.py`, `live_demo.py`, the G1 evaluations, the replay corpus); run from the repo root with `uv run --project python/sherlock python eval/<script>.py`.
+- `eval/harness/` — demo LangGraph teams with injected faults. Evaluation equipment, not user examples.
 - `scripts/` — what `make` wraps (`setup`, `demo`, `test`, `doctor`).
 - `docs/` — evaluation evidence (`docs/eval`) and working notes. Start at `docs/README.md`.
 
@@ -24,7 +25,7 @@ make doctor      # missing tools, versions, ports, with fixes
 ```
 
 No `make`: run `bash scripts/<name>.sh`. Per language:
-`cd python/sherlock && uv run pytest -q` · `cd harness && uv run pytest -q` ·
+`cd python/sherlock && uv run pytest -q` · `cd eval/harness && uv run pytest -q` ·
 `cargo test -p app-core|api|cli` · `cargo clippy --all-targets -- -D warnings` · `cargo fmt --check` · `cd ui && npm run lint && npm run build`.
 `cd ui && npm run dev` proxies `/api` to `127.0.0.1:3000`. Start `sherlock serve` first. A production page still needs `npm run build` before `sherlock serve`.
 

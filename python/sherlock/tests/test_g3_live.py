@@ -33,7 +33,7 @@ from sherlock.search import Budget  # noqa: E402
 
 TESTS = Path(__file__).parent
 REPO = TESTS.parents[2]
-HARNESS = REPO / "harness"
+HARNESS = REPO / "eval" / "harness"
 LAUNCHER = "from langgraph_cli.cli import cli; cli()"
 QUESTION = "what is the vendor status"
 LLM_CHECK = Checks([{"type": "contains", "value": f"ANSWER: echo: {QUESTION}"}], "final_output", TESTS, TESTS / "x.yaml")

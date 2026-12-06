@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 fn history() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../harness/fixtures/vendor_brief_two_cause_history.json"
+        "/../../eval/harness/fixtures/vendor_brief_two_cause_history.json"
     );
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }

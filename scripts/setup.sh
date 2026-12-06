@@ -10,8 +10,8 @@ bash scripts/doctor.sh --prereq || die "install the missing tools above, then ru
 say; say "== 2/5 Python 3.12 (via uv) =="
 uv python install 3.12
 
-say; say "== 3/5 Python dependencies (harness, python/sherlock) =="
-(cd harness && uv sync)
+say; say "== 3/5 Python dependencies (eval/harness, python/sherlock) =="
+(cd eval/harness && uv sync)
 (cd python/sherlock && uv sync)
 
 say; say "== 4/5 UI (npm ci, build) =="

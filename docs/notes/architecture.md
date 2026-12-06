@@ -47,9 +47,9 @@ Repo: `sherlock` — minimal suspect-agent finder for multi-agent teams.
     progress events (`jobFrames`), log panel, current input -> output (`Kv.tsx`), node card (`NodeCard.tsx`).
     The run button (`POST /api/diagnose`) shows only when `/api/info` says `run.enabled`; the command is always in a
     collapsible. Shared bits: `model.ts` (API shapes, glyph paths), `terms.ts`, `share.ts`, `api.ts`, `jobs.ts`.
-- `harness/` — Python (uv, 3.12): seven demo LangGraph teams: the small `vendor_brief`, `order_desk`, `invoice_pipeline`, `support_bot` (LLM node) and three 30+ node ones built with `teams/_kit.py` (`support_desk` 33 nodes, `loan_underwriting` 32, `revenue_report` 33; parallel branches, conditional routes, tool and LLM-stub nodes)
+- `eval/harness/` — Python (uv, 3.12): seven demo LangGraph teams: the small `vendor_brief`, `order_desk`, `invoice_pipeline`, `support_bot` (LLM node) and three 30+ node ones built with `teams/_kit.py` (`support_desk` 33 nodes, `loan_underwriting` 32, `revenue_report` 33; parallel branches, conditional routes, tool and LLM-stub nodes)
   with fault injection, gold derivation, seeded visible/hidden cases and hard-slice tags (`sherlock_harness/catalog.py`), live-server spikes and
-  fixtures. See `harness/README.md`.
+  fixtures. See `eval/harness/README.md`.
 - `python/sherlock/` — Python engine for recording, checks and G3 (uv, 3.12; deps: pyyaml, jsonschema; the bootstrap itself is stdlib-only).
   Console script `sherlock-rec` (not `sherlock`, which is the Rust binary); `python -m sherlock` is the same.
   `cd python/sherlock && uv run pytest -q` (includes live `langgraph dev` tests, about 2 min).
@@ -63,7 +63,7 @@ Repo: `sherlock` — minimal suspect-agent finder for multi-agent teams.
   - `sherlock-rec g3 --thread-id ID --restore a,b --known-good FILE [-c sherlock.yaml] [--url URL] [--cassette PATH]`
     (`g3.py`): fork a recorded run over HTTP, restore known-good behaviour via run `context`, resume from the cassette, apply Z.
     Exit 0 pass, 1 fail, 75 abstain, 2 error. The server must be running under `sherlock-rec run --replay langgraph dev ...`;
-    G3 refuses otherwise. Known-good file: `{node: {context_key: value | {"$remove": [..], "$add": [..]}}}` (see `harness/known_good/`).
+    G3 refuses otherwise. Known-good file: `{node: {context_key: value | {"$remove": [..], "$add": [..]}}}` (see `eval/harness/known_good/`).
   - `sherlock-rec diagnose --thread-id ID [--good-run THREAD]... [--discover-good] [--known-good FILE] [--suspect NODE[->NODE]]... [-c sherlock.yaml] [--url URL] [--cassette PATH] [--max-trials N] [--max-minutes 10] [--max-size 3] [--g1-url URL --g1-model NAME [--g1-samples 1] [--g1-key K]] [--out DIR]`
     (`diagnose.py` over `search.py`): prune candidates (`plan_candidates`), probe, then singletons, pairs and up to `--max-size`
     nodes through `run_g3`; returns every 1-minimal set or an abstain with a reason code. Writes `.sherlock/diagnoses/<thread_id>.json`
@@ -99,7 +99,7 @@ Repo: `sherlock` — minimal suspect-agent finder for multi-agent teams.
     reads it next to the cassette: an expected output becomes an `equals` check; with no check anywhere it returns the clues and
     abstains `no_check`.
   - `tests/seed_demo.py OUTDIR` regenerates the demo artifacts with the real pipeline (live `langgraph dev`, no provider);
-    the checked-in copy is `harness/fixtures/sherlock-demo/` (try `sherlock serve --sherlock-dir harness/fixtures/sherlock-demo`).
+    the checked-in copy is `eval/harness/fixtures/sherlock-demo/` (try `sherlock serve --sherlock-dir eval/harness/fixtures/sherlock-demo`).
   - `eval/live_demo.py OUTDIR` records all seven demo teams, diagnoses eleven failed runs (small and 30+ node teams: two-cause, AND across branches, redundant fix, crash, route change) and leaves three undiagnosed with the real pipeline,
     writes `OUTDIR/diagnoses/` and leaves the replay server running (prints `SERVER <url>`), so the web app can be tried end to end:
     `sherlock serve --langgraph-url <url> --sherlock-dir OUTDIR`. Ctrl-C stops it.
@@ -156,13 +156,13 @@ What it runs, in order:
 
 ```sh
 cd ui && npm run lint && npm run build   # fresh dist so api embeds it
-(cd harness && uv run pytest -q)   # demo teams + gold derivation
+(cd eval/harness && uv run pytest -q)   # demo teams + gold derivation
 (cd python/sherlock && uv run pytest -q)   # recorder, checks, G3, diagnose (incl. live langgraph dev)
 uv run --project python/sherlock python eval/run_eval.py --check docs/eval/results.json   # evaluation: reproducible table + invariants
 cargo test -p app-core
 cargo test -p api
 cargo test -p cli
-cargo run -q -p cli -- diagnoses list --sherlock-dir harness/fixtures/sherlock-demo   # demo smoke
+cargo run -q -p cli -- diagnoses list --sherlock-dir eval/harness/fixtures/sherlock-demo   # demo smoke
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```

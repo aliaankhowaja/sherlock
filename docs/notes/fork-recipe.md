@@ -5,7 +5,7 @@
 **Date:** 2026-10-13 · **Phase:** 0 (P0.2, P0.3, P0.5) · **Result:** 20/20 checks pass, two corrections to spec §4.3
 
 **Versions:** langgraph-api 0.16.0, langgraph 1.2.15, langgraph-runtime-inmem 0.36.0
-**Code:** `harness/spikes/fork_recipe.py` · **Raw results:** `harness/spikes/results/fork_recipe-2026-10-13.json`
+**Code:** `eval/harness/spikes/fork_recipe.py` · **Raw results:** `eval/harness/spikes/results/fork_recipe-2026-10-13.json`
 
 ## Question
 
@@ -66,7 +66,7 @@ Message-level restoration (GCJR's unit) blames the extractor alone, because over
 - Diffing each checkpoint's `values` against its parent's, and attributing the change to the parent's `next`, recovers per-node writes in the correct order: `__start__, router, retriever, extractor, writer, reviewer`.
 - **Better, and what the fix uses:** each snapshot's `tasks[]` already carries `result`, the exact output of the node that ran from that checkpoint. This needs no diffing and is safe for parallel nodes.
 - Run `context` is copied into checkpoint metadata, so never pass secrets through it (FR-R8).
-- The real history is saved as `harness/fixtures/vendor_brief_two_cause_history.json` for the Rust tests.
+- The real history is saved as `eval/harness/fixtures/vendor_brief_two_cause_history.json` for the Rust tests.
 
 ## Not covered by this spike
 
@@ -77,7 +77,7 @@ Message-level restoration (GCJR's unit) blames the extractor alone, because over
 ## Re-run
 
 ```sh
-cd harness
+cd eval/harness
 uv run langgraph dev --no-browser --no-reload --port 2024   # terminal 1
 uv run python spikes/fork_recipe.py                         # terminal 2
 ```

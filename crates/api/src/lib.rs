@@ -909,8 +909,8 @@ pub(crate) mod tests {
     }
 
     fn demo_state() -> AppState {
-        let dir =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../harness/fixtures/sherlock-demo");
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../eval/harness/fixtures/sherlock-demo");
         state_with(&[]).0.with_sherlock_dir(dir)
     }
 
@@ -1035,7 +1035,7 @@ pub(crate) mod tests {
     }
 
     const VENDOR_HISTORY: &str =
-        include_str!("../../../harness/fixtures/vendor_brief_two_cause_history.json");
+        include_str!("../../../eval/harness/fixtures/vendor_brief_two_cause_history.json");
     const VENDOR_AID: &str = "ceebe086-90b2-5890-9347-b737e3a4e9d4";
 
     fn vendor_graph() -> serde_json::Value {
@@ -1144,7 +1144,7 @@ pub(crate) mod tests {
         ]);
         state.sherlock_dir = PathBuf::from(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../harness/fixtures/sherlock-demo"
+            "/../../eval/harness/fixtures/sherlock-demo"
         ));
         let router = build_router(state);
         let uri = "/api/diagnoses/01a1371a-f0a7-79f2-bb6e-4b065c36df4b/graph";

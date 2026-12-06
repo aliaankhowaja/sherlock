@@ -12,7 +12,7 @@ from sherlock.checks import Checks
 from sherlock.g3 import (G3Error, apply_restore, history_usable, load_known_good, plan_fork, prefix_mismatch,
                          run_g3)
 
-FIXTURE = Path(__file__).parents[3] / "harness" / "fixtures" / "vendor_brief_two_cause_history.json"
+FIXTURE = Path(__file__).parents[3] / "eval" / "harness" / "fixtures" / "vendor_brief_two_cause_history.json"
 HISTORY = json.loads(FIXTURE.read_text())  # newest first; two-cause failed run of demo team #1
 FAULTS = ["retriever.drop_latest", "extractor.legacy_pattern"]
 GOOD = {"retriever": {"faults": {"$remove": ["retriever.drop_latest"]}},

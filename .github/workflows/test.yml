@@ -43,7 +43,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          uv sync --frozen --directory harness
+          uv sync --frozen --directory eval/harness
           uv sync --frozen --directory python/sherlock
 
       - name: Fast gate

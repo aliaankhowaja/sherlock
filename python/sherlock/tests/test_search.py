@@ -9,7 +9,7 @@ import pytest
 from sherlock.g3 import Verdict
 from sherlock.search import Budget, label_of, plan_candidates, search
 
-FIXTURE = Path(__file__).parents[3] / "harness" / "fixtures" / "vendor_brief_two_cause_history.json"
+FIXTURE = Path(__file__).parents[3] / "eval" / "harness" / "fixtures" / "vendor_brief_two_cause_history.json"
 HISTORY = json.loads(FIXTURE.read_text())
 KG = {n: {"faults": {"$remove": [f"{n}.bug"]}} for n in ["router", "retriever", "extractor", "writer", "reviewer"]}
 CTX = {"faults": ["retriever.bug", "extractor.bug"]}

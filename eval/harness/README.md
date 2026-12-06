@@ -5,7 +5,7 @@ Demo LangGraph teams, fault injection, gold derivation, and integration spikes f
 ## Setup
 
 ```sh
-cd harness
+cd eval/harness
 uv sync            # Python 3.12, pinned by uv.lock
 uv run pytest      # in-process tests, no server needed
 ```

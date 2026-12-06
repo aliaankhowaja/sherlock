@@ -493,9 +493,9 @@ mod tests {
 
     #[test]
     fn fetch_run_logs_reads_a_real_langgraph_history() {
-        // Captured from langgraph-api 0.16.0 by harness/spikes/fork_recipe.py.
+        // Captured from langgraph-api 0.16.0 by eval/harness/spikes/fork_recipe.py.
         let raw: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../harness/fixtures/vendor_brief_two_cause_history.json"
+            "../../../eval/harness/fixtures/vendor_brief_two_cause_history.json"
         ))
         .expect("fixture is JSON");
         let logs = fetch_run_logs(&Fake::ok(raw), "t1", &RunLogsQuery::new(100)).expect("parse");

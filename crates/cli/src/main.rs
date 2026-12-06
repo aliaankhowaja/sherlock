@@ -616,7 +616,7 @@ fn render_diagnosis(d: &app_core::diagnosis::Diagnosis) -> String {
 mod tests {
     use super::*;
 
-    const DEMO: &str = "../../harness/fixtures/sherlock-demo";
+    const DEMO: &str = "../../eval/harness/fixtures/sherlock-demo";
 
     fn summary(status: &str, sets: &[&[&str]]) -> app_core::diagnosis::Summary {
         app_core::diagnosis::Summary {

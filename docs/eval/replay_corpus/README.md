@@ -177,11 +177,11 @@ Written to `eval/.replay_corpus/` (not in git; about 320 MB):
 
 | File | What it does |
 |---|---|
-| `harness/sherlock_harness/teams/bench_solver.py` | the team: nodes, faults, the model call (`ask`), the answer rule (`tidy`, `short_answer`) |
+| `eval/harness/sherlock_harness/teams/bench_solver.py` | the team: nodes, faults, the model call (`ask`), the answer rule (`tidy`, `short_answer`) |
 | `eval/replay_corpus.py` | the driver: question pool (`questions`, `ineligible`, `pool`), one case (`run_case`), gold (`fork_sets`, `gold_of`), rules (`headline_problems`, `abstain_problems`), stages (`record`, `abstain_case`, `main`) |
 | `python/sherlock/src/sherlock/g3.py` | `plan_fork`, `apply_restore`, `run_g3`: one restore-and-rerun trial |
 | `python/sherlock/src/sherlock/sources.py` | `derive_known_good`, `assess`: known-good patches from the passing run |
 | `python/sherlock/src/sherlock/diagnose.py` | `diagnose`: the product search, run as a regression |
 | `python/sherlock/src/sherlock/cassette.py` | the recorded calls and their replay |
 | `eval/convert_public_traces.py` | the pinned snapshot revisions and the readers reused by the driver |
-| `harness/tests/test_bench_solver.py`, `python/sherlock/tests/test_replay_corpus.py` | tests, including one full record-and-replay lab against a loopback stub |
+| `eval/harness/tests/test_bench_solver.py`, `python/sherlock/tests/test_replay_corpus.py` | tests, including one full record-and-replay lab against a loopback stub |

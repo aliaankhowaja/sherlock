@@ -379,10 +379,10 @@ mod tests {
     use std::cell::RefCell;
 
     const TWO_CAUSE: &str = include_str!(
-        "../../../harness/fixtures/sherlock-demo/diagnoses/01a1371a-f0a7-79f2-bb6e-4b065c36df4b.json"
+        "../../../eval/harness/fixtures/sherlock-demo/diagnoses/01a1371a-f0a7-79f2-bb6e-4b065c36df4b.json"
     );
     const ABSTAIN: &str = include_str!(
-        "../../../harness/fixtures/sherlock-demo/diagnoses/01a1371a-f74e-70c3-b4d9-86e2ac13d36e.json"
+        "../../../eval/harness/fixtures/sherlock-demo/diagnoses/01a1371a-f74e-70c3-b4d9-86e2ac13d36e.json"
     );
 
     fn edges(pairs: &[(&str, &str)]) -> Vec<Value> {
