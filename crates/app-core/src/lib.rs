@@ -4,6 +4,7 @@ pub mod ingestion;
 pub mod jobs;
 pub mod langsmith;
 pub mod runner;
+pub mod sessions;
 pub mod steps;
 pub mod topology;
 

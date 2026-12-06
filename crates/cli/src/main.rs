@@ -14,7 +14,7 @@ enum Commands {
     /// Record any command so Sherlock can replay it offline: `sherlock rec python app.py`
     Rec(RecArgs),
     /// Run pytest and record it: `sherlock test -k my_test`
-    Test(PassArgs),
+    Test(TestArgs),
     /// Explain one failed run: which agents to blame, or "cannot say"
     Why(WhyCliArgs),
     /// Score an output against your check file
@@ -50,9 +50,23 @@ struct RecArgs {
     #[arg(long)]
     sherlock_rec: Option<String>,
 
+    /// Where this session is logged for the web app (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
     /// The command to record, as you would type it: `python app.py`, `langgraph dev`
     #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
     command: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+struct TestArgs {
+    /// Where this session is logged for the web app (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
+    #[command(flatten)]
+    pass: PassArgs,
 }
 
 #[derive(Args, Debug)]
@@ -255,13 +269,16 @@ async fn main() -> anyhow::Result<()> {
                 args.cassette.as_deref(),
                 &args.command,
             );
-            std::process::exit(forward::run_attached(&argv));
+            let label = [&["rec".to_string()][..], &args.command].concat().join(" ");
+            std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
         }
         Commands::Test(args) => {
-            let program = forward::resolve_program(args.sherlock_rec);
-            std::process::exit(forward::run_attached(&forward::test_argv(
-                &program, &args.args,
-            )));
+            let program = forward::resolve_program(args.pass.sherlock_rec);
+            let argv = forward::test_argv(&program, &args.pass.args);
+            let label = [&["test".to_string()][..], &args.pass.args]
+                .concat()
+                .join(" ");
+            std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
         }
         Commands::Check(args) => {
             let program = forward::resolve_program(args.sherlock_rec);
@@ -882,7 +899,16 @@ mod tests {
         let Commands::Test(a) = parse(&["sherlock", "test", "-k", "slow", "-x"]).command else {
             panic!("expected test");
         };
-        assert_eq!(a.args, ["-k", "slow", "-x"]);
+        assert_eq!(a.pass.args, ["-k", "slow", "-x"]);
+        assert_eq!(a.sherlock_dir, std::path::PathBuf::from(".sherlock"));
+        let Commands::Test(a) = parse(&["sherlock", "test", "--sherlock-dir", "d", "-x"]).command
+        else {
+            panic!("expected test");
+        };
+        assert_eq!(
+            (a.sherlock_dir, a.pass.args),
+            ("d".into(), vec!["-x".to_string()])
+        );
         let Commands::Check(a) =
             parse(&["sherlock", "check", "-c", "z.yaml", "--output", "hi"]).command
         else {

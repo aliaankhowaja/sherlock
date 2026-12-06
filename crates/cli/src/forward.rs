@@ -6,6 +6,7 @@
 use app_core::diagnosis::{Diagnosis, DiagnosisStore};
 use app_core::ingestion::{LangGraphTransport, fetch_team_run};
 use app_core::runner::{Pick, Project, id_ok};
+use app_core::sessions::{self, Session};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -94,6 +95,29 @@ pub fn run_attached(argv: &[String]) -> i32 {
     };
     ignore_sigint(); // after the spawn, so the child keeps the default
     child.wait().ok().and_then(|s| s.code()).unwrap_or(1)
+}
+
+/// `run_attached`, then one line in `<sherlock_dir>/sessions.jsonl` so the web app can group the runs
+/// it made. `label` is what the user typed after `sherlock`, e.g. `test -k slow`. A failed write
+/// is a warning: it never changes the command's exit code.
+pub fn run_as_session(argv: &[String], label: &str, sherlock_dir: &Path) -> i32 {
+    let started = sessions::now_ms();
+    let exit_code = run_attached(argv);
+    let finished = sessions::now_ms();
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let session = Session {
+        id: sessions::new_id(started),
+        command: label.to_string(),
+        started_at: sessions::format_utc(started),
+        finished_at: sessions::format_utc(finished),
+        exit_code,
+        git_sha: sessions::git_sha(&cwd),
+        cwd: cwd.display().to_string(),
+    };
+    if let Err(e) = sessions::append(sherlock_dir, &session) {
+        eprintln!("warning: could not record this session ({e})");
+    }
+    exit_code
 }
 
 fn spawn_error(program: &str, e: &std::io::Error) -> String {
@@ -385,6 +409,45 @@ mod tests {
         fn logged(dir: &Path, verb: &str) -> Vec<String> {
             let text = std::fs::read_to_string(dir.join(format!("{verb}.argv"))).unwrap();
             text.lines().map(String::from).collect()
+        }
+
+        #[test]
+        fn a_command_is_logged_as_a_session_with_its_exit_code_and_window() {
+            let _serial = serial();
+            let dir =
+                std::env::temp_dir().join(format!("sherlock-cli-sess-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let program = dir.join("fake-rec");
+            std::fs::write(&program, "#!/bin/sh\nsleep 0.05\nexit 3\n").unwrap();
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let argv = test_argv(&program.display().to_string(), &s(&["-k", "slow"]));
+            let out = dir.join("state");
+            assert_eq!(run_as_session(&argv, "test -k slow", &out), 3);
+            assert_eq!(run_as_session(&argv, "test -k slow", &out), 3);
+            let sessions = sessions::read(&out);
+            assert_eq!(sessions.len(), 2);
+            let first = &sessions[0];
+            assert_eq!(
+                (first.command.as_str(), first.exit_code),
+                ("test -k slow", 3)
+            );
+            let (start, end) = first.window_ms().unwrap();
+            assert!(end - start >= 50, "window {start}..{end}");
+            assert_eq!(
+                first.cwd,
+                std::env::current_dir().unwrap().display().to_string()
+            );
+        }
+
+        #[test]
+        fn a_session_that_cannot_be_written_does_not_change_the_exit_code() {
+            let _serial = serial();
+            let blocker =
+                std::env::temp_dir().join(format!("sherlock-cli-blk-{}", std::process::id()));
+            std::fs::write(&blocker, "a file, not a directory").unwrap();
+            let argv = s(&["/bin/sh", "-c", "exit 4"]);
+            assert_eq!(run_as_session(&argv, "rec x", &blocker.join("sub")), 4);
         }
 
         #[test]
