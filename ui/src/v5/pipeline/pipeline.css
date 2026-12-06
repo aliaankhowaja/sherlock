@@ -1,0 +1,23 @@
+/* The canvas pane keeps one transition name, so pipeline <-> run cross-fades the graph instead of reloading it. */
+.work > .center { view-transition-name: sherlock-canvas; }
+.work > .left .nav-scroll .row { height: auto; }
+.pp-tests { padding: 20px 28px 40px; max-width: 1180px; margin: 0 auto; }
+.pp-tests h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.015em; }
+.pp-tests .lead { color: var(--text-2); margin: 4px 0 16px; }
+.pp-tests .fchips { margin-bottom: 14px; }
+.pp-tests table.t td { height: 44px; }
+.pp-tests td .sub { display: block; color: var(--text-3); font: 11.5px var(--f-mono); overflow: hidden; text-overflow: ellipsis; }
+.pstrip .acts .dim { display: inline-flex; gap: 6px; align-items: center; }
+.pp-rec { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 10px 0 4px; }
+.pp-rec .lab { color: var(--text-3); font-size: 12px; }
+.pp-lastb { margin-top: 10px; font-size: 12.5px; }
+.pp-tbrk { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.pp-tbrk a { display: grid; grid-template-columns: 14px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 6px; margin: 0 -6px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 12.5px; }
+.pp-tbrk a:hover { background: var(--hover); }
+.pp-tbrk .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-err { padding: 24px; max-width: 520px; margin: 40px auto; }
+.pp-err b { display: block; margin-bottom: 4px; }
+.pp-err p { margin: 0 0 10px; color: var(--text-2); }
+
+.pp-src { max-height: 220px; overflow: auto; }
+.pp-src pre { white-space: pre; margin: 0; }
