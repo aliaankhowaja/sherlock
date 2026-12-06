@@ -10,6 +10,6 @@ These are not test fixtures. The fault-injected teams used by the evaluation liv
 2. **Depends on the installed Sherlock package.** It lists Sherlock as an ordinary dependency, the way a user would after installing it. It never reaches into repo source paths.
 3. **Tested outside the repo.** The test copies the example to a temporary folder outside this repo, installs the built Sherlock package there, and runs the example's own steps. An example that only works inside the repo is broken.
 
-## Planned
+## Examples
 
-- `trip-planner/`: a LangGraph trip planner. This is the first example (not added yet).
+- `course-advisor/`: a 14-agent LangGraph course registration advisor with seven plantable bugs. It records the good runs, plants each bug, and shows what Sherlock says (a single agent, two agents together, or "cannot say"). `bash course-advisor/scripts/e2e.sh` runs the whole story in a temp folder and checks the answers.

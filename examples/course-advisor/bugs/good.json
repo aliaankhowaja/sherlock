@@ -1,0 +1,11 @@
+{
+  "transcript_api_version": "v2.1",
+  "catalog_edition": "2025-08",
+  "writer_tone": "friendly",
+  "credit_limit_table": "2025",
+  "plan_assembler_overload": "trim",
+  "timetable_snapshot": "2025-08",
+  "section_picker_rule": "avoid_days",
+  "fees_api_version": "v2.3",
+  "scholarship_rule": "2025"
+}
