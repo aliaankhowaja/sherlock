@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import uuid
@@ -326,6 +327,25 @@ def _rules(args) -> int:
     return 0
 
 
+def _prune(args) -> int:
+    from sherlock.prune import PruneError, prune
+
+    if args.older_than_days < 0:
+        print("sherlock-rec: --older-than-days must be 0 or more", file=sys.stderr)
+        return EXIT_USAGE
+    project = Path(args.project).resolve()
+    path = project / ".sherlock" / "cassette.db"
+    if not path.is_file():
+        print(f"sherlock-rec: no recording at {path}", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        print(json.dumps(prune(Cassette(path), project / ".sherlock", args.older_than_days, args.dry_run), indent=2))
+    except (PruneError, OSError, sqlite3.Error) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    return 0
+
+
 def _tests(args) -> int:
     from sherlock.inputs import InputsError
     from sherlock.testrun import RunnerError, accept_session, run_tests
@@ -459,6 +479,12 @@ def main(argv: list[str] | None = None) -> int:
                                       "exit 2 when there is no check file)")
     ru.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
     ru.add_argument("--project", default=".")
+    pr = sub.add_parser("prune", help="delete recordings older than N days from the cassette, keeping each test's newest "
+                                      "passing run and every run a saved diagnosis names (JSON; never touches the "
+                                      "LangGraph server's threads)")
+    pr.add_argument("--older-than-days", type=int, required=True, metavar="N")
+    pr.add_argument("--dry-run", action="store_true", help="report what would be removed; delete nothing")
+    pr.add_argument("--project", default=".", help="the project directory (holds .sherlock)")
     ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
                                        "(the baseline: today's answers are right)")
     ac.add_argument("--session", required=True, help="the `session` of a `test` run")
@@ -505,6 +531,8 @@ def main(argv: list[str] | None = None) -> int:
         return _tests(args)
     if args.verb == "rules":
         return _rules(args)
+    if args.verb == "prune":
+        return _prune(args)
     if args.verb == "g1-check":
         return _g1_check(args)
     if args.verb == "g1-api-check":
