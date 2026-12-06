@@ -6,7 +6,7 @@
 use app_core::diagnosis::{Diagnosis, DiagnosisStore};
 use app_core::ingestion::{LangGraphTransport, fetch_team_run};
 use app_core::runner::{Pick, Project, id_ok};
-use app_core::sessions::{self, Session};
+use app_core::sessions;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -59,6 +59,41 @@ pub fn test_argv(program: &str, pytest_args: &[String]) -> Vec<String> {
     argv(program, &["run"], &tail)
 }
 
+/// `sherlock test --inputs FILE` is `sherlock-rec test --inputs FILE ... --progress`.
+pub fn inputs_test_argv(
+    program: &str,
+    inputs: &Path,
+    graph: Option<&str>,
+    project: Option<&Path>,
+) -> Vec<String> {
+    let mut tail = vec!["--inputs".to_string(), inputs.display().to_string()];
+    if let Some(g) = graph {
+        tail.extend(["--graph".into(), g.into()]);
+    }
+    if let Some(p) = project {
+        tail.extend(["--project".into(), p.display().to_string()]);
+    }
+    tail.push("--progress".into());
+    argv(program, &["test"], &tail)
+}
+
+/// `sherlock accept` is `sherlock-rec accept --session S [--ids a,b] [--inputs FILE]`.
+pub fn accept_argv(
+    program: &str,
+    session: &str,
+    ids: &[String],
+    inputs: Option<&Path>,
+) -> Vec<String> {
+    let mut tail = vec!["--session".to_string(), session.to_string()];
+    if !ids.is_empty() {
+        tail.extend(["--ids".into(), ids.join(",")]);
+    }
+    if let Some(i) = inputs {
+        tail.extend(["--inputs".into(), i.display().to_string()]);
+    }
+    argv(program, &["accept"], &tail)
+}
+
 /// `sherlock check ...` is `sherlock-rec check ...`.
 pub fn check_argv(program: &str, args: &[String]) -> Vec<String> {
     argv(program, &["check"], args)
@@ -107,21 +142,134 @@ pub fn run_attached(argv: &[String]) -> i32 {
 pub fn run_as_session(argv: &[String], label: &str, sherlock_dir: &Path) -> i32 {
     let started = sessions::now_ms();
     let exit_code = run_attached(argv);
-    let finished = sessions::now_ms();
+    record_session(label, sherlock_dir, started, exit_code, None);
+    exit_code
+}
+
+fn record_session(
+    label: &str,
+    sherlock_dir: &Path,
+    started: i64,
+    exit_code: i32,
+    id: Option<&str>,
+) {
     let cwd = std::env::current_dir().unwrap_or_default();
-    let session = Session {
-        id: sessions::new_id(started),
-        command: label.to_string(),
-        started_at: sessions::format_utc(started),
-        finished_at: sessions::format_utc(finished),
-        exit_code,
-        git_sha: sessions::git_sha(&cwd),
-        cwd: cwd.display().to_string(),
-    };
-    if let Err(e) = sessions::append(sherlock_dir, &session) {
+    let times = (started, sessions::now_ms());
+    if let Err(e) = sessions::record(sherlock_dir, &cwd, label, times, exit_code, id) {
         eprintln!("warning: could not record this session ({e})");
     }
-    exit_code
+}
+
+/// One finished test as a line: `✓ id`, `✗ id`, `✗ id (error)`, `- id (unchecked)`.
+fn test_line(id: &str, outcome: &str) -> String {
+    match outcome {
+        "pass" => format!("✓ {id}"),
+        "fail" => format!("✗ {id}"),
+        "error" => format!("✗ {id} (error)"),
+        _ => format!("- {id} (unchecked)"),
+    }
+}
+
+/// `3 passed, 1 failed, 1 unchecked (of 5)`.
+fn test_summary(results: &[serde_json::Value]) -> String {
+    let count = |o: &str| results.iter().filter(|r| r["outcome"] == o).count();
+    let known = ["pass", "fail", "error"];
+    let unchecked = results
+        .iter()
+        .filter(|r| !known.iter().any(|k| r["outcome"] == *k))
+        .count();
+    let parts: Vec<String> = [
+        (count("pass"), "passed"),
+        (count("fail"), "failed"),
+        (count("error"), "errored"),
+        (unchecked, "unchecked"),
+    ]
+    .iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, w)| format!("{n} {w}"))
+    .collect();
+    format!("{} (of {})", parts.join(", "), results.len())
+}
+
+/// Run `sherlock-rec test --inputs ...`: one line per test as its progress line arrives, then a
+/// summary from the result JSON on stdout, then log the session (under the engine's own id, so
+/// `sherlock accept` and the engine agree). Returns the engine's exit code (0 all pass, 100 some fail).
+pub fn run_inputs_test(argv: &[String], label: &str, sherlock_dir: &Path) -> i32 {
+    let started = sessions::now_ms();
+    let child = Command::new(&argv[0])
+        .args(&argv[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error: {}", spawn_error(&argv[0], &e));
+            return 1;
+        }
+    };
+    ignore_sigint();
+    let stderr = child.stderr.take().expect("piped");
+    let lines = std::thread::spawn(move || {
+        let mut shown = std::collections::HashSet::new();
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            match serde_json::from_str::<serde_json::Value>(&line) {
+                Ok(e) => {
+                    if let (Some(id), Some(outcome)) = (e["id"].as_str(), e["outcome"].as_str()) {
+                        println!("{}", test_line(id, outcome));
+                        shown.insert(id.to_string());
+                    }
+                }
+                Err(_) => eprintln!("{line}"),
+            }
+        }
+        shown
+    });
+    let mut stdout = String::new();
+    let _ = std::io::Read::read_to_string(&mut child.stdout.take().expect("piped"), &mut stdout);
+    let shown = lines.join().unwrap_or_default();
+    let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(1);
+    let result = serde_json::from_str::<serde_json::Value>(&stdout).ok();
+    let results = result
+        .as_ref()
+        .and_then(|r| r["results"].as_array())
+        .cloned()
+        .unwrap_or_default();
+    for r in &results {
+        let id = r["id"].as_str().unwrap_or("?");
+        if !shown.contains(id) {
+            println!("{}", test_line(id, r["outcome"].as_str().unwrap_or("")));
+        }
+    }
+    if !results.is_empty() {
+        println!("{}", test_summary(&results));
+    }
+    let session = result.as_ref().and_then(|r| match &r["session"] {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    });
+    record_session(label, sherlock_dir, started, code, session.as_deref());
+    code
+}
+
+/// `sherlock accept`: approve the latest test run's answers. `Err` is a plain message (exit 1).
+pub fn accept(
+    program: &str,
+    ids: &[String],
+    inputs: Option<&Path>,
+    sherlock_dir: &Path,
+) -> Result<i32, String> {
+    let session = sessions::latest_test(sherlock_dir)
+        .ok_or("there is no test run to accept yet. Run `sherlock test` first.")?;
+    eprintln!("accepting the answers of test run {}", session.id);
+    Ok(run_attached(&accept_argv(
+        program,
+        &session.id,
+        ids,
+        inputs,
+    )))
 }
 
 fn spawn_error(program: &str, e: &std::io::Error) -> String {
@@ -332,6 +480,64 @@ mod tests {
         assert_eq!(
             check_argv("rec", &s(&["-c", "z.yaml"])),
             s(&["rec", "check", "-c", "z.yaml"])
+        );
+    }
+
+    #[test]
+    fn inputs_test_and_accept_build_the_engine_argv() {
+        assert_eq!(
+            inputs_test_argv(
+                "rec",
+                Path::new("t.jsonl"),
+                Some("g"),
+                Some(Path::new("/p"))
+            ),
+            s(&[
+                "rec",
+                "test",
+                "--inputs",
+                "t.jsonl",
+                "--graph",
+                "g",
+                "--project",
+                "/p",
+                "--progress"
+            ])
+        );
+        assert_eq!(
+            inputs_test_argv("rec", Path::new("t.jsonl"), None, None),
+            s(&["rec", "test", "--inputs", "t.jsonl", "--progress"])
+        );
+        assert_eq!(
+            accept_argv("rec", "s-1", &s(&["a", "b"]), Some(Path::new("t.jsonl"))),
+            s(&[
+                "rec",
+                "accept",
+                "--session",
+                "s-1",
+                "--ids",
+                "a,b",
+                "--inputs",
+                "t.jsonl"
+            ])
+        );
+        assert_eq!(
+            accept_argv("rec", "s-1", &[], None),
+            s(&["rec", "accept", "--session", "s-1"])
+        );
+    }
+
+    #[test]
+    fn a_test_is_one_line_and_the_run_one_summary() {
+        assert_eq!(test_line("a", "pass"), "✓ a");
+        assert_eq!(test_line("b", "fail"), "✗ b");
+        assert_eq!(test_line("c", "error"), "✗ c (error)");
+        assert_eq!(test_line("d", "unchecked"), "- d (unchecked)");
+        let r = |o: &str| serde_json::json!({"outcome": o});
+        let results = [r("pass"), r("pass"), r("fail"), r("unchecked")];
+        assert_eq!(
+            test_summary(&results),
+            "2 passed, 1 failed, 1 unchecked (of 4)"
         );
     }
 
@@ -571,6 +777,69 @@ mod tests {
             let (code, message) = why(&args, &FakeLangGraph).err().unwrap();
             assert_eq!(code, 1);
             assert!(message.contains("engine says no"), "{message}");
+        }
+
+        /// A fake engine: logs its argv to `<dir>/<verb>.argv`; for `test` it prints two progress lines
+        /// and one result on stdout and exits `code`.
+        fn fake_engine(name: &str, code: i32) -> (PathBuf, String) {
+            let dir =
+                std::env::temp_dir().join(format!("sherlock-cli-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let program = dir.join("fake-rec");
+            let script = format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{d}'/\"$1\".argv\n\
+                 case \"$1\" in\n\
+                 test) echo '{{\"id\":\"a\",\"outcome\":\"pass\"}}' >&2; echo 'a log line' >&2\n\
+                 echo '{{\"session\":\"sess-9\",\"results\":[{{\"id\":\"a\",\"outcome\":\"pass\"}},{{\"id\":\"b\",\"outcome\":\"fail\"}}]}}'\n\
+                 exit {code};;\n\
+                 accept) echo '{{\"accepted\":[\"b\"]}}';;\n\
+                 esac\n",
+                d = dir.display(),
+            );
+            std::fs::write(&program, script).unwrap();
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+            (dir, program.display().to_string())
+        }
+
+        #[test]
+        fn an_inputs_test_keeps_the_exit_code_and_logs_the_session_under_the_engine_id() {
+            let _serial = serial();
+            let (dir, program) = fake_engine("inputs", 100);
+            let argv = inputs_test_argv(&program, Path::new("t.jsonl"), None, None);
+            let state = dir.join("state");
+            assert_eq!(run_inputs_test(&argv, "test", &state), 100);
+            assert_eq!(logged(&dir, "test")[..3], ["test", "--inputs", "t.jsonl"]);
+            let latest = sessions::latest_test(&state).unwrap();
+            assert_eq!((latest.id.as_str(), latest.exit_code), ("sess-9", 100));
+        }
+
+        #[test]
+        fn accept_uses_the_latest_test_session_and_says_when_there_is_none() {
+            let _serial = serial();
+            let (dir, program) = fake_engine("accept", 0);
+            let state = dir.join("state");
+            let none = accept(&program, &[], None, &state).unwrap_err();
+            assert!(none.contains("sherlock test"), "{none}");
+            run_inputs_test(
+                &inputs_test_argv(&program, Path::new("t.jsonl"), None, None),
+                "test",
+                &state,
+            );
+            let code = accept(&program, &s(&["b"]), Some(Path::new("t.jsonl")), &state).unwrap();
+            assert_eq!(code, 0);
+            assert_eq!(
+                logged(&dir, "accept"),
+                [
+                    "accept",
+                    "--session",
+                    "sess-9",
+                    "--ids",
+                    "b",
+                    "--inputs",
+                    "t.jsonl"
+                ]
+            );
         }
 
         #[test]
