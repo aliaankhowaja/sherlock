@@ -2,7 +2,7 @@
 
 import pytest
 
-from sherlock_harness.catalog import TEAMS, build_cases, gold_minimal_sets, passes, run_team, stub_env
+from sherlock_harness.catalog import SWAP_TEAMS, TEAMS, build_cases, gold_minimal_sets, passes, run_team, stub_env
 
 
 @pytest.fixture(scope="module")
@@ -81,3 +81,12 @@ def test_every_node_declares_its_kind_for_the_graph_view():
         assert set(kinds.values()) <= {"deterministic", "llm", "tool"}, (team.name, kinds)
     bot = {n["id"]: n.get("metadata") for n in TEAMS["support_bot"].module.graph.get_graph().to_json()["nodes"]}
     assert bot["ask"] == {"kind": "llm"} and bot["prep"] == {"kind": "deterministic"}
+
+
+def test_swap_team_faults_live_in_the_feed_and_gold_comes_from_restoring(stub):
+    team = SWAP_TEAMS["quote_desk"]
+    assert passes(team.check, run_team(team, [])["final_output"]) and "quote_desk" not in TEAMS  # eval unchanged
+    assert gold_minimal_sets(team, ["fx.stale_rate"]) == [["fx"]]
+    assert gold_minimal_sets(team, ["fx.stale_rate", "vat.renamed_field"]) == [["fx", "vat"]]  # parallel siblings
+    assert gold_minimal_sets(team, ["carrier_a.down", "carrier_b.down"]) == [["carrier_a"], ["carrier_b"]]
+    assert gold_minimal_sets(team, ["carrier_a.down"]) == []  # the other carrier covers
