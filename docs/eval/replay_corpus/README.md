@@ -5,8 +5,7 @@ question run through a small LangGraph team twice, a passing run and a failed ru
 runs share saved on tape and the benchmark's own answer key as the check. Design: [`../../internal/notes/replay-corpus-plan.md`](../../internal/notes/replay-corpus-plan.md).
 Code: branch `replay-corpus`, files listed under [Code](#code).
 
-**Status: not yet for use.** The plan requires a person to read the 30 pilot transcripts before the corpus is used
-or published. That read has not happened (`more.json` says `"transcripts_read": false`).
+**Pilot transcript review:** a person read all 30 pilot transcripts, as the plan requires, and the corpus is cleared for use.
 
 ## Why a new corpus
 
