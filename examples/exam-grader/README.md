@@ -50,10 +50,11 @@ bash scripts/diagnose.sh                    # ~40 s: diagnose the 6 planted bugs
 Look at the result in the web app:
 
 ```sh
-python scripts/lab.py replay &              # the recorded runs, served offline on :2310
-sherlock serve --port 3204 --langgraph-url http://127.0.0.1:2310 --sherlock-dir .sherlock --project .
-# open http://127.0.0.1:3204 ; stop with Ctrl-C, then `kill %1`
+bash scripts/ui.sh                          # stub model + `sherlock ui` on http://127.0.0.1:3204 (binary: SHERLOCK=...)
+# ports: LG_PORT (app, 2310), STUB_PORT (stub model, 5188), UI_PORT (web app, 3204); stop with Ctrl-C
 ```
+
+It exports the app's environment first, because `sherlock test` and the app button start the app themselves.
 
 ## The six planted bugs
 
