@@ -38,7 +38,7 @@ No `make`: run `bash scripts/<name>.sh`. Per language:
   `Co-authored-by: Wajih-Ur-Raza Asif <152525473+wajih-rathore@users.noreply.github.com>`
   `Co-authored-by: Ibraheem Farooq <ibraheemfrq@gmail.com>`
   `Co-authored-by: Ali Aan Khowaja <aliaankhowaja@gmail.com>`
-- Update `docs/notes/status.md` before stopping a work session.
+- Update `docs/internal/notes/status.md` before stopping a work session.
 
 ## Windows
 
@@ -53,10 +53,10 @@ Details: `docs/README.md`.
 
 ## Current work
 
-The active build plan is `docs/notes/g1-laya-spec.md`: the G1 Laya API ranker (v0, six build steps), default off behind `--g1`.
+The active build plan is `docs/internal/notes/g1-laya-spec.md`: the G1 Laya API ranker (v0, six build steps), default off behind `--g1`.
 
 ## More
 
 - `docs/README.md` — doc tiers and index
-- `docs/notes/architecture.md` — module layout, rules, CLI
-- `docs/notes/ui-api-contract.md` — web API contract for the UI
+- `docs/internal/notes/architecture.md` — module layout, rules, CLI
+- `docs/internal/notes/ui-api-contract.md` — web API contract for the UI

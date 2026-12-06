@@ -2,7 +2,7 @@
 
 A test set for Sherlock's restore claim on questions from outside this repository. Each case is one benchmark
 question run through a small LangGraph team twice, a passing run and a failed run, with the one model reply both
-runs share saved on tape and the benchmark's own answer key as the check. Design: [`../../notes/replay-corpus-plan.md`](../../notes/replay-corpus-plan.md).
+runs share saved on tape and the benchmark's own answer key as the check. Design: [`../../internal/notes/replay-corpus-plan.md`](../../internal/notes/replay-corpus-plan.md).
 Code: branch `replay-corpus`, files listed under [Code](#code).
 
 **Status: not yet for use.** The plan requires a person to read the 30 pilot transcripts before the corpus is used

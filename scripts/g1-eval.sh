@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# G1 Laya evaluation, spec build steps 4 to 6 (docs/notes/g1-laya-spec.md): every live run in one place.
+# G1 Laya evaluation, spec build steps 4 to 6 (docs/internal/notes/g1-laya-spec.md): every live run in one place.
 # Usage: make g1-eval   (or: bash scripts/g1-eval.sh)
 #
 # HTTP mode needs LAYA_API_KEY (environment or .env in the repo root) on a Laya workspace with credits: about
@@ -83,4 +83,4 @@ print("decision:", "Laya may become the default backend (all acceptance checks m
 EOF
 
 echo
-echo "Done. Commit docs/eval/g1 and docs/eval/g1_gen, and paste the decision into docs/notes/status.md."
+echo "Done. Commit docs/eval/g1 and docs/eval/g1_gen, and paste the decision into docs/internal/notes/status.md."

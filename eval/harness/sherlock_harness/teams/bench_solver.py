@@ -1,4 +1,4 @@
-"""Replay-corpus team (docs/notes/replay-corpus-plan.md): one model call on a benchmark question.
+"""Replay-corpus team (docs/internal/notes/replay-corpus-plan.md): one model call on a benchmark question.
 
 read -> bias -> preface -> steer -> solve -> extract -> format, joined by ordinary edges. Only `solve` calls a
 model: one chat-completions request to the OpenAI-compatible server at BENCH_URL (model BENCH_MODEL, bearer key

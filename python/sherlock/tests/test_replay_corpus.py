@@ -1,4 +1,4 @@
-"""The replay corpus (docs/notes/replay-corpus-plan.md): loader, gold and stop rules, and one live lab.
+"""The replay corpus (docs/internal/notes/replay-corpus-plan.md): loader, gold and stop rules, and one live lab.
 
 The live test records against the loopback stub, never a provider: the stub is the "model", its port is trapped
 during replay, so a replay that tried to reach it would fail the case.

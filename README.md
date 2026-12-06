@@ -44,7 +44,7 @@ Off by default. `sherlock-rec diagnose --g1 laya --g1-allow-remote` asks the Lay
 
 ## Where things are
 
-`AGENTS.md` has the layout, commands and team rules. `docs/README.md` explains the docs; `docs/notes/status.md` is the working tracker (orientation only).
+`AGENTS.md` has the layout, commands and team rules. `docs/README.md` explains the docs; `docs/internal/notes/status.md` is the working tracker (orientation only).
 In short: `crates/` (Rust engine, CLI, web server), `ui/` (React app), `python/sherlock/` (recorder, replay, diagnose), `eval/` (evaluation scripts, with the demo teams in `eval/harness/`).
 
 ## Troubleshooting

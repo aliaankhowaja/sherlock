@@ -1,4 +1,4 @@
-"""Zero-shot evaluation of the G1 node scorer (spec docs/notes/g1-laya-spec.md sections 7, 9, 11; build step 4).
+"""Zero-shot evaluation of the G1 node scorer (spec docs/internal/notes/g1-laya-spec.md sections 7, 9, 11; build step 4).
 
     uv run --project python/sherlock python eval/g1_eval.py --out docs/eval/g1                 # needs eval/.g1/cases.jsonl from run_eval.py
     uv run --project python/sherlock python eval/g1_eval.py --cases cases.jsonl --backend fake       # no network; fake scores for laya

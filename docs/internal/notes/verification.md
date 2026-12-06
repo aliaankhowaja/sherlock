@@ -17,7 +17,7 @@ Windows machine, one headless Chromium (`playwright-cli`), synthetic demo teams.
 3. `sherlock serve --langgraph-url <replay server> --sherlock-dir <fresh dir>`; driven in headless Chromium:
    guide, pick team and runs, copy command, verdict, run pages, HTML and JSON downloads, `/explore`, server-down and no-diagnoses states.
 
-## Screenshots (`docs/screenshots/`)
+## Screenshots (`docs/internal/archive/screenshots-2026-10/`)
 
 Replaced by the redesigned UI (see "Redesigned UI" below); the earlier guide/run-page screenshots were removed with those pages.
 

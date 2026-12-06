@@ -73,7 +73,7 @@ The run button (live diagnosis):
   ran again, oldest first; `restored` marks the nodes given known-good behaviour; capped like `/steps`),
   `trial {n, restored, verdict, label, reason, fork_node, fork_thread, elapsed_s, ...}`; always last
   `done {status: "found"|"abstain", reason_code, reason, minimal_sets, trials_used}`. Unknown events: ignore.
-- Security (decided, see docs/history/status-log.md decision log): `serve` refuses `--project` on a non-loopback `--host`; when the button
+- Security (decided, see docs/internal/history/status-log.md decision log): `serve` refuses `--project` on a non-loopback `--host`; when the button
   is on, every request must carry a loopback `Host` (127.0.0.1, localhost, [::1]; port = serve's), so a DNS-rebound
   page cannot read the token; `POST` also needs the token, an `Origin` (when sent) of `http://` + loopback + port,
   and no `Sec-Fetch-Site: cross-site`. Only the fixed `sherlock-rec diagnose --progress` argv from `app_core::runner`

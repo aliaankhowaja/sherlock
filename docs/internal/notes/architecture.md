@@ -116,7 +116,7 @@ Repo: `sherlock` — minimal suspect-agent finder for multi-agent teams.
 
 ## Progress tracking
 
-`docs/notes/status.md` is the single live tracker. Read it before starting work. Update it
+`docs/internal/notes/status.md` is the single live tracker. Read it before starting work. Update it
 before stopping: tick items with evidence, add dated verified facts, decisions, and one
 session-log line. Do not edit status columns inside the spec.
 

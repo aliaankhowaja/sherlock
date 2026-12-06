@@ -3,7 +3,7 @@
 # Sherlock — build specification
 
 **Status:** internal build document. Derived from the signed proposal
-(`../../causal-debugger/causal-agent-debugger.md`, the committee source of truth) plus
+(`../../../causal-debugger/causal-agent-debugger.md`, the committee source of truth) plus
 decisions and research dated 12 October 2026.
 
 **Audience:** the three of us, building the platform. Not a committee submission.
@@ -19,7 +19,7 @@ more. Where a detail is not yet settled, it says so rather than inventing one.
 | `causal-debugger/causal-agent-debugger.md` | Committee source of truth. Method, CCP, evaluation, FAST mapping. **Governs.** |
 | `causal-debugger/product-experience.md` | Product/UX source of truth. Screens, must-have vs noise. |
 | `causal-debugger/debugger-review.md` | Review log. Its "AFTER IDEA APPROVAL" items are now due and are folded in below. |
-| `docs/history/Sherlock-Brief.pdf` (9 Oct) | Literature update. Superseded on method. See §3.3. |
+| `docs/internal/history/Sherlock-Brief.pdf` (9 Oct) | Literature update. Superseded on method. See §3.3. |
 | This document | Build plan. FRs, NFRs, architecture. |
 
 ---

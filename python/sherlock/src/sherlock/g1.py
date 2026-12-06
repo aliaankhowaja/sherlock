@@ -1,4 +1,4 @@
-"""G1 suspicion scorer (docs/notes/g1-laya-spec.md, v0): one score per surviving candidate, used only to order G3 trials.
+"""G1 suspicion scorer (docs/internal/notes/g1-laya-spec.md, v0): one score per surviving candidate, used only to order G3 trials.
 
 The scores feed `order_candidates` as the tie-breaker inside equal G0 clue scores (ordering variant A), so a clue
 always outranks a score. G1 never names a cause, never adds or removes a candidate, and never fails a diagnosis.
