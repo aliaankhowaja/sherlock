@@ -2,7 +2,7 @@
 
 # Web API (contract for the UI)
 
-`sherlock serve [--project DIR] [--sherlock-rec PATH] [--sherlock-dir DIR] [--langgraph-url URL]`. Same-origin `/api/*`,
+`sherlock serve [--project DIR] [--sherlock-rec PATH] [--sherlock-dir DIR] [--langgraph-url URL] [--app-command CMD]`. Same-origin `/api/*`,
 JSON. Errors are `{"error": "plain words"}` with 400 (bad input/id), 403 (refused by the guard), 404, 409 (busy),
 422 (invalid artifact / project incomplete), 502 (LangGraph failed), 503 (run button off). Ids: `[A-Za-z0-9._-]`,
 at most 64, no leading `.`/`-`. Views over checkpoints and graphs need the LangGraph source (400 on LangSmith).
@@ -186,3 +186,17 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
   [--dry-run] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
   kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched"}`. **`dry_run` left out means a dry run**:
   only `false` deletes. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
+- **App server control** (`serve [--app-command "CMD ARGS"]`). The server is the one at `--langgraph-url` (LangGraph source only).
+  - `GET /api/app` -> `{state: "running"|"stopped"|"starting", url, started_by_sherlock}`. `running` = `GET <url>/ok` answers
+    (whoever started it); `starting` = Sherlock started a process and `/ok` does not answer yet; else `stopped`.
+    `started_by_sherlock` = Sherlock's own process is alive. Poll it while `starting`.
+  - `POST /api/app/start` (guarded; no body) -> 202 with the body above. Runs, in the project folder, `langgraph dev --no-browser
+    --port <port of --langgraph-url>` (`uv run langgraph dev ...` when the project has a `pyproject.toml`), or `--app-command`
+    in its place (split on spaces; no quoting, no shell). Output is appended to `<sherlock-dir>/app.log`. 409 when a server
+    already answers or Sherlock's own is still up; 422 when `--langgraph-url` is not a local `host:port` or the command
+    cannot start (the message says to use `--app-command`).
+  - `POST /api/app/stop` (guarded; no body) -> 200 with the body above once the process is gone. Only a server Sherlock started
+    (409 otherwise). Ctrl-C goes to its whole process group first so it flushes its recording and runs; after 30 s it is killed.
+    The request waits for that, so it can take up to 30 s. When `serve` itself ends (Ctrl-C) it stops the server it started.
+  - Unix only for the stop signal; elsewhere the process is killed at once. A server started here is **not** under
+    `sherlock rec`, so it does not record.

@@ -248,6 +248,12 @@ struct ServeArgs {
     /// The `sherlock-rec` program the run button starts (fixed argv, no shell)
     #[arg(long, default_value = "sherlock-rec")]
     sherlock_rec: String,
+
+    /// What "Start app server" in the web app runs, split on spaces (no shell), in the project folder.
+    /// Default: `langgraph dev --no-browser --port <port of --langgraph-url>`, with `uv run` in front
+    /// when the project has a pyproject.toml.
+    #[arg(long)]
+    app_command: Option<String>,
 }
 
 #[derive(Clone, Debug, ValueEnum)]
@@ -296,6 +302,7 @@ async fn main() -> anyhow::Result<()> {
                 sherlock_dir: args.sherlock_dir,
                 project: args.project,
                 sherlock_rec: args.sherlock_rec,
+                app_command: args.app_command,
             })
             .await?;
         }
@@ -1051,6 +1058,20 @@ mod tests {
             parse(&["sherlock", "list"]).command,
             Commands::List(_)
         ));
+    }
+
+    #[test]
+    fn serve_takes_an_app_command_for_the_start_button() {
+        let cli = Cli::parse_from(["sherlock", "ui"]);
+        let Commands::Ui(args) = cli.command else {
+            panic!("expected ui");
+        };
+        assert_eq!(args.app_command, None);
+        let cli = Cli::parse_from(["sherlock", "serve", "--app-command", "make dev"]);
+        let Commands::Serve(args) = cli.command else {
+            panic!("expected serve");
+        };
+        assert_eq!(args.app_command.as_deref(), Some("make dev"));
     }
 
     #[test]

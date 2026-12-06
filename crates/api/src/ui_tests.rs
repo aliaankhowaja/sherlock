@@ -441,3 +441,177 @@ echo '{"dry_run":true,"older_than_days":30,"removed":{"sessions":1,"runs":["r1"]
         );
     }
 }
+
+#[cfg(unix)]
+mod app_server {
+    use super::*;
+    use crate::appctl::App;
+    use std::sync::Arc;
+
+    /// A port nothing listens on, and a state whose LangGraph server is meant to be there.
+    fn state_on_free_port(d: &Path, command: &str, grace_ms: u64) -> (AppState, u16, String) {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let (mut state, token) = on(d, "rec", &[]);
+        state.source = ("langgraph", format!("http://127.0.0.1:{port}"));
+        let mut app = App::new(Some(command.to_string()));
+        app.grace = std::time::Duration::from_millis(grace_ms);
+        state.app = Arc::new(app);
+        (state, port, token)
+    }
+
+    /// Answers `/ok` on `port`, like a LangGraph server that finished booting.
+    async fn serve_ok(port: u16) -> tokio::task::JoinHandle<()> {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .unwrap();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let _ = socket.read(&mut buf).await;
+                let _ = socket
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                    )
+                    .await;
+            }
+        })
+    }
+
+    const FAKE_APP: &str = r#"echo "app is booting"
+trap 'echo flushed > "$0.flushed"; exit 0' INT
+while :; do sleep 0.05; done"#;
+
+    #[tokio::test]
+    async fn the_app_is_started_logged_seen_running_and_stopped_with_ctrl_c() {
+        let d = dir("app");
+        let fake = script(&d, "fake-app.sh", FAKE_APP);
+        let (state, port, token) = state_on_free_port(&d, &fake, 10_000);
+        let t = Some(token.as_str());
+
+        let (status, app) = call(&state, "GET", "/api/app", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            app,
+            json!({"state": "stopped", "url": format!("http://127.0.0.1:{port}"), "started_by_sherlock": false})
+        );
+        let (status, _) = call(&state, "POST", "/api/app/stop", t, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "nothing of ours to stop");
+
+        let (status, app) = call(&state, "POST", "/api/app/start", t, None).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{app}");
+        assert_eq!(
+            (&app["state"], &app["started_by_sherlock"]),
+            (&json!("starting"), &json!(true))
+        );
+        let (status, _) = call(&state, "POST", "/api/app/start", t, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "already ours");
+
+        let server = serve_ok(port).await;
+        let (_, app) = call(&state, "GET", "/api/app", None, None).await;
+        assert_eq!(
+            (&app["state"], &app["started_by_sherlock"]),
+            (&json!("running"), &json!(true))
+        );
+        let log = std::fs::read_to_string(d.join(".sherlock/app.log")).unwrap();
+        assert!(log.contains("app is booting"), "{log}");
+
+        let (status, app) = call(&state, "POST", "/api/app/stop", t, None).await;
+        assert_eq!(status, StatusCode::OK, "{app}");
+        assert!(
+            Path::new(&format!("{fake}.flushed")).exists(),
+            "Ctrl-C reached the app, which flushed before it exited"
+        );
+        server.abort();
+        let (_, app) = call(&state, "GET", "/api/app", None, None).await;
+        assert_eq!(
+            (&app["state"], &app["started_by_sherlock"]),
+            (&json!("stopped"), &json!(false))
+        );
+    }
+
+    #[tokio::test]
+    async fn an_app_that_ignores_ctrl_c_is_killed_after_the_grace_period() {
+        let d = dir("app-kill");
+        let stubborn = script(
+            &d,
+            "stubborn.sh",
+            "trap '' INT\nwhile :; do sleep 0.05; done",
+        );
+        let (state, _, token) = state_on_free_port(&d, &stubborn, 300);
+        let t = Some(token.as_str());
+        call(&state, "POST", "/api/app/start", t, None).await;
+        let began = std::time::Instant::now();
+        let (status, app) = call(&state, "POST", "/api/app/stop", t, None).await;
+        assert_eq!(
+            (status, &app["state"]),
+            (StatusCode::OK, &json!("stopped")),
+            "{app}"
+        );
+        assert!(
+            began.elapsed() >= std::time::Duration::from_millis(300),
+            "it was given the grace period first"
+        );
+        assert!(began.elapsed() < std::time::Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn a_server_sherlock_did_not_start_is_not_started_again_or_stopped() {
+        let d = dir("app-foreign");
+        let (state, port, token) = state_on_free_port(&d, "/no/such/app", 100);
+        let t = Some(token.as_str());
+        let (status, app) = call(&state, "POST", "/api/app/start", t, None).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{app}");
+        assert!(
+            app["error"].as_str().unwrap().contains("--app-command"),
+            "{app}"
+        );
+
+        let server = serve_ok(port).await;
+        let (_, app) = call(&state, "GET", "/api/app", None, None).await;
+        assert_eq!(
+            (&app["state"], &app["started_by_sherlock"]),
+            (&json!("running"), &json!(false))
+        );
+        let (status, _) = call(&state, "POST", "/api/app/start", t, None).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        let (status, _) = call(&state, "POST", "/api/app/stop", t, None).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn starting_and_stopping_are_guarded_like_the_run_button() {
+        let d = dir("app-guard");
+        let (state, _, token) = state_on_free_port(&d, "/no/such/app", 100);
+        for uri in ["/api/app/start", "/api/app/stop"] {
+            assert_guarded(&state, &token, uri, json!({})).await;
+        }
+    }
+
+    #[test]
+    fn the_command_is_langgraph_dev_on_the_port_of_the_url_with_uv_for_a_python_project() {
+        let d = dir("app-argv");
+        let plain = crate::appctl::argv(None, &d, 2024);
+        assert_eq!(
+            plain,
+            ["langgraph", "dev", "--no-browser", "--port", "2024"]
+        );
+        std::fs::write(d.join("pyproject.toml"), "").unwrap();
+        let uv = crate::appctl::argv(None, &d, 3301);
+        assert_eq!(uv[..3], ["uv", "run", "langgraph"]);
+        assert_eq!(uv.last().unwrap(), "3301");
+        let own = crate::appctl::argv(Some("make  serve"), &d, 1);
+        assert_eq!(own, ["make", "serve"]);
+        assert_eq!(
+            crate::appctl::local_port("http://localhost:2024/x"),
+            Ok(2024)
+        );
+        assert!(crate::appctl::local_port("http://example.com:2024").is_err());
+        assert!(crate::appctl::local_port("http://127.0.0.1").is_err());
+    }
+}

@@ -10,6 +10,7 @@ use rust_embed::RustEmbed;
 use serde::Deserialize;
 use std::path::PathBuf;
 
+mod appctl;
 mod recordings;
 mod run;
 mod sessions;
@@ -44,6 +45,8 @@ pub struct ServeOptions {
     pub project: Option<PathBuf>,
     /// The `sherlock-rec` program the run button starts.
     pub sherlock_rec: String,
+    /// Replaces `langgraph dev --no-browser --port N` when the web app starts the app server.
+    pub app_command: Option<String>,
 }
 
 impl ServeOptions {
@@ -134,6 +137,8 @@ pub struct AppState {
     source: (&'static str, String),
     sherlock_dir: PathBuf,
     run: std::sync::Arc<run::RunState>,
+    /// The app server Sherlock started from the web app, if any.
+    app: std::sync::Arc<appctl::App>,
 }
 
 impl AppState {
@@ -146,11 +151,18 @@ impl AppState {
             })),
             sherlock_dir: PathBuf::from(".sherlock"),
             run: std::sync::Arc::new(run::RunState::new(None, None)),
+            app: std::sync::Arc::new(appctl::App::new(None)),
         }
     }
 
     pub fn with_sherlock_dir(mut self, dir: PathBuf) -> Self {
         self.sherlock_dir = dir;
+        self
+    }
+
+    /// `--app-command`: what `POST /api/app/start` runs instead of `langgraph dev`.
+    pub fn with_app_command(mut self, command: Option<String>) -> Self {
+        self.app = std::sync::Arc::new(appctl::App::new(command));
         self
     }
 
@@ -169,6 +181,7 @@ impl AppState {
             ))),
             sherlock_dir: PathBuf::from(".sherlock"),
             run: std::sync::Arc::new(run::RunState::new(None, None)),
+            app: std::sync::Arc::new(appctl::App::new(None)),
         }
     }
 }
@@ -571,6 +584,9 @@ pub fn build_router(state: AppState) -> axum::Router {
         .route("/api/runs/{thread_id}/calls", get(views::run_calls))
         .route("/api/runs/{thread_id}/export", get(views::run_export))
         .route("/api/rules", get(views::rules))
+        .route("/api/app", get(appctl::get))
+        .route("/api/app/start", axum::routing::post(appctl::start))
+        .route("/api/app/stop", axum::routing::post(appctl::stop))
         .route("/api/recordings", get(recordings::list))
         .route(
             "/api/recordings/prune",
@@ -646,7 +662,8 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         println!("Ingestion source: LangGraph ({})", opts.langgraph_url);
         AppState::new(opts.langgraph_url.clone(), opts.langgraph_api_key.clone())
     }
-    .with_sherlock_dir(opts.sherlock_dir.clone());
+    .with_sherlock_dir(opts.sherlock_dir.clone())
+    .with_app_command(opts.app_command.clone());
     println!(
         "Diagnoses: {}",
         opts.sherlock_dir.join("diagnoses").display()
@@ -663,11 +680,13 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         None => println!("Run button: off (no recorded project; pass --project DIR)"),
     }
     let state = state.with_project(project, Some(opts.port));
+    let app = state.app.clone();
     axum::serve(listener, build_router(state))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    app.stop_if_started().await;
     Ok(())
 }
 
@@ -724,6 +743,7 @@ pub(crate) mod tests {
                 source: ("langgraph", "http://fake".to_string()),
                 sherlock_dir: PathBuf::from("does-not-exist"),
                 run: Arc::new(run::RunState::new(None, None)),
+                app: Arc::new(appctl::App::new(None)),
             },
             seen,
         )
@@ -817,6 +837,7 @@ pub(crate) mod tests {
             sherlock_dir: PathBuf::from(".sherlock"),
             project: None,
             sherlock_rec: "sherlock-rec".to_string(),
+            app_command: None,
         };
         assert_eq!(opts.addr(), "127.0.0.1:3000");
         assert_eq!(opts.base_url(), "http://127.0.0.1:3000");
@@ -834,6 +855,7 @@ pub(crate) mod tests {
             sherlock_dir: PathBuf::from("does-not-exist"),
             project,
             sherlock_rec: "sherlock-rec".to_string(),
+            app_command: None,
         };
         let lab = Some(PathBuf::from("lab"));
         let p = run_project(&opts("127.0.0.1", lab.clone(), None))
