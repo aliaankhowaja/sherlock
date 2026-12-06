@@ -283,6 +283,65 @@ impl Project {
         Ok(argv)
     }
 
+    /// `sherlock-rec test` over the project's tests file (or `inputs`), with progress lines on stderr.
+    pub fn test_argv(
+        &self,
+        inputs: &std::path::Path,
+        graph: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        if !inputs.is_file() {
+            return Err(format!("no tests file at {}", path_str(inputs)));
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "test",
+            "--inputs",
+            &path_str(inputs),
+            "--project",
+            &path_str(&self.dir),
+            "--progress",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if let Some(g) = graph {
+            if !id_ok(g) {
+                return Err(format!("`{g}` is not a valid graph name"));
+            }
+            argv.extend(["--graph".to_string(), g.to_string()]);
+        }
+        Ok(argv)
+    }
+
+    /// `sherlock-rec accept`: write the outputs of `session` back as `expected` (all tests, or `ids`).
+    pub fn accept_argv(
+        &self,
+        session: &str,
+        ids: &[String],
+        inputs: &std::path::Path,
+    ) -> Result<Vec<String>, String> {
+        for id in std::iter::once(session).chain(ids.iter().map(String::as_str)) {
+            if !id_ok(id) {
+                return Err(format!("`{id}` is not a valid id"));
+            }
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "accept",
+            "--session",
+            session,
+            "--inputs",
+            &path_str(inputs),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if !ids.is_empty() {
+            argv.extend(["--ids".to_string(), ids.join(",")]);
+        }
+        Ok(argv)
+    }
+
     /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
     /// or only `thread_id` (any age) when given.
     pub fn outcomes_argv(

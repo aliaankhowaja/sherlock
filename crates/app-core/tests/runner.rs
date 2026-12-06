@@ -229,3 +229,38 @@ fn the_intake_argv_is_fixed_and_carries_free_text_as_single_arguments() {
     assert!(p.intake_argv("../x", None, None).is_err());
     assert!(p.intake_argv("f-1", Some(&"x".repeat(5000)), None).is_err());
 }
+
+#[test]
+fn the_test_and_accept_argv_are_fixed_and_checked() {
+    let dir = std::env::temp_dir().join(format!("sherlock-runner-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let inputs = dir.join("inputs.jsonl");
+    let project = Project {
+        dir: dir.clone(),
+        program: "rec".into(),
+        langgraph_url: "http://x".into(),
+        sherlock_dir: dir.join(".sherlock"),
+    };
+    assert!(
+        project
+            .test_argv(&inputs, None)
+            .unwrap_err()
+            .contains("no tests file")
+    );
+    std::fs::write(&inputs, "").unwrap();
+    let argv = project.test_argv(&inputs, Some("g")).unwrap();
+    assert_eq!(argv[..3], ["rec", "test", "--inputs"]);
+    assert_eq!(argv[argv.len() - 3..], ["--progress", "--graph", "g"]);
+    assert!(project.test_argv(&inputs, Some("a b")).is_err());
+
+    let argv = project
+        .accept_argv("s-1", &["a".into(), "b".into()], &inputs)
+        .unwrap();
+    assert_eq!(argv[..4], ["rec", "accept", "--session", "s-1"]);
+    assert_eq!(argv[argv.len() - 2..], ["--ids", "a,b"]);
+    assert!(
+        project
+            .accept_argv("s-1", &["a,b".into()], &inputs)
+            .is_err()
+    );
+}
