@@ -1,6 +1,7 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 mod forward;
+mod init;
 
 #[derive(Parser, Debug)]
 #[command(name = "sherlock", about = "Multi-agent team debugger")]
@@ -11,10 +12,14 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
+    /// Set up this LangGraph project: a tests file, a check file, and what to run next
+    Init,
     /// Record any command so Sherlock can replay it offline: `sherlock rec python app.py`
     Rec(RecArgs),
-    /// Run pytest and record it: `sherlock test -k my_test`
+    /// Run your tests (tests/inputs.jsonl, or `--inputs FILE`), or pytest and record it: `sherlock test -k my_test`
     Test(TestArgs),
+    /// Keep the answers of the latest test run as the expected ones: `sherlock accept --ids a,b`
+    Accept(AcceptArgs),
     /// Explain one failed run: which agents to blame, or "cannot say"
     Why(WhyCliArgs),
     /// Score an output against your check file
@@ -69,8 +74,40 @@ struct TestArgs {
     #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
     sherlock_dir: std::path::PathBuf,
 
+    /// Run the tests in this file through the engine instead of pytest (default: `tests/inputs.jsonl`
+    /// when it exists and there are no pytest arguments)
+    #[arg(long)]
+    inputs: Option<std::path::PathBuf>,
+
+    /// With the tests file: run only the tests of this graph
+    #[arg(long)]
+    graph: Option<String>,
+
+    /// The project folder (default: this folder)
+    #[arg(long)]
+    project: Option<std::path::PathBuf>,
+
     #[command(flatten)]
     pass: PassArgs,
+}
+
+#[derive(Args, Debug)]
+struct AcceptArgs {
+    /// Only these tests (comma separated ids); default: all of the latest run
+    #[arg(long, value_delimiter = ',')]
+    ids: Vec<String>,
+
+    /// The tests file to write `expected` into (default: the engine's)
+    #[arg(long)]
+    inputs: Option<std::path::PathBuf>,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Where test runs are logged (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
 }
 
 #[derive(Args, Debug)]
@@ -282,13 +319,72 @@ async fn main() -> anyhow::Result<()> {
             let label = [&["rec".to_string()][..], &args.command].concat().join(" ");
             std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
         }
+        Commands::Init => {
+            let cwd = std::env::current_dir()?;
+            match init::run(&cwd) {
+                Ok(text) => print!("{text}"),
+                Err(message) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Commands::Accept(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            match forward::accept(
+                &program,
+                &args.ids,
+                args.inputs.as_deref(),
+                &args.sherlock_dir,
+            ) {
+                Ok(code) => std::process::exit(code),
+                Err(message) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Commands::Test(args) => {
             let program = forward::resolve_program(args.pass.sherlock_rec);
-            let argv = forward::test_argv(&program, &args.pass.args);
-            let label = [&["test".to_string()][..], &args.pass.args]
-                .concat()
-                .join(" ");
-            std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
+            let project_dir = args.project.clone().unwrap_or_else(|| ".".into());
+            let default_inputs = project_dir.join(app_core::setup::INPUTS_PATH);
+            let inputs = match args.inputs {
+                Some(file) => Some(file),
+                None if args.pass.args.is_empty() && default_inputs.is_file() => {
+                    Some(default_inputs)
+                }
+                None => None,
+            };
+            match inputs {
+                Some(file) if args.pass.args.is_empty() => {
+                    let argv = forward::inputs_test_argv(
+                        &program,
+                        &file,
+                        args.graph.as_deref(),
+                        args.project.as_deref(),
+                    );
+                    std::process::exit(forward::run_inputs_test(&argv, "test", &args.sherlock_dir));
+                }
+                Some(_) => {
+                    eprintln!(
+                        "error: --inputs runs your tests file; it cannot be combined with pytest arguments."
+                    );
+                    std::process::exit(2);
+                }
+                None if args.graph.is_some() => {
+                    eprintln!(
+                        "error: --graph needs a tests file: pass --inputs FILE or run `sherlock init`."
+                    );
+                    std::process::exit(2);
+                }
+                None => {
+                    let argv = forward::test_argv(&program, &args.pass.args);
+                    let label = [&["test".to_string()][..], &args.pass.args]
+                        .concat()
+                        .join(" ");
+                    std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
+                }
+            }
         }
         Commands::Check(args) => {
             let program = forward::resolve_program(args.sherlock_rec);
@@ -1372,5 +1468,31 @@ mod tests {
             .post_json("/threads/search", serde_json::json!({}))
             .expect_err("should fail on 500");
         assert!(format!("{err:?}").contains("500"), "got: {err:?}");
+    }
+
+    #[test]
+    fn test_and_accept_take_the_setup_flags() {
+        let cli = Cli::try_parse_from(["sherlock", "test", "--inputs", "t.jsonl", "--graph", "g"])
+            .unwrap();
+        let Commands::Test(t) = cli.command else {
+            panic!("not test")
+        };
+        assert_eq!(
+            (t.inputs.unwrap().to_str(), t.graph.as_deref()),
+            (Some("t.jsonl"), Some("g"))
+        );
+        let cli = Cli::try_parse_from(["sherlock", "test", "-k", "slow"]).unwrap();
+        let Commands::Test(t) = cli.command else {
+            panic!("not test")
+        };
+        assert_eq!(
+            (t.inputs, t.pass.args),
+            (None, vec!["-k".to_string(), "slow".into()])
+        );
+        let cli = Cli::try_parse_from(["sherlock", "accept", "--ids", "a,b"]).unwrap();
+        let Commands::Accept(a) = cli.command else {
+            panic!("not accept")
+        };
+        assert_eq!(a.ids, ["a", "b"]);
     }
 }

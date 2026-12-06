@@ -30,6 +30,8 @@ pub struct RunState {
     /// The port `serve` bound; when known, Host and Origin must use it.
     pub(crate) port: Option<u16>,
     pub(crate) board: Arc<Mutex<Board>>,
+    /// Held while the tests file is rewritten, so two imports cannot lose each other's lines.
+    pub(crate) file_lock: Mutex<()>,
 }
 
 impl RunState {
@@ -39,6 +41,7 @@ impl RunState {
             token: random_token(),
             port,
             board: Arc::new(Mutex::new(Board::default())),
+            file_lock: Mutex::new(()),
         }
     }
 }
@@ -140,7 +143,7 @@ pub(crate) struct DiagnoseRequest {
     operator: Option<String>,
 }
 
-fn status(code: StatusCode, message: impl Into<String>) -> ApiError {
+pub(crate) fn status(code: StatusCode, message: impl Into<String>) -> ApiError {
     ApiError {
         status: code,
         message: message.into(),
@@ -198,7 +201,7 @@ pub(crate) async fn start(
         .expect("job board lock")
         .start(&pick, command.clone(), now_ms())
         .map_err(|e| status(StatusCode::CONFLICT, e))?;
-    crate::spawn::run_job(state.run.board.clone(), id, argv);
+    crate::spawn::run_job(state.run.board.clone(), id, argv, None);
     Ok((
         StatusCode::ACCEPTED,
         Json(serde_json::json!({ "job_id": id, "command": command })),
@@ -243,21 +246,7 @@ pub(crate) async fn intake(
         }
         Some(_) => {}
     }
-    let (program, args) = argv.split_first().expect("argv has a program");
-    let run = tokio::process::Command::new(program)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    let out = tokio::time::timeout(std::time::Duration::from_secs(30), run)
-        .await
-        .map_err(|_| status(StatusCode::BAD_GATEWAY, "`sherlock-rec intake` timed out"))?
-        .map_err(|e| {
-            status(
-                StatusCode::BAD_GATEWAY,
-                format!("could not start `{program}`: {e} (pass --sherlock-rec PATH to serve)"),
-            )
-        })?;
+    let out = run_engine(&argv, "intake").await?;
     let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_string();
     if !out.status.success() {
         return Err(status(
@@ -269,6 +258,33 @@ pub(crate) async fn intake(
         "command": app_core::runner::display_command(&argv),
         "output": text(&out.stdout),
     })))
+}
+
+/// Run one fixed engine argv to the end (30 s cap) and return what it printed.
+pub(crate) async fn run_engine(
+    argv: &[String],
+    verb: &str,
+) -> Result<std::process::Output, ApiError> {
+    let (program, args) = argv.split_first().expect("argv has a program");
+    let run = tokio::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    tokio::time::timeout(std::time::Duration::from_secs(30), run)
+        .await
+        .map_err(|_| {
+            status(
+                StatusCode::BAD_GATEWAY,
+                format!("`sherlock-rec {verb}` timed out"),
+            )
+        })?
+        .map_err(|e| {
+            status(
+                StatusCode::BAD_GATEWAY,
+                format!("could not start `{program}`: {e} (pass --sherlock-rec PATH to serve)"),
+            )
+        })
 }
 
 /// `GET /api/jobs/{id}`: the job so far (poll it).

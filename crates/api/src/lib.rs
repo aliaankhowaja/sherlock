@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 mod run;
 mod sessions;
+mod setup;
 mod spawn;
 mod summary;
 mod views;
@@ -564,6 +565,15 @@ pub fn build_router(state: AppState) -> axum::Router {
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))
         .route("/api/intake", axum::routing::post(run::intake))
+        .route("/api/project", get(setup::project))
+        .route(
+            "/api/tests/import",
+            axum::routing::post(setup::import).layer(axum::extract::DefaultBodyLimit::max(
+                setup::IMPORT_BODY_LIMIT,
+            )),
+        )
+        .route("/api/tests/run", axum::routing::post(setup::run_tests))
+        .route("/api/tests/accept", axum::routing::post(setup::accept))
         .route("/api/jobs", get(run::jobs))
         .route("/api/jobs/{id}", get(run::job))
         .fallback(serve_ui)

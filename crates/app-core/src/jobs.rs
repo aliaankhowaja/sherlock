@@ -1,4 +1,4 @@
-//! One diagnosis started from the web app, as the page sees it: the command, each progress event
+//! One job started from the web app (a diagnosis, or a test run), as the page sees it: the command, each progress event
 //! `sherlock-rec diagnose --progress` printed (JSON lines on stderr), any plain log line, and how it ended.
 //! Pure: the `api` crate feeds lines and the exit code in.
 
@@ -22,6 +22,8 @@ pub enum JobState {
 #[derive(Debug, Clone, Serialize)]
 pub struct Job {
     pub id: u64,
+    /// `"diagnose"` or `"test"`. A test job has empty `graph_id`, `failed` and `good`.
+    pub kind: &'static str,
     pub graph_id: String,
     pub failed: String,
     pub good: String,
@@ -37,6 +39,8 @@ pub struct Job {
     pub error: Option<String>,
     /// The diagnosis it wrote (`GET /api/diagnoses/{artifact_id}`), once done.
     pub artifact_id: Option<String>,
+    /// A test job's answer: the JSON `sherlock-rec test` printed (`{session, results}`), once it ran.
+    pub result: Option<Value>,
     pub started_ms: u64,
     pub finished_ms: Option<u64>,
 }
@@ -48,6 +52,7 @@ impl Job {
     pub fn new(id: u64, pick: &crate::runner::Pick, command: String, started_ms: u64) -> Self {
         Self {
             id,
+            kind: "diagnose",
             graph_id: pick.graph_id.clone(),
             failed: pick.failed.clone(),
             good: pick.good.clone(),
@@ -58,8 +63,38 @@ impl Job {
             exit_code: None,
             error: None,
             artifact_id: None,
+            result: None,
             started_ms,
             finished_ms: None,
+        }
+    }
+
+    pub fn new_test(id: u64, command: String, started_ms: u64) -> Self {
+        let none = crate::runner::Pick {
+            graph_id: String::new(),
+            failed: String::new(),
+            good: String::new(),
+        };
+        Self {
+            kind: "test",
+            ..Self::new(id, &none, command, started_ms)
+        }
+    }
+
+    /// A test run ended. 0 (all pass) and 100 (some fail) are a finished run when `stdout` holds its
+    /// result; anything else is a failure, said in the last log line.
+    pub fn finish_test(&mut self, exit_code: Option<i32>, now_ms: u64, stdout: &str) {
+        let result = serde_json::from_str::<Value>(stdout)
+            .ok()
+            .filter(|v| v["results"].is_array());
+        match (exit_code, result) {
+            (Some(0 | 100), Some(result)) => {
+                self.exit_code = exit_code;
+                self.finished_ms = Some(now_ms);
+                self.state = JobState::Done;
+                self.result = Some(result);
+            }
+            _ => self.finish(exit_code, now_ms),
         }
     }
 
@@ -105,11 +140,24 @@ impl Job {
                 self.error = Some(match self.log.iter().rev().find(|l| !l.trim().is_empty()) {
                     Some(last) => last.trim_start_matches("sherlock-rec: ").to_string(),
                     None => match exit_code {
-                        Some(c) => format!("sherlock-rec diagnose exited with code {c}"),
-                        None => "sherlock-rec diagnose was stopped before it finished".into(),
+                        Some(c) => {
+                            format!("sherlock-rec {} exited with code {c}", self.kind_verb())
+                        }
+                        None => format!(
+                            "sherlock-rec {} was stopped before it finished",
+                            self.kind_verb()
+                        ),
                     },
                 });
             }
+        }
+    }
+
+    fn kind_verb(&self) -> &'static str {
+        if self.kind == "test" {
+            "test"
+        } else {
+            "diagnose"
         }
     }
 
@@ -147,14 +195,22 @@ impl Board {
         command: String,
         now_ms: u64,
     ) -> Result<u64, String> {
+        self.push(|id| Job::new(id, pick, command, now_ms))
+    }
+
+    /// Register a test run, refusing while another job is still running.
+    pub fn start_test(&mut self, command: String, now_ms: u64) -> Result<u64, String> {
+        self.push(|id| Job::new_test(id, command, now_ms))
+    }
+
+    fn push(&mut self, make: impl FnOnce(u64) -> Job) -> Result<u64, String> {
         if let Some(id) = self.running() {
             return Err(format!(
-                "a diagnosis is already running (job {id}); wait for it to finish"
+                "a job is already running (job {id}); wait for it to finish"
             ));
         }
         self.last_id += 1;
-        self.jobs
-            .push(Job::new(self.last_id, pick, command, now_ms));
+        self.jobs.push(make(self.last_id));
         if self.jobs.len() > KEEP_JOBS {
             self.jobs.remove(0);
         }

@@ -96,6 +96,40 @@ pub fn read(dir: &Path) -> Vec<Session> {
     sessions
 }
 
+/// Log one finished command as a session in `dir`. `id` is the engine's own session id when it
+/// gave one (so `sherlock accept` and the engine agree), else `s-<start ms>`.
+pub fn record(
+    dir: &Path,
+    cwd: &Path,
+    label: &str,
+    (started, finished): (i64, i64),
+    exit_code: i32,
+    id: Option<&str>,
+) -> std::io::Result<()> {
+    let id = id
+        .filter(|i| crate::runner::id_ok(i))
+        .map_or_else(|| new_id(started), String::from);
+    append(
+        dir,
+        &Session {
+            id,
+            command: label.to_string(),
+            started_at: format_utc(started),
+            finished_at: format_utc(finished),
+            exit_code,
+            git_sha: git_sha(cwd),
+            cwd: cwd.display().to_string(),
+        },
+    )
+}
+
+/// The newest session whose command starts with `test` (what `accept` approves).
+pub fn latest_test(dir: &Path) -> Option<Session> {
+    read(dir)
+        .into_iter()
+        .rfind(|s| s.command == "test" || s.command.starts_with("test "))
+}
+
 /// `s-<start ms>`: unique per start time, and a valid id for the API paths.
 pub fn new_id(started_ms: i64) -> String {
     format!("s-{started_ms}")
