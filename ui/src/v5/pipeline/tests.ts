@@ -34,6 +34,10 @@ export function testName(row: RunRow, testId?: string): string {
 
 export const causeText = (nodes: string[]) => (nodes.length ? `${humanize(nodes[0])}${nodes.length > 1 ? ` +${nodes.length - 1}` : ''} caused it` : '')
 
+/** One line for the list: "A caused it", "A +1 caused it" (together), or "A or B caused it" (either one is enough). */
+export const causeLine = (sets: string[][]) =>
+  sets.length > 1 ? `${sets.map((s) => humanize(s[0]) + (s.length > 1 ? ` +${s.length - 1}` : '')).join(' or ')} caused it` : causeText(sets[0] ?? [])
+
 /** "2m", "3h", "4d": short enough for the list row. */
 export function shortAgo(iso: string | null | undefined): string {
   const t = iso ? Date.parse(iso) : NaN
@@ -61,7 +65,7 @@ export function buildTests(rows: RunRow[], diagnoses: Summary[], testIds: Record
     if (run.outcome === 'pass') [group, line] = ['pass', 'Passing']
     else if (run.outcome === null) [group, line] = ['ref', 'No check has run on it yet']
     else if (diagnosis?.status === 'abstain') [group, line] = ['unknown', "Can't tell which agent caused it"]
-    else if (diagnosis) [group, line] = ['broke', causeText(cause) || 'Diagnosed']
+    else if (diagnosis) [group, line] = ['broke', causeLine(diagnosis.minimal_sets) || 'Diagnosed']
     else if (good) [group, line] = ['broke', 'Wrong answer, cause not found yet']
     else [group, line] = ['ref', 'It has never passed, so there is nothing to compare with']
     tests.push({ key, name: testName(run, testIds[run.thread_id]), group, line, cause, run, diagnosis, good, runs })
