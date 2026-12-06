@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useJson, type AgentsStats, type CallsView, type SessionRow, type Team } from '../lib/api'
+import { api, errorText, useJson, type AgentsStats, type CallsView, type SessionRow, type Team } from '../lib/api'
 import type { GraphView } from '../lib/model'
 import { useTeam } from '../lib/team'
 import { canvasKind, kindsFromCalls } from '../lib/kinds'
@@ -19,13 +19,40 @@ import { TestsPanel } from './TestsPanel'
 import { iconFor, useFindCauses, useTests, type TestRow } from './tests'
 import './pipeline.css'
 
+/** The app is down: start it with the server's own app button, wait for it, then reload. */
+function StartApp() {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const go = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await api.appStart()
+      for (let i = 0; i < 80; i++) {
+        await new Promise((r) => setTimeout(r, 1500))
+        if ((await api.app()).state === 'running') return window.location.reload()
+      }
+      setErr('The app did not answer within two minutes. Its log is .sherlock/app.log.')
+    } catch (e) {
+      setErr(errorText(e))
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <button className="btn sm primary" disabled={busy} onClick={go}>{busy ? 'Starting your app...' : 'Start my app'}</button>{' '}
+      {err ? <p role="alert">{err}</p> : null}
+    </>
+  )
+}
+
 /** `/` (the pipeline home) and `/tests` (every test as a table). */
 export function PipelineScreen({ tests = false }: { tests?: boolean }) {
   const { team, error } = useTeam()
   const crumb = <Crumbs items={[{ label: tests ? 'Tests' : 'Pipeline' }]} />
   let body
   if (team) body = tests ? <TestsTable team={team} /> : <Home team={team} />
-  else if (error) body = <Problem {...explain(error, "Couldn't load your team")} onRetry={() => window.location.reload()} />
+  else if (error) body = <Problem {...explain(error, "Couldn't load your team")} onRetry={() => window.location.reload()}><StartApp /></Problem>
   else body = <div className="empty-teach">Loading…</div>
   return <Page crumb={crumb}>{body}</Page>
 }
