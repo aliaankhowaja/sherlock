@@ -1,0 +1,8 @@
+# The team's outcome check Z: what a correct report looks like for the default student (Alice).
+# promptfoo-style assertions on the `final_output` state key. Per-bug checks live in checks/.
+output_key: final_output
+assert:
+  - {type: contains, value: "Total: 92/100"}
+  - {type: contains, value: "Q2 (code): 25.0/25"}
+  - {type: contains, value: "Plagiarism: clear"}
+  - {type: contains, value: "Strong: Q1, Q2, Q3, Q4"}

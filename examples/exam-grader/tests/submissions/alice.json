@@ -1,0 +1,7 @@
+{
+  "student_id": "S1001",
+  "name": "Alice Rahman",
+  "exam_id": "CS101-MIDTERM",
+  "submitted_at": "2026-03-10T21:30:00",
+  "text": "Student: Alice Rahman (S1001)\nCS101 Midterm, answer booklet\n### Q1\ndef is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n### Q2\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n### Q3\nRecursion solves a problem by calling the same function on a smaller input. It needs a base case to stop, and every pending call sits on the call stack, so very deep recursion can overflow it. Iteration repeats the work in a loop and needs no extra stack. For example, summing a list can be written either way.\n### Q4\nA hash map finds an entry by its key in constant time on average, O(1), while a list has to be scanned from the start. For example, looking up a student by ID.\n"
+}
