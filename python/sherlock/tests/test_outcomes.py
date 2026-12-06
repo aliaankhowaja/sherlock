@@ -23,6 +23,14 @@ def test_each_run_is_judged_by_the_check():
     assert rows[0]["created_at"] == "2026-10-14T06:35:47+00:00"
 
 
+def test_an_expected_answer_on_a_run_replaces_the_team_check(tmp_path):
+    (tmp_path / "sherlock.yaml").write_text("assert:\n  - type: contains\n    value: ISO 27001\n", encoding="utf-8")
+    checks = Checks(CHECKS.assertions, "final_output", tmp_path, tmp_path / "sherlock.yaml")
+    records = {"a": {"kind": "expected", "expected": "has SOC 2", "thread_id": "a"}, "b": {"kind": "wrong", "thread_id": "b"}}
+    rows = outcomes([thread("a", "has SOC 2"), thread("b", "has SOC 2")], checks, records.get)
+    assert [r["outcome"] for r in rows] == ["pass", "fail"]  # a: its own expected answer; b: marked wrong, team check
+
+
 def test_sherlock_trial_forks_are_not_runs():
     assert outcomes([thread("a", "ISO 27001"), thread("f", "ISO 27001", fork=True)], CHECKS)[0]["thread_id"] == "a"
     assert len(outcomes([thread("f", "x", fork=True)], CHECKS)) == 0
