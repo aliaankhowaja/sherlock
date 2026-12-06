@@ -25,9 +25,9 @@ from types import ModuleType
 
 from sherlock_harness.faults import FAULTS as VENDOR_FAULTS
 from sherlock_harness.faults import Fault
-from sherlock_harness.stub import EchoStub
-from sherlock_harness.teams import (invoice_pipeline, loan_underwriting, order_desk, revenue_report, support_bot,
-                                    support_desk, vendor_brief)
+from sherlock_harness.stub import FEED, EchoStub
+from sherlock_harness.teams import (invoice_pipeline, loan_underwriting, order_desk, quote_desk, revenue_report,
+                                    support_bot, support_desk, vendor_brief)
 
 SEED = 20261014
 HIDDEN_PER_TEAM = 4
@@ -97,6 +97,11 @@ TEAMS: dict[str, Team] = {t.name: t for t in (
          request_nodes=frozenset({"narrative_llm"})),
 )}
 BIG_TEAMS = ("support_desk", "loan_underwriting", "revenue_report")
+# Teams whose faults change the world (an external feed), not the run context: the behaviour-swap tests use them.
+# Kept out of TEAMS, so the committed evaluation (docs/eval/results.json) does not change.
+SWAP_TEAMS: dict[str, Team] = {"quote_desk": Team(
+    "quote_desk", quote_desk,
+    {n: Fault(node, text, harmful) for n, (node, text, harmful, _) in quote_desk.FAULTS.items()}, quote_desk.INPUT)}
 
 
 def passes(assertions: list[dict], output: str) -> bool:
@@ -111,8 +116,13 @@ def run_team(team: Team, faults: list[str]) -> dict:
     unknown = set(faults) - team.faults.keys()
     if unknown:
         raise ValueError(f"unknown faults: {sorted(unknown)}")
+    feed_for = getattr(team.module, "feed_for", None)
+    if feed_for:  # a world fault: the feed answers differently, the run context stays empty
+        FEED.clear()
+        FEED.update(feed_for(faults))
     try:
-        return team.module.graph.invoke(dict(team.input), context=team.module.Context(faults=list(faults)))
+        context = None if feed_for else team.module.Context(faults=list(faults))
+        return team.module.graph.invoke(dict(team.input), context=context)
     except Exception:  # a node raised: the run has no output, which Z fails (the recorded run shows the error)
         return {"final_output": ""}
 

@@ -1,0 +1,418 @@
+{
+  "schema": 1,
+  "created": "2026-12-06T13:07:00+00:00",
+  "thread_id": "01a24b76-cfa8-7650-86ad-2e1912804d16",
+  "graph_id": "quote_desk",
+  "check": {
+    "pass": false,
+    "results": [
+      {
+        "type": "contains",
+        "pass": false,
+        "score": 0.0,
+        "reason": "output does not contain 'Total: USD 26.40'"
+      },
+      {
+        "type": "not-contains",
+        "pass": true,
+        "score": 1.0,
+        "reason": "expected the opposite: output does not contain 'Ships: unknown'"
+      }
+    ]
+  },
+  "context": {},
+  "status": "found",
+  "reason_code": "ok",
+  "reason": "minimal set(s) of nodes whose restoration fixes the run: {fx, vat}",
+  "minimal_sets": [
+    [
+      "fx",
+      "vat"
+    ]
+  ],
+  "unverified_sets": [],
+  "complete": false,
+  "notes": [
+    "3 set(s) could not be tested: cannot swap: quote starts from a different state than in the passing run, so its passing output does not say what it would do here"
+  ],
+  "counts": {
+    "fixes": 2,
+    "partly_helps": 0,
+    "does_not_help": 2,
+    "cannot_say": 3,
+    "total": 7
+  },
+  "budget": {
+    "max_trials": 40,
+    "max_minutes": 10.0,
+    "max_size": 3,
+    "trials_used": 7,
+    "elapsed_s": 10.596
+  },
+  "screen": {
+    "mode": "enumeration",
+    "proved_no_others": false
+  },
+  "trials": [
+    {
+      "n": 1,
+      "restored": [
+        "quote",
+        "fx",
+        "vat"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring quote, fx, vat makes the check pass",
+      "fork_node": "fx",
+      "fork_thread": "01a24b77-0d03-7211-b877-9b77a22f7b58",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'Total: USD 26.40'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'Ships: unknown'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 2.182,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 2,
+      "restored": [
+        "quote"
+      ],
+      "verdict": "abstain",
+      "label": "cannot_say",
+      "score": null,
+      "reason": "cannot swap: quote starts from a different state than in the passing run, so its passing output does not say what it would do here",
+      "fork_node": "quote",
+      "fork_thread": null,
+      "check": null,
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 0.257,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 3,
+      "restored": [
+        "fx"
+      ],
+      "verdict": "fail",
+      "label": "does_not_help",
+      "score": 0.5,
+      "reason": "restoring fx does not fix the check: output does not contain 'Total: USD 26.40'",
+      "fork_node": "fx",
+      "fork_thread": "01a24b77-0fd3-7a83-b629-b6878bb81201",
+      "check": {
+        "pass": false,
+        "results": [
+          {
+            "type": "contains",
+            "pass": false,
+            "score": 0.0,
+            "reason": "output does not contain 'Total: USD 26.40'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'Ships: unknown'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.115,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 4,
+      "restored": [
+        "quote",
+        "fx"
+      ],
+      "verdict": "abstain",
+      "label": "cannot_say",
+      "score": null,
+      "reason": "cannot swap: quote starts from a different state than in the passing run, so its passing output does not say what it would do here",
+      "fork_node": "fx",
+      "fork_thread": "01a24b77-1d26-7d43-8e96-7eca01f55fc1",
+      "check": null,
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 2.755,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 5,
+      "restored": [
+        "vat"
+      ],
+      "verdict": "fail",
+      "label": "does_not_help",
+      "score": 0.5,
+      "reason": "restoring vat does not fix the check: output does not contain 'Total: USD 26.40'",
+      "fork_node": "vat",
+      "fork_thread": "01a24b77-2181-7a70-bfb0-6c796f1ed83e",
+      "check": {
+        "pass": false,
+        "results": [
+          {
+            "type": "contains",
+            "pass": false,
+            "score": 0.0,
+            "reason": "output does not contain 'Total: USD 26.40'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'Ships: unknown'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.766,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 6,
+      "restored": [
+        "quote",
+        "vat"
+      ],
+      "verdict": "abstain",
+      "label": "cannot_say",
+      "score": null,
+      "reason": "cannot swap: quote starts from a different state than in the passing run, so its passing output does not say what it would do here",
+      "fork_node": "vat",
+      "fork_thread": "01a24b77-291b-7b10-93c4-da60d524f206",
+      "check": null,
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.287,
+      "cassette_miss": false,
+      "operator": "output"
+    },
+    {
+      "n": 7,
+      "restored": [
+        "fx",
+        "vat"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring fx, vat makes the check pass",
+      "fork_node": "fx",
+      "fork_thread": "01a24b77-2b34-7c02-8fc8-049c2f49fdd2",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'Total: USD 26.40'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'Ships: unknown'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.232,
+      "cassette_miss": false,
+      "operator": "output"
+    }
+  ],
+  "pruning": {
+    "nodes_on_path": [
+      "parse",
+      "fx",
+      "vat",
+      "carrier_a",
+      "carrier_b",
+      "quote"
+    ],
+    "candidates": [
+      "quote",
+      "fx",
+      "vat"
+    ],
+    "pruned": {
+      "parse": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "carrier_a": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "carrier_b": "it wrote the same output as the passing run, so it is not tested (FR-K1)"
+    },
+    "untestable": [],
+    "widened": [],
+    "exhaustive_trials": 63,
+    "search_space": 7,
+    "pruned_ratio": 0.5,
+    "limitation": "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)"
+  },
+  "trial_reduction": {
+    "exhaustive_trials": 63,
+    "trials_used": 7,
+    "fewer_pct": 88.9
+  },
+  "clues": [
+    {
+      "kind": "extractive",
+      "node": "quote",
+      "detail": "`final_output` holds 20.00 which no upstream packet contains",
+      "weight": 3,
+      "widens": true,
+      "evidence": {
+        "tokens": [
+          "20.00"
+        ],
+        "output_key": "final_output"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "fx",
+      "detail": "fx wrote something different from the passing run 01a24b76-cb26-71a2-a521-fe551c5b21df",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a24b76-cb26-71a2-a521-fe551c5b21df"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "vat",
+      "detail": "vat wrote something different from the passing run 01a24b76-cb26-71a2-a521-fe551c5b21df",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a24b76-cb26-71a2-a521-fe551c5b21df"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "quote",
+      "detail": "quote wrote something different from the passing run 01a24b76-cb26-71a2-a521-fe551c5b21df",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a24b76-cb26-71a2-a521-fe551c5b21df"
+      },
+      "strength": "clue"
+    }
+  ],
+  "path_check": null,
+  "known_good_source": {
+    "kind": "run",
+    "thread_id": "01a24b76-cb26-71a2-a521-fe551c5b21df",
+    "confirmed": true,
+    "eligible": true,
+    "why": "passes the check on the same input; 3 node(s) wrote something different",
+    "created_at": "2026-12-06T13:06:47.320439+00:00",
+    "differing_nodes": [
+      "fx",
+      "vat",
+      "quote"
+    ],
+    "same_output_nodes": [
+      "parse",
+      "carrier_a",
+      "carrier_b"
+    ],
+    "unattributed": [],
+    "context_diff": {}
+  },
+  "sources_considered": [
+    {
+      "kind": "run",
+      "thread_id": "01a24b76-cb26-71a2-a521-fe551c5b21df",
+      "confirmed": true,
+      "eligible": true,
+      "why": "passes the check on the same input; 3 node(s) wrote something different",
+      "created_at": "2026-12-06T13:06:47.320439+00:00",
+      "differing_nodes": [
+        "fx",
+        "vat",
+        "quote"
+      ],
+      "same_output_nodes": [
+        "parse",
+        "carrier_a",
+        "carrier_b"
+      ],
+      "unattributed": [],
+      "context_diff": {}
+    }
+  ],
+  "other_sources": [],
+  "intake": null,
+  "g1": {
+    "enabled": false,
+    "strength": "weak",
+    "tools_offered": 0,
+    "nominated": [],
+    "fallback": null,
+    "note": "G1 was not asked for; the diagnosis uses G0 clues and G3 trials only"
+  },
+  "gate_summary": {
+    "nodes_total": 6,
+    "pruned_by_ancestry": 0,
+    "pruned_other": 3,
+    "g0_flagged": 3,
+    "g1_nominated": 0,
+    "g2_cut": 0,
+    "g3_trials": 7,
+    "exhaustive_count": 63
+  },
+  "limitations": [
+    "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)",
+    "restoration swaps in each restored node's output from the passing run (same node, same run number) and skips the node; it is only done when the node starts from the same state as in the passing run, and a node restored after the fork point cannot be swapped while a parallel node in the same step is not restored",
+    "trials are served only from the recorded cassette; a set that needs a call that was never recorded is reported as 'cannot say', never guessed",
+    "human-in-the-loop / interrupt resumes are out of scope for v1 (FR-G3.10): a run whose history shows an interrupt is not diagnosed, it abstains interrupt_unsupported",
+    "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide"
+  ],
+  "operator": "output"
+}

@@ -64,9 +64,12 @@ Repo: `sherlock` — minimal suspect-agent finder for multi-agent teams.
     (`g3.py`): fork a recorded run over HTTP, restore known-good behaviour via run `context`, resume from the cassette, apply Z.
     Exit 0 pass, 1 fail, 75 abstain, 2 error. The server must be running under `sherlock-rec run --replay langgraph dev ...`;
     G3 refuses otherwise. Known-good file: `{node: {context_key: value | {"$remove": [..], "$add": [..]}}}` (see `eval/harness/known_good/`).
-  - `sherlock-rec diagnose --thread-id ID [--good-run THREAD]... [--discover-good] [--known-good FILE] [--suspect NODE[->NODE]]... [-c sherlock.yaml] [--url URL] [--cassette PATH] [--max-trials N] [--max-minutes 10] [--max-size 3] [--g1-url URL --g1-model NAME [--g1-samples 1] [--g1-key K]] [--out DIR]`
+  - `sherlock-rec diagnose --thread-id ID [--good-run THREAD]... [--discover-good] [--operator context|output] [--known-good FILE] [--suspect NODE[->NODE]]... [-c sherlock.yaml] [--url URL] [--cassette PATH] [--max-trials N] [--max-minutes 10] [--max-size 3] [--g1-url URL --g1-model NAME [--g1-samples 1] [--g1-key K]] [--out DIR]`
     (`diagnose.py` over `search.py`): prune candidates (`plan_candidates`), probe, then singletons, pairs and up to `--max-size`
-    nodes through `run_g3`; returns every 1-minimal set or an abstain with a reason code. Writes `.sherlock/diagnoses/<thread_id>.json`
+    nodes through `run_g3`. `--operator context` (default) restores a node through the run context; `--operator output`
+    skips it and swaps in its output from the passing run (same node, same run number), for behaviour the context does
+    not carry; a swap is refused ("cannot say") when the node starts from a different state than in the passing run
+    (semantics and limits: `fork-recipe.md`, 2026-12-06). Either way the search returns every 1-minimal set or an abstain with a reason code. Writes `.sherlock/diagnoses/<thread_id>.json`
     (schema 1, additive: `status`, `minimal_sets`, `unverified_sets`, `trials` (with `n`, `elapsed_s`), `counts`, `pruning` (with
     `pruned_ratio`), `trial_reduction`, `budget`, plus `clues`, `path_check`, `known_good_source`, `sources_considered`,
     `other_sources`, `intake`; Phase 6b adds `g1`, `gate_summary`, `trials[].gates`, `screen`). Exit 0 found, 75 cannot say, 2 error. Same server requirement as `g3`.

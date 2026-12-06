@@ -242,6 +242,24 @@ async fn a_valid_pick_starts_the_fixed_command_and_the_job_can_be_polled() {
 }
 
 #[tokio::test]
+async fn an_operator_is_passed_on_and_an_unknown_one_refused() {
+    let (state, token) = on("operator");
+    let h = [(TOKEN_HEADER, token.as_str())];
+    let with = |op: &str| json!({"assistant_id": "a1", "failed_thread_id": "f-1", "good_thread_id": "g-1", "operator": op});
+    let (status, json) = post(&state, &h, with("magic")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(json["error"].as_str().unwrap().contains("unknown operator"));
+    let (status, json) = post(&state, &h, with("output")).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{json}");
+    assert!(
+        json["command"]
+            .as_str()
+            .unwrap()
+            .ends_with("--operator output")
+    );
+}
+
+#[tokio::test]
 async fn with_the_button_off_a_post_says_how_to_turn_it_on() {
     let (state, _) = state_with(&routes());
     let (status, json) = post(&state, &[], pick("f-1", "g-1")).await;

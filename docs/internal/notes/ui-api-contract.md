@@ -93,7 +93,8 @@ Read endpoints:
 The run button (live diagnosis):
 
 - `POST /api/diagnose`, headers `Content-Type: application/json` + `X-Sherlock-Token: <token>`, body
-  `{assistant_id (alias team), failed_thread_id, good_thread_id}` -> 202 `{job_id, command}`. 400 when an id is
+  `{assistant_id (alias team), failed_thread_id, good_thread_id, operator?}` -> 202 `{job_id, command}`. `operator` is
+  `context` or `output` (passed as `--operator`; absent keeps the engine default, `context`; anything else is 422). 400 when an id is
   malformed, the team or a run is not on the server's lists, a run is Sherlock's own trial, or failed == good;
   409 while another job runs; 422 when the project lacks the recording or the team's check; 503 when the button is off.
 - `GET /api/jobs/{id}` (poll about once a second) -> `{id, graph_id, failed, good, command,

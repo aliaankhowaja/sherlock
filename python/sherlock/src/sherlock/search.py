@@ -70,7 +70,8 @@ def _supersteps(history: list[dict]) -> list[list[dict]]:
 
 
 def plan_candidates(history: list[dict], known_good: dict, context: dict | None, output_key: str,
-                    same_output: set[str] | frozenset = frozenset(), widen: set[str] | frozenset = frozenset()) -> Pruning:
+                    same_output: set[str] | frozenset = frozenset(), widen: set[str] | frozenset = frozenset(),
+                    operator: str = "context") -> Pruning:
     """Conservative pruning from the recorded path.
 
     1. Ancestry: only nodes in a superstep up to the last writer of `output_key` can reach it, and in
@@ -78,8 +79,9 @@ def plan_candidates(history: list[dict], known_good: dict, context: dict | None,
        over-included, never dropped, when ordering says "maybe" (FR-D2).
     2. Same output as the passing run (`same_output`, FR-K1): the node wrote exactly what the known-good
        run wrote, so it is not tested. A G0 clue that may widen (`widen`, FR-G0.5) brings it back.
-    3. No-op restores: a node whose known-good patch leaves the run context unchanged would replay the
-       original, so it can neither be a cause nor part of a minimal set.
+    3. No-op restores (`context` operator): a node whose known-good patch leaves the run context unchanged would
+       replay the original, so it can neither be a cause nor part of a minimal set. For the `output` operator the
+       no-op is rule 2: swapping in the same output changes nothing.
     Nodes with no known-good behaviour are `untestable`, not pruned.
     """
     steps = _supersteps(history)
@@ -101,7 +103,7 @@ def plan_candidates(history: list[dict], known_good: dict, context: dict | None,
                 untestable.append(node)
             elif node in same_output and node not in widen:
                 pruned[node] = "it wrote the same output as the passing run, so it is not tested (FR-K1)"
-            elif apply_restore(context, known_good, [node]) == base:
+            elif operator == "context" and apply_restore(context, known_good, [node]) == base:
                 pruned[node] = "restoring it changes nothing (its known-good behaviour is already in the run)"
             else:
                 candidates.append(node)

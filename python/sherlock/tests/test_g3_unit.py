@@ -9,8 +9,9 @@ import pytest
 
 from sherlock.cassette import Cassette
 from sherlock.checks import Checks
-from sherlock.g3 import (G3Error, apply_restore, history_usable, load_known_good, plan_fork, prefix_mismatch,
-                         run_g3)
+from sherlock.g3 import (G3Error, apply_restore, history_usable, load_known_good, node_runs, plan_fork,
+                         prefix_mismatch, run_g3, swap_step)
+from sherlock.search import plan_candidates
 
 FIXTURE = Path(__file__).parents[3] / "eval" / "harness" / "fixtures" / "vendor_brief_two_cause_history.json"
 HISTORY = json.loads(FIXTURE.read_text())  # newest first; two-cause failed run of demo team #1
@@ -188,3 +189,93 @@ def test_a_failed_trial_run_abstains(cassette):
 def test_unusable_history_abstains(cassette):
     verdict = go(FakeServer(original=HISTORY[:1]), cassette)
     assert verdict.verdict == "abstain" and "no usable checkpoint history" in verdict.reason
+
+
+# --- the `output` operator (behaviour swap) -------------------------------------------------------------------
+
+GOOD_EXTRACT = {"certifications": ["ISO 27001"]}
+
+
+def passing_history(**results):
+    """The fixture run with some nodes' outputs replaced: a passing run whose other nodes match the failed one."""
+    h = copy.deepcopy(HISTORY)
+    for s in h:
+        for t in s["tasks"]:
+            if t["name"] in results:
+                t["result"] = results[t["name"]]
+    return h
+
+
+def task_snapshot(names, values=None, results=None):
+    return {"values": values or {"vendor": "acme"}, "tasks": [{"name": n, "result": (results or {}).get(n)} for n in names]}
+
+
+def test_node_runs_pairs_each_output_with_the_state_it_started_from():
+    runs = node_runs(HISTORY)
+    chrono = list(reversed(HISTORY))
+    i = next(i for i, s in enumerate(chrono) if s["next"] == ["extractor"])
+    assert "__start__" not in runs and list(runs) == ["router", "retriever", "extractor", "writer", "reviewer"]
+    assert runs["extractor"] == [{"input": chrono[i]["values"], "output": chrono[i]["tasks"][0]["result"]}]
+
+
+def test_swap_step_writes_the_passing_output_and_the_siblings_record_at_the_fork():
+    good = {"a": [{"input": {"vendor": "acme"}, "output": {"x": 1}}]}
+    used = {}
+    updates, why = swap_step(task_snapshot(["a", "b"], results={"b": {"y": 2}}), ["a"], good, used, recorded=True)
+    assert why is None and updates == [{"values": {"x": 1}, "as_node": "a"}, {"values": {"y": 2}, "as_node": "b"}]
+    assert used == {"a": 1}
+    _, why = swap_step(task_snapshot(["a", "b"]), ["a"], good, {}, recorded=False)
+    assert "b runs in the same step" in why  # after the fork: an unrestored sibling would have to run too
+    _, why = swap_step(task_snapshot(["a"]), ["a"], good, {"a": 1}, recorded=False)
+    assert "more often here than in the passing run (1 time(s))" in why
+    _, why = swap_step(task_snapshot(["c"]), ["c"], good, {}, recorded=True)
+    assert "c never ran in the passing run" in why
+    _, why = swap_step(task_snapshot(["a"], values={"vendor": "other"}), ["a"], good, {}, recorded=True)
+    assert "starts from a different state" in why
+
+
+def test_output_candidates_skip_the_context_no_op_and_keep_nodes_that_wrote_something_else():
+    good = {n: [] for n in node_runs(HISTORY)}
+    p = plan_candidates(HISTORY, good, {"faults": FAULTS}, "final_output", {"router"}, operator="output")
+    assert p.candidates == ["retriever", "extractor", "writer", "reviewer"] and "router" in p.pruned
+    with pytest.raises(AttributeError):  # the context no-op check does not apply to swapped outputs
+        plan_candidates(HISTORY, good, {"faults": FAULTS}, "final_output", {"router"})
+
+
+class FakeSwapServer(FakeServer):
+    """A fork built from N supersteps is the original's checkpoints 1..N; a run finishes it with `result`."""
+
+    def request(self, method, path, body=None):
+        return super().request(method, path, copy.deepcopy(body))  # keep what was sent, not the caller's list
+
+    def _fork_history(self):
+        chrono = copy.deepcopy(list(reversed(self.original)))[1:]
+        for s in chrono:
+            s["checkpoint"]["checkpoint_id"] += "-fork"
+        if not self.ran:
+            return list(reversed(chrono[:len(self.steps)]))
+        chrono[-1]["values"] = self.result
+        return list(reversed(chrono))
+
+
+def test_output_trial_forks_writes_the_passing_output_and_resumes_with_the_original_context(cassette):
+    server = FakeSwapServer()
+    good = node_runs(passing_history(extractor=GOOD_EXTRACT))
+    verdict = run_g3(server, "T", ["extractor"], good, CHECKS, cassette, operator="output")
+    assert verdict.verdict == "pass" and verdict.fork_node == "extractor" and verdict.fork_thread == "F", verdict
+    assert server.steps[:-1] == plan_fork(HISTORY, ["extractor"]).supersteps
+    assert server.steps[-1] == {"updates": [{"values": GOOD_EXTRACT, "as_node": "extractor"}]}
+    body = next(b for m, p, b in server.calls if p == "/threads/F/runs/wait")
+    assert body["input"] is None and body["interrupt_before"] == ["extractor"]
+    assert body["context"] == {"faults": FAULTS}  # the run context is the original's: nothing is patched
+    assert verdict.evidence["swapped"] == {"extractor": 1} and server.wrote_to_original() == []
+
+
+def test_output_trial_refuses_a_node_whose_input_differs_from_the_passing_run(cassette):
+    server = FakeSwapServer()
+    passing = passing_history(extractor=GOOD_EXTRACT)
+    before = next(s for s in passing if s["next"] == ["extractor"])
+    before["values"] = {**before["values"], "documents": ["another document"]}  # upstream wrote something else
+    good = node_runs(passing)
+    verdict = run_g3(server, "T", ["extractor"], good, CHECKS, cassette, operator="output")
+    assert verdict.verdict == "abstain" and "different state" in verdict.reason and server.steps is None

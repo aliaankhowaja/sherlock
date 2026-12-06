@@ -91,7 +91,7 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
     std::fs::write(d.join("checks/order_desk.node-map.json"), "{}").unwrap();
     let p = project(&d);
     let pick = validate_pick(&teams(), &runs(), "a-1", "f-1", "g-1").unwrap();
-    let argv = p.diagnose_argv(&pick).unwrap();
+    let argv = p.diagnose_argv(&pick, None).unwrap();
     assert_eq!(
         argv[..5],
         [
@@ -103,7 +103,9 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
         ]
     );
     assert_eq!(argv[5..7], ["--good-run", "g-1"]);
-    let found = p.diagnose_argv_discovering("order_desk", "f-1").unwrap();
+    let found = p
+        .diagnose_argv_discovering("order_desk", "f-1", None)
+        .unwrap();
     assert_eq!(found[5], "--discover-good");
     assert!(!found.contains(&"--good-run".to_string()));
     assert_eq!(found.len(), argv.len() - 1);
@@ -113,6 +115,10 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
     assert!(at("--node-map").ends_with("order_desk.node-map.json"));
     assert!(at("--cassette").ends_with("cassette.db"));
     assert_eq!(at("--out"), "out");
+    assert!(!argv.contains(&"--operator".to_string())); // absent: the engine's default stays
+    let swap = p.diagnose_argv(&pick, Some("output")).unwrap();
+    assert_eq!(swap[swap.len() - 2..], ["--operator", "output"]);
+    assert!(p.diagnose_argv(&pick, Some("magic")).is_err());
     let o = p.outcomes_argv("order_desk", 200, None).unwrap();
     assert_eq!(
         o[..4],

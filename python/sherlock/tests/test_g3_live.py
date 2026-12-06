@@ -377,3 +377,12 @@ def test_phase4_cli_mark_wrong_then_diagnose_from_a_prior_success(team1, tmp_pat
     assert none.returncode == 75 and json.loads(none.stdout)["reason_code"] == "no_known_good"
     bad = run(*common, "--suspect", "planner", "--good-run", good, "-c", str(HARNESS / "sherlock.yaml"))
     assert bad.returncode == 75 and json.loads(bad.stdout)["reason_code"] == "path_check_failed"
+
+
+def test_output_operator_on_a_chained_two_cause_run_finds_the_pair_but_not_minimal(team1, z1):
+    """Behaviour swap on a chain: the extractor cannot be swapped alone (its input still lacks the retriever's
+    document), so the pair passes but stays unverified. Swapping blindly would blame the extractor alone."""
+    r = dxg(team1, "two", z1, ["good"], operator="output")
+    assert r["status"] == "abstain" and r["unverified_sets"] == [["retriever", "extractor"]], r["reason"]
+    alone = next(t for t in r["trials"] if t["restored"] == ["extractor"])
+    assert alone["label"] == "cannot_say" and "different state" in alone["reason"]

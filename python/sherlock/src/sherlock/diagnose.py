@@ -16,7 +16,7 @@ from sherlock.checks import Checks, evaluate
 from sherlock.clues import differs_clues, history_clues, order_candidates, path_check, tool_call_clues
 from sherlock.g1 import CARD_VARIANTS, node_card
 from sherlock.g1 import rank as rank_g1
-from sherlock.g3 import G3Error, history_usable, run_g3
+from sherlock.g3 import G3Error, history_usable, node_runs, run_g3
 from sherlock.gates import disabled as g1_disabled
 from sherlock.gates import run_g1
 from sherlock.search import LIMITATION, Budget, Pruning, SearchResult, _supersteps, plan_candidates, score_of, search
@@ -38,6 +38,13 @@ LIMITATIONS = [
     "interrupt is not diagnosed, it abstains interrupt_unsupported",
     "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide",
 ]
+# The `output` operator does not go through the run context; its own limits replace that line.
+OUTPUT_LIMITATIONS = [LIMITATIONS[0],
+                      "restoration swaps in each restored node's output from the passing run (same node, same run "
+                      "number) and skips the node; it is only done when the node starts from the same state as in the "
+                      "passing run, and a node restored after the fork point cannot be swapped while a parallel node "
+                      "in the same step is not restored",
+                      *LIMITATIONS[2:]]
 NEW_FIELDS = {"clues": [], "path_check": None, "known_good_source": None, "sources_considered": [],
               "other_sources": [], "intake": None, "g1": g1_disabled(), "gate_summary": None}
 
@@ -108,12 +115,12 @@ def _gate_summary(on_path, pruning, unit_clues, nominated, path, trials_used) ->
 
 
 def _unit(client, thread_id, history, context, checks, cassette_path, budget, clock, original, clues, kg,
-          source, path, suspects, emit=lambda _event: None, nominated=(), g1_cfg=None):
+          source, path, suspects, emit=lambda _event: None, nominated=(), g1_cfg=None, operator="context"):
     """One search with one known-good source. Returns (result dict, pruning, clues shown)."""
     unit_clues = clues + (differs_clues(source.differing, source.same_output, source.thread_id) if source else [])
     widen = {c.node for c in unit_clues if c.widens and c.node}
     pruning = plan_candidates(history, kg, context, checks.output_key,
-                              set(source.same_output) if source else set(), widen)
+                              set(source.same_output) if source else set(), widen, operator)
     notes = []
     if suspects:
         allowed = set(path.kept) | (widen & set(pruning.candidates))
@@ -139,7 +146,7 @@ def _unit(client, thread_id, history, context, checks, cassette_path, budget, cl
     emit({"event": "plan", "source": source.thread_id if source else None, "candidates": candidates,
           "pruned": dict(pruning.pruned), "exhaustive_trials": pruning.exhaustive_trials,
           "max_trials": budget.max_trials, "max_size": budget.max_size})
-    if source and source.unattributed:
+    if operator == "context" and source and source.unattributed:
         result = SearchResult(
             "abstain", "cannot_attribute",
             f"the passing run {source.thread_id} differs in {', '.join(source.unattributed)}, which no node name "
@@ -148,8 +155,10 @@ def _unit(client, thread_id, history, context, checks, cassette_path, budget, cl
     else:
         result = search(candidates,
                         lambda restore: run_g3(client, thread_id, restore, kg, checks, cassette_path, context,
-                                               progress=emit),
+                                               progress=emit, operator=operator),
                         score_of(original), budget, clock, pruning.untestable, progress=emit, tags=tags).to_dict()
+        for t in result["trials"]:
+            t["operator"] = operator
         if suspects:
             result["complete"] = False
         if source and result["reason_code"] == "no_candidates":
@@ -165,7 +174,7 @@ def diagnose(client, thread_id: str, known_good: dict | None, checks: Checks | N
              budget: Budget | None = None, context: dict | None = None, clock=time.monotonic, *,
              good_runs=(), discover_good: bool = False, suspects=(), intake: dict | None = None,
              node_map: dict[str, str] | None = None, progress=None, g1: dict | None = None,
-             pasted_nodes=()) -> dict:
+             pasted_nodes=(), operator: str = "context") -> dict:
     """Run the whole diagnosis and return the result artifact (a JSON-able dict).
 
     Known-good comes from `known_good` (a hand-written per-node context patch), from prior successful runs
@@ -182,13 +191,19 @@ def diagnose(client, thread_id: str, known_good: dict | None, checks: Checks | N
     `g1` ({url, model, samples, key}) switches on the optional G1 shortlist (gates.py); {"backend": "laya" | "fake",
     ...} switches on the G1 scorer instead (g1.py, settings in g1.DEFAULTS); None leaves G1 off.
 
+    `operator` "context" (default) restores a node through the run context; "output" swaps in its output from the
+    passing run instead (needs `good_runs` or `discover_good`; the known-good file does not apply).
+
     `progress(event)` (optional) hears each step as it happens: `start`, `check`, `sources`, `plan`, then per trial
     `trial_start`, `fork`, `resume`, `rerun` (each re-run node with its input and output), `trial`, and always a
     final `done` (the event list is in docs/internal/notes/ui-api-contract.md).
     """
     emit = progress or (lambda _event: None)
     result = _diagnose(client, thread_id, known_good, checks, cassette_path, budget, context, clock, good_runs,
-                       discover_good, suspects, intake, node_map, emit, g1, list(pasted_nodes))
+                       discover_good, suspects, intake, node_map, emit, g1, list(pasted_nodes), operator)
+    result["operator"] = operator
+    if operator == "output":
+        result["limitations"] = OUTPUT_LIMITATIONS
     emit({"event": "done", "status": result["status"], "reason_code": result.get("reason_code"),
           "reason": result.get("reason"), "minimal_sets": result.get("minimal_sets", []),
           "trials_used": (result.get("budget") or {}).get("trials_used", 0)})
@@ -196,7 +211,7 @@ def diagnose(client, thread_id: str, known_good: dict | None, checks: Checks | N
 
 
 def _diagnose(client, thread_id, known_good, checks, cassette_path, budget, context, clock, good_runs,
-              discover_good, suspects, intake, node_map, emit, g1_config=None, pasted=()) -> dict:
+              discover_good, suspects, intake, node_map, emit, g1_config=None, pasted=(), operator="context") -> dict:
     budget = budget or Budget()
     cassette_path = Path(cassette_path)
     known_good = known_good or {}
@@ -256,6 +271,8 @@ def _diagnose(client, thread_id, known_good, checks, cassette_path, budget, cont
     if path:
         early["path_check"] = path.to_dict()
     ranked = rank(sources)[:MAX_SOURCES]
+    if operator == "output":  # the known-good of a swap is the passing run's own outputs, never a context patch
+        known_good = {}
     if not ranked and not known_good:
         return _early(thread_id, "no_known_good", _no_source_reason(sources), check=original, **early)
     if path is not None and not path.kept and not any(c.widens and c.node for c in clues):
@@ -264,9 +281,13 @@ def _diagnose(client, thread_id, known_good, checks, cassette_path, budget, cont
                       f"no suspect names a recorded arrow ({reasons}), so there is nothing to test",
                       check=original, **early)
 
-    units = [(s, {**s.known_good, **known_good}) for s in ranked] or [(None, known_good)]
+    if operator == "output":
+        units = [(s, {n: node_runs(s.history).get(n, []) for n in on_path}) for s in ranked]
+    else:
+        units = [(s, {**s.known_good, **known_good}) for s in ranked] or [(None, known_good)]
     outcomes = [(source, *_unit(client, thread_id, history, context, checks, cassette_path, budget, clock, original,
-                                clues, kg, source, path, list(suspects), emit, nominated, None if hosted else g1_config))
+                                clues, kg, source, path, list(suspects), emit, nominated, None if hosted else g1_config,
+                                operator))
                 for source, kg in units]
 
     found = [o for o in outcomes if o[1]["status"] == "found"]

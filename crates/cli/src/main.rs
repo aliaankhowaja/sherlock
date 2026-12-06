@@ -109,6 +109,11 @@ struct WhyCliArgs {
     #[arg(long)]
     sherlock_rec: Option<String>,
 
+    /// How a node is restored: `context` (default) patches its run-context behaviour; `output` swaps in its
+    /// output from the passing run (for an external API, code or provider that changed)
+    #[arg(long, value_parser = app_core::runner::OPERATORS)]
+    operator: Option<String>,
+
     /// Print JSON instead of text
     #[arg(long)]
     json: bool,
@@ -301,6 +306,7 @@ async fn main() -> anyhow::Result<()> {
                 out: args.out,
                 langgraph_url: args.langgraph_url,
                 program: forward::resolve_program(args.sherlock_rec),
+                operator: args.operator,
             };
             match forward::why(&why, &transport) {
                 Ok((code, diagnosis)) => {

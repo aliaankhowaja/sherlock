@@ -217,6 +217,9 @@ def _diagnose(args) -> int:
         record = read_intake(sherlock_dir, args.thread_id)
         checks = checks_for(record, args.config)
         context = json.loads(args.context) if args.context else None
+        if args.operator == "output" and (args.known_good or args.known_good_output):
+            raise ValueError("--operator output swaps in the passing run's outputs: name it with --good-run or "
+                             "--discover-good; --known-good and --known-good-output are context patches")
         known_good = load_known_good(args.known_good) if args.known_good else None
         pasted = parse_pasted(args.known_good_output)
         known_good = {**(known_good or {}), **pasted} if pasted else known_good
@@ -232,7 +235,7 @@ def _diagnose(args) -> int:
                           good_runs=args.good_run or [], discover_good=args.discover_good,
                           suspects=args.suspect or [], intake=record, node_map=node_map,
                           progress=jsonl_progress(sys.stderr) if args.progress else None, g1=g1,
-                          pasted_nodes=list(pasted))
+                          pasted_nodes=list(pasted), operator=args.operator)
         path = write_artifact(result, sherlock_dir)
     except (G3Error, CheckError, ValueError, OSError) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
@@ -351,6 +354,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="also look for passing same-input runs of the same graph on the server (unconfirmed)")
     dg.add_argument("--suspect", action="append", metavar="NODE[->NODE]",
                     help="shortlist a node; the path check discards it unless it names a recorded arrow (repeatable)")
+    dg.add_argument("--operator", choices=["context", "output"], default="context",
+                    help="how a node is restored: `context` patches its run-context behaviour (default); `output` "
+                         "skips it and swaps in its output from the passing run, for behaviour the context does not "
+                         "carry (an external API, code or provider that changed)")
     dg.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from cwd)")
     dg.add_argument("--url", default="http://127.0.0.1:2024", help="a server started with `sherlock-rec run --replay`")
     dg.add_argument("--api-key")
