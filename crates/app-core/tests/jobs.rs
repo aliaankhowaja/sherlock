@@ -133,3 +133,29 @@ fn a_test_job_is_done_when_the_engine_printed_its_result_even_if_some_tests_fail
     assert_eq!(j.error.as_deref(), Some("no such graph"));
     assert!(j.result.is_none());
 }
+
+#[test]
+fn a_test_jobs_node_events_are_kept_whole_with_their_fields() {
+    let mut j = Job::new_test(1, "sherlock-rec test ...".into(), 1000);
+    j.on_line(
+        r#"{"event":"node","index":2,"total":5,"id":"a","thread_id":"t","node":"router"}"#,
+        1050,
+    );
+    j.on_line(
+        r#"{"event":"test","index":2,"total":5,"id":"a","outcome":"pass"}"#,
+        1100,
+    );
+    let kinds: Vec<_> = j
+        .events
+        .iter()
+        .map(|e| e["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["node", "test"]);
+    assert_eq!(j.events[0]["node"], "router");
+    assert_eq!(
+        (&j.events[0]["index"], &j.events[0]["total"]),
+        (&2.into(), &5.into())
+    );
+    assert_eq!(j.events[0]["at_ms"], 50);
+    assert!(j.log.is_empty());
+}

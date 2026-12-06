@@ -287,6 +287,36 @@ pub(crate) async fn run_engine(
         })
 }
 
+/// Run one fixed engine argv and parse the JSON it printed. A failing engine is a 502 with its last
+/// stderr line, except exit codes in `own` (code, status): the engine's own answer, said in its words.
+pub(crate) async fn engine_json(
+    argv: &[String],
+    verb: &str,
+    own: &[(i32, StatusCode)],
+) -> Result<serde_json::Value, ApiError> {
+    let out = run_engine(argv, verb).await?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let last = err.lines().last().unwrap_or("it failed").trim();
+        let last = last.trim_start_matches("sherlock-rec: ");
+        let code = out.status.code();
+        let known = own.iter().find(|(c, _)| Some(*c) == code);
+        return Err(match known {
+            Some((_, http)) => status(*http, last),
+            None => status(
+                StatusCode::BAD_GATEWAY,
+                format!("`sherlock-rec {verb}`: {last}"),
+            ),
+        });
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| {
+        status(
+            StatusCode::BAD_GATEWAY,
+            format!("`sherlock-rec {verb}` printed invalid JSON: {e}"),
+        )
+    })
+}
+
 /// `GET /api/jobs/{id}`: the job so far (poll it).
 pub(crate) async fn job(
     State(state): State<AppState>,

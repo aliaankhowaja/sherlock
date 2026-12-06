@@ -2,7 +2,7 @@
 
 # Web API (contract for the UI)
 
-`sherlock serve [--project DIR] [--sherlock-rec PATH] [--sherlock-dir DIR] [--langgraph-url URL]`. Same-origin `/api/*`,
+`sherlock serve [--project DIR] [--sherlock-rec PATH] [--sherlock-dir DIR] [--langgraph-url URL] [--app-command CMD]`. Same-origin `/api/*`,
 JSON. Errors are `{"error": "plain words"}` with 400 (bad input/id), 403 (refused by the guard), 404, 409 (busy),
 422 (invalid artifact / project incomplete), 502 (LangGraph failed), 503 (run button off). Ids: `[A-Za-z0-9._-]`,
 at most 64, no leading `.`/`-`. Views over checkpoints and graphs need the LangGraph source (400 on LangSmith).
@@ -149,6 +149,9 @@ that flag, never from a request. The three `POST`s are guarded like `/api/diagno
 - `POST /api/tests/run` `{graph?}` (body optional) -> 202 `{job_id, command}`; the command is
   `sherlock-rec test --inputs DIR/tests/inputs.jsonl --project DIR --progress [--graph G]`, run in DIR. Poll
   `GET /api/jobs/{job_id}` (kind `test`): progress lines that are JSON with `event` land in `events` (the rest in `log`);
+  the engine's per-agent lines `{event: "node", index, total, id, thread_id, node}` arrive in `events` unchanged (next to
+  the `test` events), so the page can light agents up live as the run goes. At most 2000
+  events are kept per job; later ones are dropped (the final `result` is not affected);
   `done` = the engine printed its result, with exit 0 (all pass) or 100 (some fail) and `result` = `{session, results:
   [{id, graph, thread_id, outcome: pass|fail|error|unchecked, output}]}`; `failed` = anything else, `error` says why.
   A finished run is logged as a session (id = the engine's `session`) in `<sherlock-dir>/sessions.jsonl`.
@@ -157,3 +160,43 @@ that flag, never from a request. The three `POST`s are guarded like `/api/diagno
   runs `sherlock-rec accept --session S --inputs DIR/tests/inputs.jsonl [--ids a,b]`, with S = the latest `test` session
   and `accepted` = the engine's JSON (or its text). 422 when no test run exists yet or the engine refuses;
   400 for an id outside the id charset.
+
+## Pages (rules, app server, export, recordings, trials)
+
+Same guard as the run button: needs `serve --project DIR`; the `POST`s need the loopback Host, the token and a local Origin
+(403 otherwise), and answer 503 with the button off. Engine failures are 502 with the engine's last line.
+
+- `GET /api/rules[?graph=ID]` -> the engine's `sherlock-rec rules --project DIR [-c CHECK]` JSON, unchanged:
+  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `sherlock.yaml`).
+  404 `{error}` when there is no check file or no `--project`; 400 for a bad `graph`.
+- `GET /api/diagnoses/{id}/trials` -> `[{n, restored: [node], verdict, label, fork_node, fork_thread}]`, from the artifact's
+  `trials[]` in trial order (`[]` when it has none; a field the artifact lacks is `null`). `fork_thread` is the run
+  Sherlock forked on the LangGraph server for that trial; `GET /api/runs/{fork_thread}/steps` reads it like any run (same
+  shape; the parent's steps up to the fork point are copied into it, and it has no `__start__` row). The server keeps
+  the fork only while it keeps the thread; once the server no longer has it, `/steps` answers 502.
+- `GET /api/runs/{id}/export` -> `{schema: 1, run, steps, calls, diagnosis}`, sent as a download
+  (`Content-Disposition: attachment; filename="sherlock-run-<id>.json"`). `run` = the `/api/runs/summary` row, `steps` =
+  `/api/runs/{id}/steps`, `calls` = `/api/runs/{id}/calls`, `diagnosis` = `/api/diagnoses/{id}`. A part that is missing is
+  `null` (no recording or engine failure -> `calls`; never diagnosed -> `diagnosis`). 404 when the server has no such run,
+  400 for a bad id or a LangSmith source.
+- `GET /api/recordings` -> `{cassette: {path, bytes} | null, sessions: [<row of GET /api/sessions>]}`, sessions newest
+  first. `cassette` is `null` without `--project` or before anything was recorded. If the LangGraph server cannot be read,
+  the sessions still list, with 0 runs counted.
+- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true}` -> the engine's `sherlock-rec prune --older-than-days N
+  [--dry-run] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
+  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched"}`. **`dry_run` left out means a dry run**:
+  only `false` deletes. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
+- **App server control** (`serve [--app-command "CMD ARGS"]`). The server is the one at `--langgraph-url` (LangGraph source only).
+  - `GET /api/app` -> `{state: "running"|"stopped"|"starting", url, started_by_sherlock}`. `running` = `GET <url>/ok` answers
+    (whoever started it); `starting` = Sherlock started a process and `/ok` does not answer yet; else `stopped`.
+    `started_by_sherlock` = Sherlock's own process is alive. Poll it while `starting`.
+  - `POST /api/app/start` (guarded; no body) -> 202 with the body above. Runs, in the project folder, `langgraph dev --no-browser
+    --port <port of --langgraph-url>` (`uv run langgraph dev ...` when the project has a `pyproject.toml`), or `--app-command`
+    in its place (split on spaces; no quoting, no shell). Output is appended to `<sherlock-dir>/app.log`. 409 when a server
+    already answers or Sherlock's own is still up; 422 when `--langgraph-url` is not a local `host:port` or the command
+    cannot start (the message says to use `--app-command`).
+  - `POST /api/app/stop` (guarded; no body) -> 200 with the body above once the process is gone. Only a server Sherlock started
+    (409 otherwise). Ctrl-C goes to its whole process group first so it flushes its recording and runs; after 30 s it is killed.
+    The request waits for that, so it can take up to 30 s. When `serve` itself ends (Ctrl-C) it stops the server it started.
+  - Unix only for the stop signal; elsewhere the process is killed at once. A server started here is **not** under
+    `sherlock rec`, so it does not record.

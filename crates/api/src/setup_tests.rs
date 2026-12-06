@@ -244,7 +244,8 @@ mod with_a_fake_engine {
     fn engine(d: &std::path::Path) -> String {
         let script = d.join("fake-rec.sh");
         let body = "#!/bin/sh\necho \"$@\" > \"$0.$1.argv\"\ncase \"$1\" in\n\
-            test) echo '{\"event\":\"test\",\"id\":\"a\",\"outcome\":\"fail\"}' >&2\n\
+            test) echo '{\"event\":\"node\",\"index\":1,\"total\":1,\"id\":\"a\",\"thread_id\":\"t\",\"node\":\"router\"}' >&2\n\
+            echo '{\"event\":\"test\",\"id\":\"a\",\"outcome\":\"fail\"}' >&2\n\
             echo '{\"session\":\"sess-1\",\"results\":[{\"id\":\"a\",\"graph\":\"g\",\"thread_id\":\"t\",\"outcome\":\"fail\",\"output\":\"no\"}]}'; exit 100;;\n\
             accept) echo '{\"accepted\":[\"a\"]}';;\nesac\n";
         std::fs::write(&script, body).unwrap();
@@ -300,7 +301,17 @@ mod with_a_fake_engine {
             (&json!("test"), &json!("done"), &json!(100)),
             "{job}"
         );
-        assert_eq!(job["events"][0]["id"], "a");
+        // The engine's `node` lines reach the page as they are, so it can light the agents up live.
+        assert_eq!(
+            (
+                &job["events"][0]["event"],
+                &job["events"][0]["node"],
+                &job["events"][0]["thread_id"]
+            ),
+            (&json!("node"), &json!("router"), &json!("t"))
+        );
+        assert!(job["events"][0]["at_ms"].is_number(), "{job}");
+        assert_eq!(job["events"][1]["id"], "a");
         assert_eq!(job["result"]["results"][0]["outcome"], "fail");
         let argv =
             std::fs::read_to_string(format!("{}.test.argv", d.join("fake-rec.sh").display()))
