@@ -1,6 +1,7 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 mod forward;
+mod init;
 
 #[derive(Parser, Debug)]
 #[command(name = "sherlock", about = "Multi-agent team debugger")]
@@ -11,6 +12,8 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
+    /// Set up this LangGraph project: a tests file, a check file, and what to run next
+    Init,
     /// Record any command so Sherlock can replay it offline: `sherlock rec python app.py`
     Rec(RecArgs),
     /// Run pytest and record it: `sherlock test -k my_test`
@@ -270,6 +273,16 @@ async fn main() -> anyhow::Result<()> {
         },
         Commands::List(args) => list(&args.sherlock_dir, args.json)?,
         Commands::Show(args) => show(&args.read.sherlock_dir, args.read.json, &args.thread_id)?,
+        Commands::Init => {
+            let cwd = std::env::current_dir()?;
+            match init::run(&cwd) {
+                Ok(text) => print!("{text}"),
+                Err(message) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Commands::Rec(args) => {
             let program = forward::resolve_program(args.sherlock_rec);
             let argv = forward::rec_argv(
