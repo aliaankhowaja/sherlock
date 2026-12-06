@@ -28,6 +28,10 @@
       "type": "string",
       "description": "UTC time the diagnosis was made"
     },
+    "operator": {
+      "enum": ["context", "output"],
+      "description": "how a node was restored: `context` patched its run-context behaviour; `output` skipped it and swapped in its output from the passing run. Absent in artifacts older than the field: `context`"
+    },
     "thread_id": {
       "type": "string",
       "minLength": 1
@@ -302,6 +306,9 @@
           },
           "cassette_miss": {
             "type": "boolean"
+          },
+          "operator": {
+            "enum": ["context", "output"]
           }
         }
       }

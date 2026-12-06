@@ -93,7 +93,8 @@
         "g3"
       ],
       "elapsed_s": 0.956,
-      "cassette_miss": false
+      "cassette_miss": false,
+      "operator": "context"
     },
     {
       "n": 2,
@@ -128,7 +129,8 @@
         "g3"
       ],
       "elapsed_s": 1.045,
-      "cassette_miss": false
+      "cassette_miss": false,
+      "operator": "context"
     },
     {
       "n": 3,
@@ -163,7 +165,8 @@
         "g3"
       ],
       "elapsed_s": 1.006,
-      "cassette_miss": false
+      "cassette_miss": false,
+      "operator": "context"
     }
   ],
   "pruning": {
@@ -337,5 +340,6 @@
     "trials are served only from the recorded cassette; a set that needs a call that was never recorded is reported as 'cannot say', never guessed",
     "human-in-the-loop / interrupt resumes are out of scope for v1 (FR-G3.10): a run whose history shows an interrupt is not diagnosed, it abstains interrupt_unsupported",
     "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide"
-  ]
+  ],
+  "operator": "context"
 }
