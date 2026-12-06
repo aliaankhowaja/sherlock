@@ -1,0 +1,9 @@
+.exp.hit { background: var(--accent-tint); box-shadow: 0 0 0 1px var(--accent-line); border-radius: 6px; }
+.run-body { display: flex; flex-direction: column; height: 100%; }
+.run-body > .run-main { flex: 1; min-height: 0; }
+.crumbs .runid { font: 11.5px var(--f-mono); color: var(--text-3); margin-left: 8px; white-space: nowrap; }
+.seg button[disabled] { opacity: .45; cursor: not-allowed; }
+.dock-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; width: 100%; border-top: 1px solid var(--line); background: var(--panel); color: var(--text-2); font-size: 12.5px; }
+.dock-bar:hover { color: var(--text); }
+.dock-bar .chev { margin-left: auto; transform: rotate(180deg); transition: transform var(--t-fast); }
+.dock-bar[aria-expanded="true"] .chev { transform: none; }
