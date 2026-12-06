@@ -15,6 +15,8 @@ export interface CanvasProps {
   badges?: Record<string, number | string>
   /** Value chips under nodes. */
   chips?: Record<string, Chip>
+  /** Accent tag top right of a node ("Passing run" on an agent restored in a replay). */
+  tags?: Record<string, string>
   selected?: string | null
   /** Single click, or Space on a focused node. */
   onSelect?: (id: string) => void
@@ -70,7 +72,7 @@ function fit(b: { x: number; y: number; w: number; h: number }, W: number, H: nu
   return { k, x, y }
 }
 
-export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {}, selected = null, onSelect, onOpen, dim, children }: CanvasProps) {
+export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {}, tags = {}, selected = null, onSelect, onOpen, dim, children }: CanvasProps) {
   const stage = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const L = useMemo(() => layoutSnake(nodes, edges), [nodes, edges])
@@ -186,6 +188,7 @@ export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {
     }
     const badge = badges[n.id]
     const bt = badge === undefined ? '' : String(badge)
+    const swap = tags[n.id] ?? ''
     const tag = s === 'cause' ? 'Caused it' : ''
     const tagX = n.w - tagW(tag) - 8 - (bt ? 16 : 0)
     const meta = s === 'notrun' ? 'not run (branch skipped)' : n.node.meta ?? kindLabel(n.node.kind ?? null)
@@ -206,6 +209,12 @@ export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {
           <g className="tag cause" transform={`translate(${tagX},-9)`}>
             <rect width={tagW(tag)} height="17" rx="4" />
             <text x="7" y="12.2">{tag}</text>
+          </g>
+        ) : null}
+        {swap ? (
+          <g className="tag swap" transform={`translate(${n.w - tagW(swap) - 8 - (bt ? 16 : 0)},-9)`}>
+            <rect width={tagW(swap)} height="17" rx="4" />
+            <text x="7" y="12.2">{swap}</text>
           </g>
         ) : null}
         {bt ? (
