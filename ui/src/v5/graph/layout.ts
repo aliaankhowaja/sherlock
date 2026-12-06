@@ -87,6 +87,7 @@ export function layoutSnake(nodes: CanvasNode[], edges: CanvasEdge[]): Layout {
     seen.add(key)
     le.push({ edge: e, from: e.source, to: e.target, ...geom(A, B) })
   }
+  if (!out.length) return { nodes: out, byId, edges: le, bbox: { x: 0, y: 0, w: 1, h: 1 } } // min/max of nothing is +-Infinity
   const x0 = Math.min(...out.map((n) => n.x), 0)
   const y0 = Math.min(...out.map((n) => n.y)) - 24 // room for the tags above a node
   const x1 = Math.max(...out.map((n) => n.x + n.w))
