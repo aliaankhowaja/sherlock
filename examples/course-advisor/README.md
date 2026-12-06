@@ -51,6 +51,12 @@ bash scripts/stop.sh                     #    stop everything
 
 Run `break-it.sh` for as many bugs as you like before step 4: every run lands on the same recording. `diagnose.sh` then restarts the app in replay mode and stops the stand-ins, so the diagnosis cannot reach a model or the university even by accident.
 
+## The web app
+
+`bash scripts/ui.sh` starts the stand-ins and `sherlock ui` for this folder (`sherlock` on your `PATH`, or `SHERLOCK=/path/to/sherlock`); open http://127.0.0.1:3200 and choose "Connect my app". Setup finds the app, the ten tests and the rules, runs the tests, and opens the pipeline. Ctrl-C stops everything.
+To plant a bug while it is open, run `bash scripts/break-it.sh good` once (a passing run with the settings written out, which a diagnosis compares with), then `bash scripts/break-it.sh fee` or any other bug, from a second terminal. Each is a session in the web app; open a failed test and choose "Find the cause".
+Ports: `SHERLOCK_PORT` (default 3200) and the three above. It listens on 127.0.0.1 only: the run buttons refuse other interfaces, so use `ssh -L` from another machine.
+
 `bash scripts/e2e.sh` does all of it in a temporary folder outside the repository, checks the table above, and deletes what it made.
 
 Ports 3201, 3211 and 3212 are used by default. If one is taken, the scripts say so; set `APP_PORT`, `LLM_STUB_PORT` or `UNIVERSITY_API_PORT`.
