@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "check": "node src/diff.check.ts",
+    "check": "node src/v5/lib/diff.check.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem('sherlock-theme')==='dark'?'dark':'light'}catch(e){}</script>
+    <link rel="icon" type="image/svg+xml" href="/logo-tile.svg" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sherlock · fault isolation bench</title>
+    <title>Sherlock</title>
   </head>
   <body>
     <div id="root"></div>
