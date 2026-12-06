@@ -490,7 +490,19 @@ mod tests {
         fn no_same_input_pass_is_still_a_cannot_say_with_exit_75() {
             let _serial = serial();
             let id = "01a2483e-4e73-7490-838b-09dd45d74741";
-            let (_, args) = setup("nopass", "[]", "diagnosis-abstain.json", id, 75);
+            // The abstain sample's reason is unrecorded_call; this case needs the engine's no_known_good.
+            let text = std::fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../contract/samples/diagnosis-abstain.json"),
+            )
+            .unwrap()
+            .replace("\"unrecorded_call\"", "\"no_known_good\"");
+            let artifact = std::env::temp_dir().join(format!(
+                "sherlock-cli-no-known-good-{}.json",
+                std::process::id()
+            ));
+            std::fs::write(&artifact, text).unwrap();
+            let (_, args) = setup("nopass", "[]", artifact.to_str().unwrap(), id, 75);
             let (code, d) = why(&args, &FakeLangGraph).unwrap();
             assert_eq!(code, 75);
             assert_eq!(d.summary.reason_code.as_deref(), Some("no_known_good"));
