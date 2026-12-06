@@ -326,9 +326,77 @@ def fake_score(node: str) -> float:
     return round(int(hashlib.sha256(node.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF, 4)
 
 
+def _rank_api(cfg: dict, candidates: list[str], card_of) -> dict:
+    """The `api` backend: one hosted-LLM call per card per pass (g1_api). Same contract as the laya path:
+    never raises, scores may be null, a null-scoring shortlist is `partial` or `unavailable` (C8) — and the
+    eval scripts stop the run on `unavailable`, so a dead endpoint is never a silent G0 fallback."""
+    from sherlock import g1_api  # imported here: the module is only needed when the backend is used
+
+    start = time.monotonic()
+    out = {"backend": "api", "provider": cfg.get("provider"), "model": cfg.get("model"), "status": "skipped",
+           "order_variant": "A", "scores": [], "truncated_cards": [], "card_hashes": {}, "card_chars": {},
+           "question_version": g1_api.PROMPT_VERSION, "mode": "api", "endpoint": None,
+           "temperature": cfg.get("temperature"), "passes": cfg.get("passes") or 1,
+           "client_version": __version__, "config_hash": None,
+           "cache": {"hits": 0, "misses": 0} if cfg.get("cache_dir") else "disabled"}
+    try:
+        out["endpoint"] = g1_api.endpoint_of(cfg)
+        out["config_hash"] = g1_api.config_hash(cfg)
+    except Exception as exc:  # noqa: BLE001 - a malformed config is reported, not raised (C8)
+        return {**out, "status": "unavailable", "reason": f"bad G1 API config: {type(exc).__name__}: {exc}",
+                "ms": 0}
+    if len(candidates) < 2:
+        return {**out, "ms": 0}
+    cards, built = {}, []
+    for n in candidates:
+        try:
+            card, truncated = card_of(n)
+        except Exception:  # noqa: BLE001 - C8: a card that cannot be built gets no score, the pass continues
+            built.append(n)
+            continue
+        cards[n] = card
+        out["card_hashes"][n] = hashlib.sha256(card.encode()).hexdigest()[:16]
+        out["card_chars"][n] = len(card)
+        if truncated:
+            out["truncated_cards"] += [n]
+    if not cards:
+        return {**out, "status": "partial",
+                "scores": [{"node": n, "score": None} for n in sorted(built)],
+                "reason": "no candidate card could be built", "ms": round(1000 * (time.monotonic() - start))}
+    scored = g1_api.score_cards(cfg, cards, cfg.get("passes") or 1)
+    per_node = scored["per_node"]
+    if isinstance(out["cache"], dict):
+        for rec in per_node.values():
+            out["cache"]["hits"] += rec["cached"]
+            out["cache"]["misses"] += rec["calls"] - rec["cached"]
+    scores = dict(scored["scores"])
+    for n in built:
+        scores[n] = None
+    api_cut = sorted(n for n, rec in per_node.items() if any(rec["truncated"]))
+    for n in api_cut:
+        if n not in out["truncated_cards"]:
+            out["truncated_cards"] += [n]
+    order = sorted(candidates, key=lambda n: (scores[n] is None, -(scores[n] or 0.0), n))
+    errors = [e for rec in per_node.values() for e in rec["errors"]]
+    partial = any(scores[n] is None for n in candidates)
+    if scored["calls_ok"] == 0 and errors:
+        out.update(status="unavailable", reason=errors[0])
+    else:
+        out.update(status="partial" if partial else "ok")
+    out.update(scores=[{"node": n, "score": scores[n]} for n in order],
+               per_pass={"orders": scored["orders"], "tau": scored["tau"]},
+               per_node=per_node,
+               cost={"tokens_in": scored["tokens_in"], "tokens_out": scored["tokens_out"], "usd": scored["usd"]},
+               calls={"ok": scored["calls_ok"], "failed": scored["calls_failed"]},
+               ms=round(1000 * (time.monotonic() - start)))
+    return out
+
+
 def rank(cfg: dict, candidates: list[str], card_of) -> dict:
     """The artifact's `g1` object. `scores` is in rank order: score high to low, then name; null scores last.
     `card_of(node)` gives (card, truncated); a card that cannot be built gives a null score (C8), never an error."""
+    if cfg.get("backend") == "api":  # hosted-LLM scorer (g1_api); its own config, none of the Laya defaults
+        return _rank_api(cfg, candidates, card_of)
     start = time.monotonic()
     given = cfg
     cfg = {**DEFAULTS, **cfg}
