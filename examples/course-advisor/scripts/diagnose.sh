@@ -12,7 +12,7 @@ fi
 echo "failed run $bad, passing run of the same test $good"
 status=0
 sherlock-rec diagnose --thread-id "$bad" --good-run "$good" \
-  -c checks/sherlock.yaml --node-map checks/node-map.yaml \
+  -c sherlock.yaml --node-map checks/node-map.yaml \
   --url "$ADVISOR_APP_URL" --cassette .sherlock/cassette.db >/dev/null || status=$?
 [ "$status" = 0 ] || [ "$status" = 75 ] || { echo "sherlock-rec failed (exit $status)" >&2; exit "$status"; }
 echo "full result: .sherlock/diagnoses/$bad.json"

@@ -15,7 +15,7 @@ request_reader* -> student_records -> catalog -> advisor* -> writer* -> prereq_c
 
 Each agent reads its own setting from the run context (`course_advisor/state.py`): the API version it calls, the catalog edition, the credit-limit table and so on. A wrong setting is a broken agent. Sherlock restores a setting through the same context.
 
-`formatter` ends every answer with one `AUDIT` line that recomputes the properties worth checking from the plan itself. `checks/sherlock.yaml` is plain text assertions on that line.
+`formatter` ends every answer with one `AUDIT` line that recomputes the properties worth checking from the plan itself. `sherlock.yaml` is plain text assertions on that line.
 
 ## The ten tests and the seven bugs
 
@@ -59,7 +59,7 @@ Ports 3201, 3211 and 3212 are used by default. If one is taken, the scripts say 
 
 ```sh
 sherlock-rec diagnose --thread-id <the failed run> --good-run <the passing run of the same test> \
-  -c checks/sherlock.yaml --node-map checks/node-map.yaml --url http://127.0.0.1:3201
+  -c sherlock.yaml --node-map checks/node-map.yaml --url http://127.0.0.1:3201
 ```
 
 - `--good-run` names the passing run of the same test. `tests/harness.py` writes every run's thread id to `.sherlock/runs.jsonl`, and `scripts/pick_runs.py` looks them up. The alternative, `--discover-good`, only looks at the ten newest runs of the graph, and the passing run of a test is often older than that.

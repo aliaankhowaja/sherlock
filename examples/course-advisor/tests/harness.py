@@ -11,7 +11,7 @@ from sherlock.checks import evaluate, load_checks
 ROOT = Path(__file__).resolve().parent.parent
 APP_URL = os.environ.get("ADVISOR_APP_URL", "http://127.0.0.1:3201")
 BUG = os.environ.get("ADVISOR_BUG", "good")  # a file in bugs/: its settings go on top of the known-good ones
-CHECKS = load_checks(ROOT / "checks" / "sherlock.yaml")
+CHECKS = load_checks(ROOT / "sherlock.yaml")
 
 
 def settings() -> dict:
