@@ -78,6 +78,13 @@ export function useTests(assistantId: string | undefined) {
   const diag = useJson<DiagnosisList>('/api/diagnoses')
   const ids: Record<string, string> = {}
   for (const r of raw.data ?? []) if (typeof r.metadata?.sherlock_test === 'string') ids[r.thread_id] = r.metadata.sherlock_test
+  // A run made outside `sherlock test` (pytest) has no id: it is the same test as a run with the same input that has one.
+  const idByInput = new Map<string, string>()
+  for (const r of summary.data ?? []) if (ids[r.thread_id]) idByInput.set(JSON.stringify(r.input), ids[r.thread_id])
+  for (const r of summary.data ?? []) {
+    const id = ids[r.thread_id] ?? idByInput.get(JSON.stringify(r.input))
+    if (id) ids[r.thread_id] = id
+  }
   const reload = () => {
     summary.reload()
     raw.reload()
