@@ -3,7 +3,7 @@
 import os
 import sys
 
-from sherlock import _hook, shim_http, shim_httpx, shim_tools
+from sherlock import _hook, shim_http, shim_httpx, shim_tools, snapshot
 from sherlock.cassette import Cassette
 from sherlock.runtime import Runtime
 
@@ -33,9 +33,12 @@ def bootstrap():
                 raise
         return apply
 
-    _hook.install({
+    patches = {
         "httpx": guarded(shim_httpx.patch),
         "langchain_core.tools.base": guarded(shim_tools.patch),
         "requests.adapters": guarded(shim_http.patch_requests),
         "urllib.request": guarded(shim_http.patch_urllib),
-    })
+    }
+    if not rt.replaying:  # the node-code snapshot is recording-only; a failure must never abort a replay
+        patches["langgraph.pregel"] = guarded(snapshot.patch)
+    _hook.install(patches)
