@@ -18,5 +18,11 @@
       "01a2483e-259a-7372-ab3b-b0fd0999d3d2"
     ]
   },
-  "threads": "not touched"
+  "threads": "not touched",
+  "unprotected": {
+    "runs": [
+      "01a2483e-9951-7543-9f53-f493daed1444"
+    ],
+    "reason": "Some of the runs to delete were recorded without sherlock test --inputs, so Sherlock can't tell which are the passing runs your tests need"
+  }
 }

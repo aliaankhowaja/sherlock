@@ -182,10 +182,13 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
 - `GET /api/recordings` -> `{cassette: {path, bytes} | null, sessions: [<row of GET /api/sessions>]}`, sessions newest
   first. `cassette` is `null` without `--project` or before anything was recorded. If the LangGraph server cannot be read,
   the sessions still list, with 0 runs counted.
-- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true}` -> the engine's `sherlock-rec prune --older-than-days N
-  [--dry-run] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
-  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched"}`. **`dry_run` left out means a dry run**:
-  only `false` deletes. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
+- `POST /api/recordings/prune` `{older_than_days: 1..36500, dry_run?: true, force?: false}` -> the engine's `sherlock-rec prune --older-than-days N
+  [--dry-run] [--force] --project DIR` JSON, unchanged: `{dry_run, older_than_days, removed: {sessions, runs: [id], calls, bytes},
+  kept: {baseline_runs: [id], diagnosed_runs: [id]}, threads: "not touched", unprotected?: {runs: [id], reason}}`. **`dry_run` left out means a dry run**:
+  only `false` deletes. `unprotected` is present when some runs to delete were recorded in a session with no
+  `sherlock test --inputs` summary (pytest, `sherlock rec`), so the engine cannot tell which are the passing runs the tests need;
+  a real delete then fails (502, the engine's last line says nothing was deleted) unless `force: true`. The Recordings dialog shows
+  `reason` and turns its button into "Delete anyway", which sends `force: true`. Guarded like `/api/diagnose`; 409 while a job runs; 400 for days outside the range; 502 if the engine fails.
 - **App server control** (`serve [--app-command "CMD ARGS"]`). The server is the one at `--langgraph-url` (LangGraph source only).
   - `GET /api/app` -> `{state: "running"|"stopped"|"starting", url, started_by_sherlock}`. `running` = `GET <url>/ok` answers
     (whoever started it); `starting` = Sherlock started a process and `/ok` does not answer yet; else `stopped`.

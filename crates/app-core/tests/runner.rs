@@ -164,14 +164,16 @@ fn the_rules_argv_reads_the_project_check_or_the_graphs_own() {
 #[test]
 fn the_prune_argv_names_the_age_the_project_and_a_dry_run() {
     let p = project(&temp("prune"));
-    let real = p.prune_argv(30, false);
+    let real = p.prune_argv(30, false, false);
     assert_eq!(
         real[..4],
         ["sherlock-rec", "prune", "--older-than-days", "30"]
     );
     assert_eq!(real[4], "--project");
     assert_eq!(real.len(), 6);
-    assert_eq!(p.prune_argv(7, true).last().unwrap(), "--dry-run");
+    assert_eq!(p.prune_argv(7, true, false).last().unwrap(), "--dry-run");
+    assert!(!real.contains(&"--force".to_string()));
+    assert_eq!(p.prune_argv(30, false, true).last().unwrap(), "--force");
 }
 
 #[test]

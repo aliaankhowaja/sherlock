@@ -377,7 +377,8 @@ impl Project {
     }
 
     /// `sherlock-rec prune`: delete recorded sessions and runs older than `days` (or only count them).
-    pub fn prune_argv(&self, days: u32, dry_run: bool) -> Vec<String> {
+    /// `force` deletes runs whose baseline status is unknown, which the engine refuses otherwise.
+    pub fn prune_argv(&self, days: u32, dry_run: bool, force: bool) -> Vec<String> {
         let mut argv = vec![
             self.program.clone(),
             "prune".into(),
@@ -388,6 +389,9 @@ impl Project {
         ];
         if dry_run {
             argv.push("--dry-run".into());
+        }
+        if force {
+            argv.push("--force".into());
         }
         argv
     }

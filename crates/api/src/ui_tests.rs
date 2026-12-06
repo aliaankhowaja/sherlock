@@ -392,6 +392,17 @@ echo '{"dry_run":true,"older_than_days":30,"removed":{"sessions":1,"runs":["r1"]
             "leaving dry_run out must not delete: {argv}"
         );
 
+        let (_, _) = call(
+            &state,
+            "POST",
+            uri,
+            t,
+            Some(json!({"older_than_days": 30, "dry_run": false, "force": true})),
+        )
+        .await;
+        let argv = std::fs::read_to_string(format!("{engine}.argv")).unwrap();
+        assert!(argv.trim_end().ends_with("--force"), "{argv}");
+
         for days in [0, 99999999] {
             let (status, _) = call(
                 &state,
