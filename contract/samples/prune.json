@@ -1,0 +1,22 @@
+{
+  "dry_run": true,
+  "older_than_days": 30,
+  "removed": {
+    "sessions": 2,
+    "runs": [
+      "01a2483e-4231-7641-9997-d342807dbe66",
+      "01a2483e-9951-7543-9f53-f493daed1444"
+    ],
+    "calls": 120,
+    "bytes": 34567
+  },
+  "kept": {
+    "baseline_runs": [
+      "01a2483e-259a-7372-ab3b-b0fd0999d3d2"
+    ],
+    "diagnosed_runs": [
+      "01a2483e-259a-7372-ab3b-b0fd0999d3d2"
+    ]
+  },
+  "threads": "not touched"
+}

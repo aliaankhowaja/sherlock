@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/prune.schema.json",
+  "title": "Output of `sherlock-rec prune`",
+  "description": "What was (or with `dry_run` would be) deleted from the project's cassette `.sherlock/cassette.db`. Only recordings go; the user's LangGraph server and its threads are never touched (`threads` says so). `removed.runs` are thread ids whose newest recorded call is older than `older_than_days`; `calls` counts every deleted call (including calls made outside any node); `bytes` is the recorded request, header and response bytes of those calls; `sessions` counts recording sessions left empty and dropped. `kept` lists runs in the cassette that are protected from removal at any age: the newest passing run of each test id (from `.sherlock/tests/`) and every run a saved diagnosis names (`.sherlock/diagnoses/`); a run can be in both. A real (not dry) run vacuums the file. Exit 0; 1 when there is no cassette or a saved result cannot be read (nothing is deleted); 2 for a bad argument.",
+  "type": "object",
+  "required": [
+    "dry_run",
+    "older_than_days",
+    "removed",
+    "kept",
+    "threads"
+  ],
+  "properties": {
+    "dry_run": {
+      "type": "boolean"
+    },
+    "older_than_days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "removed": {
+      "type": "object",
+      "required": [
+        "sessions",
+        "runs",
+        "calls",
+        "bytes"
+      ],
+      "properties": {
+        "sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "kept": {
+      "type": "object",
+      "required": [
+        "baseline_runs",
+        "diagnosed_runs"
+      ],
+      "properties": {
+        "baseline_runs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "diagnosed_runs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "threads": {
+      "const": "not touched"
+    }
+  }
+}

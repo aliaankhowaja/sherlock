@@ -83,13 +83,32 @@ def _stop(proc) -> None:
             proc.wait()
 
 
-def _run_case(client: Client, case) -> tuple[str, dict]:
-    """(thread id, the finished thread). Raises G3Error when the run itself fails."""
-    tid = client.request("POST", "/threads", {"metadata": {"sherlock_test": case.id}})["thread_id"]
-    reply = client.request("POST", f"/threads/{tid}/runs/wait",
-                           {"assistant_id": case.graph, "input": case.input, "durability": "sync"})
-    if isinstance(reply, dict) and "__error__" in reply:
-        raise G3Error(f"the graph raised: {reply['__error__']}")
+def _run_case(client: Client, case, on_node=None) -> tuple[str, dict]:
+    """(thread id, the finished thread). Raises G3Error when the run itself fails.
+
+    Streams `updates` so each finished agent is reported to `on_node(thread_id, node)`. When the stream cannot be
+    used, the run is made with `runs/wait` instead (no node events); after a stream that broke midway that is a
+    fresh thread, so the same input is never run twice on one thread.
+    """
+    meta = {"metadata": {"sherlock_test": case.id}}
+    tid = client.request("POST", "/threads", meta)["thread_id"]
+    body = {"assistant_id": case.graph, "input": case.input, "durability": "sync"}
+    started = False
+    try:
+        for event, data in client.stream(f"/threads/{tid}/runs/stream", {**body, "stream_mode": ["updates"]}):
+            started = True
+            if event == "error":
+                raise G3Error(f"the graph raised: {json.loads(data)}")
+            if event == "updates" and on_node:
+                for node in json.loads(data):
+                    if not node.startswith("__"):  # `__interrupt__` and the like are not agents
+                        on_node(tid, node)
+    except (OSError, ValueError):  # streaming not available or cut short
+        if started:
+            tid = client.request("POST", "/threads", meta)["thread_id"]
+        reply = client.request("POST", f"/threads/{tid}/runs/wait", body)
+        if isinstance(reply, dict) and "__error__" in reply:
+            raise G3Error(f"the graph raised: {reply['__error__']}") from None
     return tid, client.request("GET", f"/threads/{tid}")
 
 
@@ -108,9 +127,11 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
     client, results = Client(url, timeout=600), []
     try:
         for i, case in enumerate(cases, 1):
+            on_node = progress and (lambda tid, node: progress(
+                {"event": "node", "index": i, "total": len(cases), "id": case.id, "thread_id": tid, "node": node}))
             row = {"id": case.id, "graph": case.graph, "thread_id": None, "outcome": "error", "output": None}
             try:
-                row["thread_id"], thread = _run_case(client, case)
+                row["thread_id"], thread = _run_case(client, case, on_node)
                 if thread.get("status") == "error":
                     raise G3Error("the run ended in error status")
                 out = (thread.get("values") or {}).get(key)

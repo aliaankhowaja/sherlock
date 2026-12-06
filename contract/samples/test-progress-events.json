@@ -1,0 +1,34 @@
+[
+  {
+    "event": "node",
+    "index": 1,
+    "total": 2,
+    "id": "alice",
+    "thread_id": "1f0e4b7a-0000-6000-8000-000000000001",
+    "node": "intake"
+  },
+  {
+    "event": "node",
+    "index": 1,
+    "total": 2,
+    "id": "alice",
+    "thread_id": "1f0e4b7a-0000-6000-8000-000000000001",
+    "node": "grader"
+  },
+  {
+    "event": "test",
+    "index": 1,
+    "total": 2,
+    "id": "alice",
+    "thread_id": "1f0e4b7a-0000-6000-8000-000000000001",
+    "outcome": "pass"
+  },
+  {
+    "event": "test",
+    "index": 2,
+    "total": 2,
+    "id": "bob",
+    "thread_id": null,
+    "outcome": "error"
+  }
+]
