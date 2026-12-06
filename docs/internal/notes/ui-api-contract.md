@@ -171,3 +171,8 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
   Sherlock forked on the LangGraph server for that trial; `GET /api/runs/{fork_thread}/steps` reads it like any run (same
   shape; the parent's steps up to the fork point are copied into it, and it has no `__start__` row). The server keeps
   the fork only while it keeps the thread; once the server no longer has it, `/steps` answers 502.
+- `GET /api/runs/{id}/export` -> `{schema: 1, run, steps, calls, diagnosis}`, sent as a download
+  (`Content-Disposition: attachment; filename="sherlock-run-<id>.json"`). `run` = the `/api/runs/summary` row, `steps` =
+  `/api/runs/{id}/steps`, `calls` = `/api/runs/{id}/calls`, `diagnosis` = `/api/diagnoses/{id}`. A part that is missing is
+  `null` (no recording or engine failure -> `calls`; never diagnosed -> `diagnosis`). 404 when the server has no such run,
+  400 for a bad id or a LangSmith source.

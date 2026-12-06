@@ -6,6 +6,8 @@ use app_core::ingestion::LangGraphTransport;
 use axum::{
     Json,
     extract::{Path, Query, State},
+    http::header,
+    response::IntoResponse,
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -82,11 +84,22 @@ pub(crate) async fn run_calls(
     Path(thread_id): Path<String>,
     Query(p): Query<CallsParams>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    calls_of(&state, &thread_id, p.against.as_deref())
+        .await
+        .map(Json)
+}
+
+/// The run's recorded calls from the engine; shared by `/calls` and the export.
+pub(crate) async fn calls_of(
+    state: &AppState,
+    thread_id: &str,
+    against: Option<&str>,
+) -> Result<serde_json::Value, ApiError> {
     let project = state.run.project.as_ref().ok_or_else(|| {
         ApiError::not_found("no recorded project: start serve with --project DIR".to_string())
     })?;
     let argv = project
-        .calls_argv(&thread_id, p.against.as_deref())
+        .calls_argv(thread_id, against)
         .map_err(ApiError::bad_request)?;
     if !project.cassette().is_file() {
         return Err(ApiError::not_found("this project has no recording yet"));
@@ -125,7 +138,7 @@ pub(crate) async fn run_calls(
             calls["schema"]
         )));
     }
-    Ok(Json(calls))
+    Ok(calls)
 }
 
 #[derive(Deserialize)]
@@ -181,5 +194,34 @@ pub(crate) async fn diagnosis_trials(
             .map(|t| keep.iter().map(|k| (k.to_string(), t[k].clone())).collect())
             .map(serde_json::Value::Object)
             .collect(),
+    ))
+}
+
+/// `GET /api/runs/{id}/export`: one file holding everything about a run, for sharing or a bug report.
+/// `{schema: 1, run, steps, calls, diagnosis}`; each part is `null` when it is missing (no recording,
+/// no diagnosis, an engine that failed). 404 when the server has no such run.
+pub(crate) async fn run_export(
+    State(state): State<AppState>,
+    Path(thread_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    valid(&thread_id, "thread")?;
+    let run = crate::summary::summaries(&state, None, Some(thread_id.clone()), 1)
+        .await?
+        .pop();
+    let t = langgraph(&state)?;
+    let steps = app_core::steps::fetch_run_steps(t.as_ref(), &thread_id).ok();
+    let calls = calls_of(&state, &thread_id, None).await.ok();
+    let diagnosis = app_core::diagnosis::DiagnosisStore::new(&state.sherlock_dir)
+        .get(&thread_id)
+        .ok();
+    let body = serde_json::json!({
+        "schema": 1, "run": run, "steps": steps, "calls": calls, "diagnosis": diagnosis,
+    });
+    Ok((
+        [(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"sherlock-run-{thread_id}.json\""),
+        )],
+        Json(body),
     ))
 }

@@ -199,3 +199,83 @@ mod trials {
         assert_eq!(steps["final_state"]["answer"], 2);
     }
 }
+
+#[cfg(unix)]
+mod export {
+    use super::*;
+
+    const DEMO_ID: &str = "01a1371a-f0a7-79f2-bb6e-4b065c36df4b";
+
+    fn routes(id: &str) -> Vec<(String, Value)> {
+        let step = |n: i64, node: &str| {
+            json!({"values": {"answer": n}, "next": [],
+                   "checkpoint": {"checkpoint_id": format!("c{n}")},
+                   "metadata": {"step": n, "source": "loop", "assistant_id": "a1"},
+                   "created_at": format!("2026-01-01T00:00:0{n}Z"),
+                   "tasks": [{"id": node, "name": node, "result": {"answer": n}}]})
+        };
+        vec![
+            (
+                format!("/threads/{id}"),
+                json!({"thread_id": id, "status": "idle", "created_at": "2026-01-01T00:00:00Z",
+                       "metadata": {"assistant_id": "a1", "graph_id": "team"}}),
+            ),
+            (
+                format!("/threads/{id}/history"),
+                json!([step(1, "writer"), step(0, "router")]),
+            ),
+        ]
+    }
+
+    fn state_for(d: &Path, id: &str, engine: &str) -> AppState {
+        let routes = routes(id);
+        let routes: Vec<_> = routes
+            .iter()
+            .map(|(p, v)| (p.as_str(), v.clone()))
+            .collect();
+        on(d, engine, &routes).0
+    }
+
+    #[tokio::test]
+    async fn the_export_holds_run_steps_calls_and_diagnosis_as_one_download() {
+        let d = dir("export");
+        let engine = script(
+            &d,
+            "rec.sh",
+            "echo '{\"schema\":1,\"steps\":[],\"nodes\":{}}'",
+        );
+        let demo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../eval/harness/fixtures/sherlock-demo");
+        std::fs::create_dir_all(d.join(".sherlock")).unwrap();
+        std::fs::write(d.join(".sherlock/cassette.db"), "x").unwrap();
+        let state = state_for(&d, DEMO_ID, &engine).with_sherlock_dir(demo);
+        let uri = format!("/api/runs/{DEMO_ID}/export");
+        let (status, headers, body) = raw(&state, "GET", &uri, None, None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(
+            headers["content-disposition"],
+            format!("attachment; filename=\"sherlock-run-{DEMO_ID}.json\"")
+        );
+        assert_eq!(body["schema"], 1);
+        assert_eq!(body["run"]["thread_id"], DEMO_ID);
+        assert_eq!(body["steps"]["steps"].as_array().unwrap().len(), 2);
+        assert_eq!(body["calls"]["schema"], 1);
+        assert_eq!(body["diagnosis"]["summary"]["status"], "found");
+    }
+
+    #[tokio::test]
+    async fn what_is_missing_is_null_and_a_bad_id_is_refused() {
+        let d = dir("export-null");
+        let engine = script(&d, "rec.sh", "exit 1");
+        let state = state_for(&d, "t1", &engine);
+        let (status, body) = call(&state, "GET", "/api/runs/t1/export", None, None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(body["run"].is_object() && body["steps"].is_object());
+        assert!(
+            body["calls"].is_null() && body["diagnosis"].is_null(),
+            "{body}"
+        );
+        let (status, _) = call(&state, "GET", "/api/runs/.x/export", None, None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+}
