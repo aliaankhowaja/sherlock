@@ -41,7 +41,7 @@ def cassette(tmp_path):
 
 
 def test_every_sample_file_matches_its_schema():
-    kinds = {"diagnosis": "diagnosis", "outcomes": "outcomes", "intake": "intake"}
+    kinds = {"diagnosis": "diagnosis", "outcomes": "outcomes", "intake": "intake", "calls": "calls"}
     files = sorted((CONTRACT / "samples").glob("*.json"))
     assert len(files) >= 6
     for f in files:

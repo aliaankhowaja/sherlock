@@ -19,13 +19,18 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 |---|---|---|---|
 | `diagnose` | server's Run button, `sherlock why` | `diagnose --progress --thread-id FAILED --good-run GOOD --url LANGGRAPH_URL --cassette <project>/.sherlock/cassette.db -c CHECK --out SHERLOCK_DIR [--node-map MAP]` | the diagnosis file; progress lines on stderr |
 | `outcomes` | server's runs list | `outcomes --graph-id G -c CHECK --url LANGGRAPH_URL --limit N [--thread-id ID]` | stdout: JSON array |
+| `calls` | server's `GET /api/runs/{id}/calls` | `calls --thread-id ID --cassette <project>/.sherlock/cassette.db [--against GOOD_ID]` | stdout: JSON object (`calls.schema.json`) |
 | `intake` | server's "Wrong" button | `intake --thread-id ID --dir SHERLOCK_DIR [--expected TEXT] [--note TEXT]` | stdout: JSON object (also saved as a file) |
-| `run` | `sherlock rec`, `sherlock test` | `run [--replay] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
+| `run` | `sherlock rec`, `sherlock test` | `run [--replay \| --append] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
 | `check` | `sherlock check` | whatever the user typed after `check` | none; stdio passes through |
 
 `sherlock why` without `--good-run` passes `--discover-good` instead of `--good-run GOOD`: the engine finds a passing run of the same input itself (choosing the reference is a diagnosis decision). If none qualifies it abstains with `no_known_good` (exit 75) and `why` adds a line saying how to name one.
 
 `diagnose` also prints the artifact on stdout, but Rust ignores that and reads the file.
+
+**Why `calls` is a verb and Rust does not open the cassette.** The "reading saved results" rule covers files Python writes *for* Rust (diagnoses). The cassette is Python's working store (format not in the contract, see below), and turning its request and response bytes into a model name, messages, a reply and a diff needs the same parsing the engine uses. So Python reads it and prints JSON; Rust passes that through unchanged (it refuses a `schema` other than 1). Rust has no SQLite dependency and never sees a cassette column.
+
+**What the cassette keeps per call** (so `calls` can say who made it): `thread_id`, `node`, `step`, `task_id`, `checkpoint_ns`, `graph_id`, all read from LangGraph's runnable config at call time (NULL outside a node, and in cassettes recorded before this existed), and `session`. A session is one `sherlock-rec run` in record mode; it stores the project's git commit and dirty flag (`sessions`) and each graph node's source, file and lines (`node_code`, source text once per hash in `code`). Recording replaces the cassette unless `run --append` is given; `--append` keeps the old calls and adds a new session, so a passing run recorded earlier can be compared with a failing one recorded later. Replay matching hashes the request only, so none of this changes what replay serves (first recorded call that matches wins, across sessions).
 
 ## Exit codes
 
@@ -55,7 +60,7 @@ The job board treats 0 and 75 as a finished diagnosis only when a `done` event a
 
 JSON Schema (draft 2020-12) and real samples live in `contract/` at the repo root:
 
-- `diagnosis.schema.json`, `progress-event.schema.json`, `outcomes.schema.json`, `intake.schema.json`
+- `diagnosis.schema.json`, `progress-event.schema.json`, `outcomes.schema.json`, `intake.schema.json`, `calls.schema.json`
 - `samples/`: real output (diagnoses from the demo, outcomes from the demo lab, progress from a real diagnose run, trimmed)
 
 Both suites read those same files:

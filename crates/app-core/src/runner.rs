@@ -233,6 +233,35 @@ impl Project {
         Ok(argv)
     }
 
+    /// `sherlock-rec calls` for one run: its recorded calls per node, and, with `against`, what changed
+    /// since that (known-good) run. Prints JSON (`contract/calls.schema.json`).
+    pub fn calls_argv(
+        &self,
+        thread_id: &str,
+        against: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        for id in std::iter::once(thread_id).chain(against) {
+            if !id_ok(id) {
+                return Err(format!("not a valid thread id: {id}"));
+            }
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "calls",
+            "--thread-id",
+            thread_id,
+            "--cassette",
+            &path_str(&self.cassette()),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if let Some(id) = against {
+            argv.extend(["--against".to_string(), id.to_string()]);
+        }
+        Ok(argv)
+    }
+
     /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
     /// or only `thread_id` (any age) when given.
     pub fn outcomes_argv(

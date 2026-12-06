@@ -34,12 +34,16 @@ fn argv(program: &str, rest: &[&str], tail: &[String]) -> Vec<String> {
 pub fn rec_argv(
     program: &str,
     replay: bool,
+    append: bool,
     cassette: Option<&Path>,
     command: &[String],
 ) -> Vec<String> {
     let mut flags: Vec<String> = Vec::new();
     if replay {
         flags.push("--replay".into());
+    }
+    if append {
+        flags.push("--append".into());
     }
     if let Some(c) = cassette {
         flags.extend(["--cassette".into(), c.display().to_string()]);
@@ -284,13 +288,14 @@ mod tests {
     #[test]
     fn rec_has_no_dashes_and_passes_replay_and_cassette_first() {
         assert_eq!(
-            rec_argv("rec", false, None, &s(&["python", "app.py"])),
+            rec_argv("rec", false, false, None, &s(&["python", "app.py"])),
             s(&["rec", "run", "python", "app.py"])
         );
         assert_eq!(
             rec_argv(
                 "rec",
                 true,
+                false,
                 Some(Path::new("c.db")),
                 &s(&["langgraph", "dev"])
             ),
@@ -303,6 +308,10 @@ mod tests {
                 "langgraph",
                 "dev"
             ])
+        );
+        assert_eq!(
+            rec_argv("rec", false, true, None, &s(&["python", "app.py"])),
+            s(&["rec", "run", "--append", "python", "app.py"])
         );
     }
 

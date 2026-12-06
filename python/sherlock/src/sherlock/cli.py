@@ -6,8 +6,10 @@ import os
 import signal
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
+from sherlock import snapshot
 from sherlock.cassette import Cassette
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -290,6 +292,16 @@ def _intake(args) -> int:
     return 0
 
 
+def _calls(args) -> int:
+    from sherlock.callview import run_calls
+
+    if not Path(args.cassette).is_file():
+        print(f"sherlock-rec: no recording at {args.cassette}", file=sys.stderr)
+        return EXIT_ERROR
+    print(json.dumps(run_calls(Cassette(args.cassette), args.thread_id, args.against), indent=2))
+    return 0
+
+
 def _laya_args(p) -> None:
     p.add_argument("--g1-model", help="Laya checkpoint: an alias, HF repo id or local path (default typed-decisions)")
     p.add_argument("--g1-endpoint", help="Laya base URL (default: env LAYA_API_BASE, else https://api.laya.studio)")
@@ -378,6 +390,11 @@ def main(argv: list[str] | None = None) -> int:
     it.add_argument("--check", help="a check file Z (sherlock.yaml)")
     it.add_argument("--note")
     it.add_argument("--dir", default=".sherlock", help="Sherlock directory (default .sherlock)")
+    cl = sub.add_parser("calls", help="print one run's recorded calls per node, with each node's code and git commit "
+                                      "(JSON; --against adds what changed versus another run)")
+    cl.add_argument("--thread-id", required=True)
+    cl.add_argument("--against", metavar="THREAD_ID", help="a known-good run to compare each step with")
+    cl.add_argument("--cassette", default=".sherlock/cassette.db")
     gc = sub.add_parser("g1-check", help="smoke-test G1 Laya with the sample card (local or endpoint; runs it twice)")
     _laya_args(gc)
     ga = sub.add_parser("g1-api-check", help="smoke-test the G1 API scorer with the sample card "
@@ -390,6 +407,9 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run", help="run a command under the recorder")
     run.add_argument("--replay", action="store_true", help="serve calls from the cassette; never go live")
     run.add_argument("--cassette", default=".sherlock/cassette.db")
+    run.add_argument("--append", action="store_true",
+                     help="record: keep the calls already in the cassette (a new session is added) instead of "
+                          "starting a fresh recording")
     run.add_argument("--match", choices=["hash", "sequence"], default="hash")
     run.add_argument("--allow-tool", action="append", metavar="NAME",
                      help="replay: serve only these read-safe tools; any other tool aborts (repeatable)")
@@ -408,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
         return _outcomes(args)
     if args.verb == "intake":
         return _intake(args)
+    if args.verb == "calls":
+        return _calls(args)
     if args.verb == "g1-check":
         return _g1_check(args)
     if args.verb == "g1-api-check":
@@ -417,13 +439,20 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("run: missing command")
     cassette = Path(args.cassette).resolve()
     mode = "replay" if args.replay else "record"
+    session = None
     if mode == "record":
-        for suffix in ("", "-wal", "-shm"):  # a fresh recording replaces the old one
-            Path(f"{cassette}{suffix}").unlink(missing_ok=True)
+        if not args.append:
+            for suffix in ("", "-wal", "-shm"):  # a fresh recording replaces the old one
+                Path(f"{cassette}{suffix}").unlink(missing_ok=True)
+        session = uuid.uuid4().hex[:12]
+        sha, dirty = snapshot.git_state(Path.cwd())
+        Cassette(cassette).add_session(session, sha, dirty, str(Path.cwd()))
     elif not cassette.exists():
         print(f"sherlock: cannot say: no recording at {cassette}", file=sys.stderr)
         return EXIT_ABSTAIN
     env = child_env(mode, cassette, args.match, allow_tools=args.allow_tool, max_cassette_mb=args.max_cassette_mb)
+    if session:
+        env["SHERLOCK_SESSION"] = session
     # subprocess, not os.execl: execl on Windows detaches the child from the parent. Popen, not call: call
     # kills the child on Ctrl-C, so a server never gets to flush what it recorded.
     proc = subprocess.Popen(cmd, env=env, start_new_session=os.name != "nt",

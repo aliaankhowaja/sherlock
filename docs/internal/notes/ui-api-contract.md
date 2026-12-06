@@ -67,6 +67,15 @@ Read endpoints:
   ```
   Values are size-capped: strings over 400 chars cut (`... (+N chars)`), lists/maps over 20 items shortened
   (`"... (+N more)"`, key `"..."`).
+- `GET /api/runs/{thread_id}/calls[?against=GOOD_THREAD_ID]` -> the run's recorded calls per node and each node's setup
+  (`contract/calls.schema.json`; Python reads the cassette via `sherlock-rec calls`, the server passes the JSON through).
+  `steps[]` = one per node run that made calls: `{step, checkpoint_step, node, occurrence, task_id, setup: {code: {file,
+  lines, source_hash, source}, git_sha, git_dirty}, calls: [{kind, name, status, ok, duration_ms, headers, llm: {model,
+  settings, messages, reply, tokens} | null, tool: {name, args, result} | null}], diff?}`. Join a step to `/steps` by
+  `(node, checkpoint_step == step)`. `nodes{}` = setup of every node of the graph (also nodes with no calls). With
+  `against`, each step has `diff: {matched, code_changed, git_changed, prompt_changed, model_changed, settings_changed,
+  headers_changed, tools_changed, reply_changed}` (null = not recorded on one side) and the response has `node_diff{node:
+  {code_changed, git_changed}}`. 404: no `--project` or no recording; 502: the engine failed.
 - `GET /api/teams/{assistant_id}/graph` -> `GraphView` with no verdict (the pick step).
 - `GET /api/diagnoses` -> `{dir, diagnoses: [summary], invalid: [{file, error}]}`; `GET /api/diagnoses/{thread_id}` ->
   `{summary: {thread_id, graph_id, created, status, reason_code, reason, minimal_sets, complete, trials_used, fewer_pct},

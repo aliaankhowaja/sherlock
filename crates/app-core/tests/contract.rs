@@ -50,3 +50,16 @@ fn every_progress_event_sample_is_taken_as_an_event_by_the_job_board() {
     assert!(job.log.is_empty());
     assert_eq!(job.events.last().unwrap()["event"], "done");
 }
+
+#[test]
+fn the_calls_sample_has_what_the_endpoint_checks_and_the_ui_reads() {
+    let calls: serde_json::Value = serde_json::from_str(&read("calls.json")).unwrap();
+    assert_eq!(calls["schema"], 1);
+    let step = &calls["steps"][0];
+    assert_eq!(step["node"], "narrative_llm");
+    assert_eq!(step["checkpoint_step"], step["step"].as_i64().unwrap() - 1);
+    assert_eq!(step["calls"][0]["llm"]["model"], "stub-1");
+    assert!(step["setup"]["code"]["source_hash"].is_string());
+    assert_eq!(step["diff"]["prompt_changed"], false);
+    assert!(calls["nodes"]["extract_crm"]["code"]["lines"].is_array());
+}

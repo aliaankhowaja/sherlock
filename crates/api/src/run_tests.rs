@@ -312,3 +312,93 @@ async fn intake_on_a_listed_run_tries_the_fixed_command() {
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert!(json["error"].as_str().unwrap().contains("could not start"));
 }
+
+/// `GET /api/runs/{id}/calls` runs `sherlock-rec calls` and passes its JSON through. A shell script
+/// stands in for the Python program: it saves its argv and prints the contract sample.
+#[cfg(unix)]
+mod calls {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn sample() -> String {
+        let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contract/samples/calls.json");
+        std::fs::read_to_string(p).unwrap()
+    }
+
+    /// A state whose `sherlock-rec` is a script running `body` (`$@` is the argv).
+    fn with_script(name: &str, body: &str) -> (AppState, PathBuf) {
+        let (state, _) = on(name);
+        let mut project = state.run.project.clone().unwrap();
+        let script = project.dir.join("fake-rec.sh");
+        std::fs::write(&script, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        project.program = script.display().to_string();
+        let dir = project.dir.clone();
+        (state.with_project(Some(project), Some(3000)), dir)
+    }
+
+    #[tokio::test]
+    async fn the_endpoint_runs_the_fixed_argv_and_passes_the_json_through() {
+        let (state, dir) = with_script("calls-ok", "echo \"$@\" > \"$0.argv\"; cat \"$0.json\"");
+        std::fs::write(dir.join("fake-rec.sh.json"), sample()).unwrap();
+        let (status, json) =
+            call(&state, "GET", "/api/runs/f-1/calls?against=g-1", &[], None).await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json, serde_json::from_str::<Value>(&sample()).unwrap());
+        let argv = std::fs::read_to_string(dir.join("fake-rec.sh.argv")).unwrap();
+        assert!(
+            argv.starts_with("calls --thread-id f-1 --cassette "),
+            "{argv}"
+        );
+        assert!(argv.trim_end().ends_with("--against g-1"), "{argv}");
+        let (_, alone) = call(&state, "GET", "/api/runs/f-1/calls", &[], None).await;
+        assert_eq!(alone["steps"][0]["node"], "narrative_llm");
+        assert!(
+            !std::fs::read_to_string(dir.join("fake-rec.sh.argv"))
+                .unwrap()
+                .contains("--against")
+        );
+    }
+
+    #[tokio::test]
+    async fn bad_ids_a_missing_recording_a_failing_program_and_a_foreign_schema_are_refused() {
+        let (state, dir) = with_script("calls-bad", "cat \"$0.json\"");
+        std::fs::write(dir.join("fake-rec.sh.json"), r#"{"schema": 2}"#).unwrap();
+        let get = |uri: &'static str| call(&state, "GET", uri, &[], None);
+        assert_eq!(
+            get("/api/runs/..%2Fx/calls").await.0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            get("/api/runs/f-1/calls?against=a%20b").await.0,
+            StatusCode::BAD_REQUEST
+        );
+        let (status, json) = get("/api/runs/f-1/calls").await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(json["error"].as_str().unwrap().contains("schema"), "{json}");
+        std::fs::remove_file(dir.join(".sherlock").join("cassette.db")).unwrap();
+        assert_eq!(get("/api/runs/f-1/calls").await.0, StatusCode::NOT_FOUND);
+
+        let (state, _) = with_script(
+            "calls-fail",
+            "echo 'sherlock-rec: no recording' >&2; exit 1",
+        );
+        let (status, json) = call(&state, "GET", "/api/runs/f-1/calls", &[], None).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(
+            json["error"].as_str().unwrap().contains("no recording"),
+            "{json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_project_the_endpoint_says_so() {
+        let (state, _) = state_with(&routes());
+        assert_eq!(
+            call(&state, "GET", "/api/runs/f-1/calls", &[], None)
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
+    }
+}

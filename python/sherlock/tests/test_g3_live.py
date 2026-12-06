@@ -54,13 +54,13 @@ def http(base, method, path, body=None):
 
 
 class Server:
-    def __init__(self, work, *, replay, cassette, stub_port, log):
+    def __init__(self, work, *, replay, cassette, stub_port, log, run_args=()):
         self.port, self.work = free_port(), work
         self.url = f"http://127.0.0.1:{self.port}"
         inner = [sys.executable, "-c", LAUNCHER, "dev", "--no-browser", "--no-reload", "--port", str(self.port)]
         if replay:  # the socket trap sits inside the replay process: it must never reach the network
             inner = [sys.executable, str(TESTS / "no_net.py"), str(stub_port), str(work / "launcher.py"), *inner[3:]]
-        cmd = [sys.executable, "-m", "sherlock", "run", *(["--replay"] if replay else []),
+        cmd = [sys.executable, "-m", "sherlock", "run", *(["--replay"] if replay else []), *run_args,
                "--cassette", str(cassette), "--", *inner]
         env = {**os.environ, "LANGGRAPH_CLI_NO_ANALYTICS": "1", "STUB_URL": f"http://127.0.0.1:{stub_port}",
                "NO_NET_MARKER": str(work / "net_attempts.txt"), "PYTHONPATH": str(TESTS.parent / "src")}
