@@ -149,6 +149,9 @@ that flag, never from a request. The three `POST`s are guarded like `/api/diagno
 - `POST /api/tests/run` `{graph?}` (body optional) -> 202 `{job_id, command}`; the command is
   `sherlock-rec test --inputs DIR/tests/inputs.jsonl --project DIR --progress [--graph G]`, run in DIR. Poll
   `GET /api/jobs/{job_id}` (kind `test`): progress lines that are JSON with `event` land in `events` (the rest in `log`);
+  the engine's per-agent lines `{event: "node", index, total, id, thread_id, node}` arrive in `events` unchanged (next to
+  the `test` events), so the page can light agents up live as the run goes. At most 2000
+  events are kept per job; later ones are dropped (the final `result` is not affected);
   `done` = the engine printed its result, with exit 0 (all pass) or 100 (some fail) and `result` = `{session, results:
   [{id, graph, thread_id, outcome: pass|fail|error|unchecked, output}]}`; `failed` = anything else, `error` says why.
   A finished run is logged as a session (id = the engine's `session`) in `<sherlock-dir>/sessions.jsonl`.
