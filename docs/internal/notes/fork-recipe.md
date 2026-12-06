@@ -81,3 +81,46 @@ cd eval/harness
 uv run langgraph dev --no-browser --no-reload --port 2024   # terminal 1
 uv run python spikes/fork_recipe.py                         # terminal 2
 ```
+
+# Spike: swapping a node's output (the `output` restore operator)
+
+**Date:** 2026-12-06 · **Result:** 15/15 checks pass · **Versions:** langgraph 1.2.15, langgraph-api 0.16.0, langgraph-runtime-inmem 0.36.0
+**Code:** `eval/harness/spikes/output_swap.py` (starts its own feed stub and `langgraph dev`) · **Raw results:** `eval/harness/spikes/results/output_swap-2026-12-06.json`
+
+## Question
+
+Restoring through the run `context` cannot blame a node whose behaviour changed for another reason (an external API, its code or prompt, the model provider). The `output` operator instead skips the node and writes its output from the passing run in its place. What does `update_state(..., as_node=X)` really do over HTTP, with parallel nodes, supersteps and resumes?
+
+Team: `quote_desk` (`eval/harness/sherlock_harness/teams/quote_desk.py`), parse -> fx || vat || carrier_a || carrier_b -> quote. The four tool nodes read an external feed; the failed run's feed served a stale EUR rate.
+
+## What LangGraph does (checked live, with the source that explains it)
+
+| Behaviour | Seen live | Why, in the installed source |
+|---|---|---|
+| `POST /threads/{id}/state` with `as_node=fx`, at a checkpoint whose `next` is `[fx, vat, carrier_a, carrier_b]`, gives a checkpoint (`metadata.source: "update"`) whose `next` is `[quote]` only. The three siblings **never run**; their keys are missing downstream. | yes | `Pregel.bulk_update_state` (`langgraph/pregel/main.py`) runs fx's writers as one task with triggers `[INTERRUPT]`. `apply_writes` (`pregel/_algo.py`) then bumps the step and calls `update(EMPTY_SEQ)` on every channel not written, which clears the siblings' `branch:to:<node>` triggers: they are `EphemeralValue(Any, guard=False)` (`graph/state.py`). An update is a whole superstep. |
+| The update's values show up as fx's task `result` at the old checkpoint, in `/history`. | yes | `perform_superstep` reuses the task ids from `prepare_next_tasks` and stores the writes under them. |
+| Several updates in one superstep: only through `POST /threads` with `supersteps` (`{"updates": [{values, as_node}, ...]}`). One checkpoint per superstep; `next` is the step's successors; every task of the step carries its written values as `result`. There is no bulk update for an existing thread. | yes | `langgraph_api/api/threads.py` exposes only the single `POST /threads/{id}/state`; `langgraph_runtime_inmem/ops.py` maps each creation superstep to `abulk_update_state`. |
+| `interrupt_before` on `runs/wait` stops before a superstep holding a listed node, with no new checkpoint. | yes | `should_interrupt` in `pregel/_algo.py`. |
+| ...but **never on the first superstep of a resumed run**: with `quote` already next, `interrupt_before: ["quote"]` lets it run. | yes | On resume `_loop.py` marks every channel version as seen for `INTERRUPT`; `should_interrupt` needs a channel updated since then. |
+| Swapping in the passing output of the node that writes the final answer passes the check although fx is still wrong. | yes | Not a LangGraph quirk: the check only sees the final output. |
+
+## The recipe (`g3._swap_trial`)
+
+1. Plan the fork as before: the earliest superstep holding a restored node; the failed run's writes before it are the prefix.
+2. Write the fork step whole, at thread creation (`supersteps` = prefix + one step). In it, each restored node writes its passing-run output and every other node of the step writes what it wrote in the failed run. That is exact: the fork point is the failed run's state (checked against the original, FR-G3.7), so an unrestored node of that step would produce the same write again.
+3. If the new `next` holds a restored node, build the next step the same way, without running. Otherwise resume with `input: null`, the original run context, and `interrupt_before` = the restored nodes. Downstream nodes run again, served from the cassette as in the `context` operator.
+4. When the run stops before a step with a restored node, rebuild the thread from all writes so far plus that step, and go on. Stop when nothing is next.
+
+Run k of node X in the fork takes run k of X in the passing run (same node name, same occurrence). A swap is refused, and the trial is "cannot say", when:
+
+- X never ran in the passing run, or runs more often here than there;
+- X starts from a different state than in the passing run. Without this rule the final writer is always "the cause" (last row above), and output swapping repeats GCJR's gap (fork-recipe spike above: swapping the extractor's message hid the retriever's fault). The whole state is compared, because Sherlock does not know which keys a node reads;
+- after the fork point, X shares a step with a node that is not restored: the server writes a step whole, so the other node cannot run beside a swapped one.
+
+## Limits
+
+- **Parallel nodes:** fine at the fork step and when every node of a later step is restored; a later step that mixes restored and unrestored nodes cannot say. Duality probes on wide teams ("all candidates but one") hit this often.
+- **Loops:** handled by run number; a fork that runs X more often than the passing run cannot say.
+- **Inputs that differ:** a node whose upstream also differs from the passing run cannot be swapped alone, so in a chained two-cause run the pair is found but the downstream node alone is "cannot say", and the pair is reported unverified rather than minimal.
+- **Cassette:** nodes that run again downstream are served from the cassette. If their requests differ from every recording the trial abstains (unchanged). When the passing and the failed runs made the same request with different answers (an external API that changed), the cassette serves the first recording, not necessarily the failed run's; the swap tests keep every feed-reading node in the fork step, so none of them runs again.
+- Each later swap step creates one more fork thread (all marked `sherlock_fork_of`).
