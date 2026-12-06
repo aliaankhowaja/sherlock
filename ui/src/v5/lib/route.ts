@@ -25,7 +25,7 @@ export function navigate(path: string) {
 }
 
 export type RouteName =
-  | 'setup' | 'pipeline' | 'tests' | 'run' | 'overview' | 'sessions' | 'session'
+  | 'welcome' | 'setup' | 'pipeline' | 'tests' | 'run' | 'overview' | 'sessions' | 'session'
   | 'agents' | 'agent' | 'rules' | 'recordings' | 'settings' | 'report' | 'notfound'
 
 export interface Route {
@@ -35,7 +35,7 @@ export interface Route {
 }
 
 const STATIC: Record<string, RouteName> = {
-  '/': 'pipeline', '/tests': 'tests', '/setup': 'setup', '/overview': 'overview', '/sessions': 'sessions',
+  '/': 'pipeline', '/tests': 'tests', '/setup': 'setup', '/welcome': 'welcome', '/overview': 'overview', '/sessions': 'sessions',
   '/agents': 'agents', '/rules': 'rules', '/recordings': 'recordings', '/settings': 'settings',
 }
 const WITH_ID: Record<string, RouteName> = { runs: 'run', sessions: 'session', report: 'report', agents: 'agent' }
