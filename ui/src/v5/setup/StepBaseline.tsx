@@ -34,7 +34,10 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
   const list = rules.data?.rules ?? []
   const can = list.length > 0
   const mode = pick ?? (can ? 'rules' : 'snap')
-  const isRules = mode === 'rules'
+  // Every test carries its own expected answer, and that answer is what judged it: the rules are not used.
+  const byExpected = (project.inputs?.tests ?? 0) > 0 && project.inputs?.with_expected === project.inputs?.tests
+  const isRules = mode === 'rules' && !byExpected
+  const judged = isRules || byExpected
   const rows = fin.result.results
   const n = rows.length
   const pass = rows.filter((r) => r.outcome === 'pass').length
@@ -56,20 +59,23 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
     }
   }
 
-  const head = isRules ? (unchecked ? `${plural(n, 'test')} ran.` : `${pass} of ${n} tests pass your rules.`)
+  const head = byExpected ? (unchecked ? `${plural(n, 'test')} ran.` : `${pass} of ${n} tests match their expected answer.`)
+    : isRules ? (unchecked ? `${plural(n, 'test')} ran.` : `${pass} of ${n} tests pass your rules.`)
     : saved !== null ? `${plural(saved, 'answer')} saved as your baseline.` : `Save these ${plural(n, 'answer')} as your baseline?`
-  const sub = isRules
+  const sub = byExpected
+    ? <>Each test in <code>{project.inputs?.path?.split('/').slice(-2).join('/')}</code> has the exact <code>{key}</code> it should give.</>
+    : isRules
     ? <>Sherlock checks one value, <code>{key}</code>, against the rules in <code>{rules.data?.file}</code>.</>
     : <>Sherlock saves the exact <code>{key}</code> of each test. When a later run gives a different one, it asks you which is right.</>
 
   return (
     <Frame {...frame} title={head} sub={sub}>
-      <div className="su-seg" role="group" aria-label="How Sherlock judges answers">
+      {!byExpected && <div className="su-seg" role="group" aria-label="How Sherlock judges answers">
         <button type="button" aria-pressed={isRules} disabled={!can} title={can ? undefined : 'No sherlock.yaml with rules in this project'} onClick={() => { setPick('rules'); setAll(false) }}>
           Rules{can && <span className="su-rec">{list.length} in {rules.data?.file}</span>}
         </button>
         <button type="button" aria-pressed={!isRules} onClick={() => { setPick('snap'); setAll(false) }}>Exact answer (snapshot)</button>
-      </div>
+      </div>}
 
       {isRules && (
         <>
@@ -87,7 +93,7 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
           {unchecked && <Note icon="alert" tone="warn"><p>These runs were not checked against your rules. Run them again (step 3) to see how they score.</p></Note>}
         </>
       )}
-      {!isRules && (
+      {!judged && (
         <>
           {llm.length > 0 && (
             <Note icon="alert" tone="warn">
@@ -115,11 +121,11 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
           return (
             <li className="jr" key={r.id}>
               <div className="jh pass">
-                <span className={`jn ${isRules && ok ? 'jok' : ''}`}>
-                  {isRules && ok && <SIcon name="check" size="sm" />}
+                <span className={`jn ${judged && ok ? 'jok' : ''}`}>
+                  {judged && ok && <SIcon name="check" size="sm" />}
                   <b className="bn">{r.id}</b>
-                  {isRules && bad && <span className="jbad">{r.outcome === 'error' ? 'did not run' : 'does not pass your rules'}</span>}
-                  {!isRules && <span className="jsn">{saved === null ? 'will be saved as the right answer' : 'saved as the right answer'}</span>}
+                  {judged && bad && <span className="jbad">{r.outcome === 'error' ? 'did not run' : byExpected ? 'differs from its expected answer' : 'does not pass your rules'}</span>}
+                  {!judged && <span className="jsn">{saved === null ? 'will be saved as the right answer' : 'saved as the right answer'}</span>}
                 </span>
                 <span className="ba">
                   <button className="btn sm ghost tg" type="button" aria-expanded={!!open[r.id]} onClick={() => setOpen({ ...open, [r.id]: !open[r.id] })}>

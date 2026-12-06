@@ -68,7 +68,7 @@ export function RunScreen({ id }: { id: string }) {
     : cs
   const hasGood = !!r.good
   const durations = Object.fromEntries((r.steps.data?.steps ?? []).map((s) => [s.node, s.duration_ms]))
-  const canvasNodes = nodes.map((n) => (n.role === 'node' ? { ...n, kind: canvasKind(kinds, n.id), meta: kinds[n.id] ? undefined : '', duration: durations[n.id] != null ? fmtMs(durations[n.id]) : undefined } : n.role === 'end' ? { ...n, meta: failed ? 'wrong answer' : undefined } : n))
+  const canvasNodes = nodes.map((n) => (n.role === 'node' ? { ...n, kind: canvasKind(kinds, n.id), meta: kinds[n.id] ? undefined : '', duration: durations[n.id] != null ? fmtMs(durations[n.id]) : undefined } : n.role === 'end' ? { ...n, meta: frame?.statusByNode[n.id] === 'pass' ? 'right answer' : failed ? 'wrong answer' : undefined } : n))
   const dim = !frame && mode === 'diff' ? agents.filter((a) => !cs.changed.includes(a) && !culprits.includes(a)) : undefined
 
   const tags = Object.fromEntries((frame?.restored ?? []).map((n) => [n, 'Passing run']))

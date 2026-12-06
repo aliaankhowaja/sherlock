@@ -267,6 +267,7 @@ def _team_threads(client, graph_id: str, limit: int) -> list[dict]:
 def _outcomes(args) -> int:
     from sherlock.checks import CheckError, load_checks
     from sherlock.g3 import Client, G3Error
+    from sherlock.intake import read_intake
     from sherlock.outcomes import outcomes
 
     try:
@@ -279,7 +280,8 @@ def _outcomes(args) -> int:
     except (G3Error, CheckError, ValueError, OSError) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    print(json.dumps(outcomes(threads or [], checks), indent=2))
+    sherlock_dir = args.sherlock_dir or os.environ.get("SHERLOCK_DIR") or ".sherlock"
+    print(json.dumps(outcomes(threads or [], checks, lambda tid: read_intake(sherlock_dir, tid)), indent=2))
     return 0
 
 
@@ -456,6 +458,7 @@ def main(argv: list[str] | None = None) -> int:
     oc.add_argument("--url", default="http://127.0.0.1:2024", help="the LangGraph server holding the runs")
     oc.add_argument("--api-key")
     oc.add_argument("--limit", type=int, default=100, help="how many of the newest runs to check")
+    oc.add_argument("--sherlock-dir", help="where the intake records are (default $SHERLOCK_DIR, else .sherlock)")
     oc.add_argument("--thread-id", help="check only this run (any age), not the newest ones")
     it = sub.add_parser("intake", help="mark a run wrong (no node named), or give the output it should have had, "
                                        "or a check file; `diagnose` picks the record up")
