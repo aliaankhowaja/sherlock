@@ -146,6 +146,22 @@ fn the_calls_argv_names_the_run_the_cassette_and_the_run_to_compare_with() {
 }
 
 #[test]
+fn the_rules_argv_reads_the_project_check_or_the_graphs_own() {
+    let d = temp("rules");
+    std::fs::create_dir_all(d.join("checks")).unwrap();
+    std::fs::write(d.join("checks/order_desk.yaml"), "output_key: a\n").unwrap();
+    let p = project(&d);
+    let all = p.rules_argv(None).unwrap();
+    assert_eq!(all[..3], ["sherlock-rec", "rules", "--project"]);
+    assert_eq!(all.len(), 4);
+    let one = p.rules_argv(Some("order_desk")).unwrap();
+    assert_eq!(one[one.len() - 2], "-c");
+    assert!(one[one.len() - 1].ends_with("checks/order_desk.yaml"));
+    assert!(p.rules_argv(Some("../x")).is_err());
+    assert!(p.rules_argv(Some("nope")).unwrap_err().contains("no check"));
+}
+
+#[test]
 fn a_shared_sherlock_yaml_is_the_fallback_and_missing_files_are_named() {
     let d = temp("fallback");
     let p = project(&d);

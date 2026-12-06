@@ -157,3 +157,12 @@ that flag, never from a request. The three `POST`s are guarded like `/api/diagno
   runs `sherlock-rec accept --session S --inputs DIR/tests/inputs.jsonl [--ids a,b]`, with S = the latest `test` session
   and `accepted` = the engine's JSON (or its text). 422 when no test run exists yet or the engine refuses;
   400 for an id outside the id charset.
+
+## Pages (rules, app server, export, recordings, trials)
+
+Same guard as the run button: needs `serve --project DIR`; the `POST`s need the loopback Host, the token and a local Origin
+(403 otherwise), and answer 503 with the button off. Engine failures are 502 with the engine's last line.
+
+- `GET /api/rules[?graph=ID]` -> the engine's `sherlock-rec rules --project DIR [-c CHECK]` JSON, unchanged:
+  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `sherlock.yaml`).
+  404 `{error}` when there is no check file or no `--project`; 400 for a bad `graph`.

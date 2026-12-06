@@ -342,6 +342,26 @@ impl Project {
         Ok(argv)
     }
 
+    /// `sherlock-rec rules`: the check's rules as JSON, for the project's check or `graph_id`'s own.
+    pub fn rules_argv(&self, graph_id: Option<&str>) -> Result<Vec<String>, String> {
+        let mut argv = vec![
+            self.program.clone(),
+            "rules".into(),
+            "--project".into(),
+            path_str(&self.dir),
+        ];
+        if let Some(g) = graph_id {
+            if !id_ok(g) {
+                return Err(format!("`{g}` is not a valid graph name"));
+            }
+            let check = self
+                .check_file(g)
+                .ok_or_else(|| format!("no check for {g}"))?;
+            argv.extend(["-c".to_string(), path_str(&check)]);
+        }
+        Ok(argv)
+    }
+
     /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
     /// or only `thread_id` (any age) when given.
     pub fn outcomes_argv(

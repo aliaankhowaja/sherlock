@@ -127,3 +127,29 @@ pub(crate) async fn run_calls(
     }
     Ok(Json(calls))
 }
+
+#[derive(Deserialize)]
+pub(crate) struct RulesParams {
+    /// Read this team's check (`checks/<graph>.yaml`) instead of the project's default.
+    graph: Option<String>,
+}
+
+/// `GET /api/rules[?graph=ID]`: the rules of the check, as the engine reads them (`sherlock-rec rules`).
+/// 404 with a plain message when the project has no check file.
+pub(crate) async fn rules(
+    State(state): State<AppState>,
+    Query(p): Query<RulesParams>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let project = state.run.project.as_ref().ok_or_else(|| {
+        ApiError::not_found("no recorded project: start serve with --project DIR".to_string())
+    })?;
+    let argv = match project.rules_argv(p.graph.as_deref()) {
+        Ok(argv) => argv,
+        Err(why) if why.starts_with("no check") => return Err(ApiError::not_found(why)),
+        Err(why) => return Err(ApiError::bad_request(why)),
+    };
+    // Exit 2 = the project has no check file.
+    crate::run::engine_json(&argv, "rules", &[(2, axum::http::StatusCode::NOT_FOUND)])
+        .await
+        .map(Json)
+}
