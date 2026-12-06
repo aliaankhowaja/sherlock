@@ -399,6 +399,39 @@ mod tests {
         assert_eq!(offsets, [json!(0), json!(2)]);
     }
 
+    fn contract_sample(name: &str) -> String {
+        std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../contract/samples")
+                .join(name),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_contract_outcomes_sample_parses_with_the_real_struct() {
+        let rows: Vec<Outcome> = serde_json::from_str(&contract_sample("outcomes.json")).unwrap();
+        assert!(rows.iter().any(|o| o.outcome == "pass"));
+        assert!(
+            rows.iter()
+                .any(|o| o.outcome == "fail" && !o.failed.is_empty())
+        );
+        assert!(rows.iter().all(|o| o.output_key.is_some()));
+    }
+
+    #[test]
+    fn the_contract_intake_sample_reads_as_marked_wrong() {
+        let dir = std::env::temp_dir().join(format!("sherlock-api-intake-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("intake")).unwrap();
+        let text = contract_sample("intake-expected.json");
+        let id = serde_json::from_str::<Value>(&text).unwrap()["thread_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        std::fs::write(dir.join("intake").join(format!("{id}.json")), text).unwrap();
+        assert_eq!(marked_wrong_of(&dir, &id).as_deref(), Some("expected"));
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn joins_the_check_outcome_when_the_project_can_run_it() {

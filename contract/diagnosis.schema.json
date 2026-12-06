@@ -1,0 +1,546 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/diagnosis.schema.json",
+  "title": "Diagnosis artifact",
+  "description": "<sherlock-dir>/diagnoses/<thread_id>.json, written by `sherlock-rec diagnose`, read by the Rust app (crates/app-core/src/diagnosis.rs). Schema 1 is additive: unknown fields are allowed and ignored.",
+  "type": "object",
+  "required": [
+    "schema",
+    "thread_id",
+    "status",
+    "reason_code",
+    "reason",
+    "minimal_sets",
+    "unverified_sets",
+    "complete",
+    "counts",
+    "budget",
+    "trials",
+    "pruning",
+    "clues",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "created": {
+      "type": "string",
+      "description": "UTC time the diagnosis was made"
+    },
+    "thread_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "graph_id": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "found",
+        "abstain"
+      ]
+    },
+    "reason_code": {
+      "type": "string",
+      "description": "`ok` when found; otherwise why Sherlock cannot say (no_known_good, unrecorded_call, already_passes, ...)"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "minimal_sets": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "description": "Smallest sets of nodes whose restoration fixed the run. Empty when status is abstain; non-empty when found."
+    },
+    "unverified_sets": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      }
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "true when the search was exhaustive within its limits"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "check": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "pass",
+            "results"
+          ],
+          "properties": {
+            "pass": {
+              "type": "boolean"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "pass",
+                  "reason"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "boolean"
+                  },
+                  "score": {
+                    "type": "number"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "context": {
+      "type": "object"
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "fixes",
+        "partly_helps",
+        "does_not_help",
+        "cannot_say",
+        "total"
+      ],
+      "properties": {
+        "fixes": {
+          "type": "integer"
+        },
+        "partly_helps": {
+          "type": "integer"
+        },
+        "does_not_help": {
+          "type": "integer"
+        },
+        "cannot_say": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "max_trials": {
+          "type": "integer"
+        },
+        "max_minutes": {
+          "type": "number"
+        },
+        "max_size": {
+          "type": "integer"
+        },
+        "trials_used": {
+          "type": "integer"
+        },
+        "elapsed_s": {
+          "type": "number"
+        }
+      }
+    },
+    "screen": {
+      "type": "object"
+    },
+    "trials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "restored",
+          "verdict",
+          "label"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "restored": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "fixes",
+              "partly_helps",
+              "does_not_help",
+              "cannot_say"
+            ]
+          },
+          "score": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "fork_node": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fork_thread": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "pass",
+                  "results"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "boolean"
+                  },
+                  "results": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "pass",
+                        "reason"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string"
+                        },
+                        "pass": {
+                          "type": "boolean"
+                        },
+                        "score": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "elapsed_s": {
+            "type": "number"
+          },
+          "cassette_miss": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "pruning": {
+      "type": "object",
+      "required": [
+        "nodes_on_path",
+        "candidates",
+        "pruned",
+        "untestable"
+      ],
+      "properties": {
+        "nodes_on_path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pruned": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "untestable": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "node"
+                ],
+                "properties": {
+                  "node": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "widened": {
+          "type": "array"
+        },
+        "exhaustive_trials": {
+          "type": "integer"
+        },
+        "search_space": {
+          "type": "integer"
+        },
+        "pruned_ratio": {
+          "type": "number"
+        },
+        "limitation": {
+          "type": "string"
+        }
+      }
+    },
+    "trial_reduction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "exhaustive_trials",
+            "trials_used",
+            "fewer_pct"
+          ],
+          "properties": {
+            "exhaustive_trials": {
+              "type": "integer"
+            },
+            "trials_used": {
+              "type": "integer"
+            },
+            "fewer_pct": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "clues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "node",
+          "detail"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "node": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "integer"
+          },
+          "widens": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "strength": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "path_check": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "known_good_source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "run",
+                "file",
+                "pasted"
+              ]
+            },
+            "thread_id": {
+              "type": "string"
+            },
+            "confirmed": {
+              "type": "boolean"
+            },
+            "context_diff": {
+              "type": "object"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sources_considered": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "other_sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "intake": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "g1": {
+      "type": "object"
+    },
+    "gate_summary": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "found"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "minimal_sets": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "abstain"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "minimal_sets": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}

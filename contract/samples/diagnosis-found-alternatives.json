@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "created": "2026-12-05T22:06:37+00:00",
+  "thread_id": "01a2483e-4a58-7b80-af80-c257c7d8e322",
+  "graph_id": "invoice_pipeline",
+  "check": {
+    "pass": false,
+    "results": [
+      {
+        "type": "contains",
+        "pass": false,
+        "score": 0.0,
+        "reason": "output does not contain 'Posted INV-7: 1320.55 USD'"
+      },
+      {
+        "type": "not-contains",
+        "pass": true,
+        "score": 1.0,
+        "reason": "expected the opposite: output does not contain 'REJECTED'"
+      }
+    ]
+  },
+  "context": {
+    "faults": [
+      "extract.comma_split",
+      "normalize.trust_parsed"
+    ]
+  },
+  "status": "found",
+  "reason_code": "ok",
+  "reason": "minimal set(s) of nodes whose restoration fixes the run: {extract} and {normalize}",
+  "minimal_sets": [
+    [
+      "extract"
+    ],
+    [
+      "normalize"
+    ]
+  ],
+  "unverified_sets": [],
+  "complete": true,
+  "notes": [],
+  "counts": {
+    "fixes": 3,
+    "partly_helps": 0,
+    "does_not_help": 0,
+    "cannot_say": 0,
+    "total": 3
+  },
+  "budget": {
+    "max_trials": 40,
+    "max_minutes": 10.0,
+    "max_size": 3,
+    "trials_used": 3,
+    "elapsed_s": 3.007
+  },
+  "screen": {
+    "mode": "enumeration",
+    "proved_no_others": false
+  },
+  "trials": [
+    {
+      "n": 1,
+      "restored": [
+        "extract",
+        "normalize"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring extract, normalize makes the check pass",
+      "fork_node": "extract",
+      "fork_thread": "01a2483e-b17a-7a20-8e6a-000ec32633a1",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'Posted INV-7: 1320.55 USD'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'REJECTED'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 0.956,
+      "cassette_miss": false
+    },
+    {
+      "n": 2,
+      "restored": [
+        "extract"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring extract makes the check pass",
+      "fork_node": "extract",
+      "fork_thread": "01a2483e-b530-72d2-9afa-9957079a7187",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'Posted INV-7: 1320.55 USD'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'REJECTED'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.045,
+      "cassette_miss": false
+    },
+    {
+      "n": 3,
+      "restored": [
+        "normalize"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring normalize makes the check pass",
+      "fork_node": "normalize",
+      "fork_thread": "01a2483e-b946-7d02-b995-e07435f1cb14",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'Posted INV-7: 1320.55 USD'"
+          },
+          {
+            "type": "not-contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "expected the opposite: output does not contain 'REJECTED'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.006,
+      "cassette_miss": false
+    }
+  ],
+  "pruning": {
+    "nodes_on_path": [
+      "extract",
+      "normalize",
+      "validate",
+      "post"
+    ],
+    "candidates": [
+      "extract",
+      "normalize"
+    ],
+    "pruned": {
+      "validate": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "post": "restoring it changes nothing (its known-good behaviour is already in the run)"
+    },
+    "untestable": [],
+    "widened": [],
+    "exhaustive_trials": 15,
+    "search_space": 3,
+    "pruned_ratio": 0.5,
+    "limitation": "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)"
+  },
+  "trial_reduction": {
+    "exhaustive_trials": 15,
+    "trials_used": 3,
+    "fewer_pct": 80.0
+  },
+  "clues": [
+    {
+      "kind": "extractive",
+      "node": "post",
+      "detail": "`final_output` holds 1.10 which no upstream packet contains",
+      "weight": 3,
+      "widens": true,
+      "evidence": {
+        "tokens": [
+          "1.10"
+        ],
+        "output_key": "final_output"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "extract",
+      "detail": "extract wrote something different from the passing run 01a2483e-2c70-75f3-a2aa-f586a398ee5b",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-2c70-75f3-a2aa-f586a398ee5b"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "normalize",
+      "detail": "normalize wrote something different from the passing run 01a2483e-2c70-75f3-a2aa-f586a398ee5b",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-2c70-75f3-a2aa-f586a398ee5b"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "post",
+      "detail": "post wrote something different from the passing run 01a2483e-2c70-75f3-a2aa-f586a398ee5b",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-2c70-75f3-a2aa-f586a398ee5b"
+      },
+      "strength": "clue"
+    }
+  ],
+  "path_check": null,
+  "known_good_source": {
+    "kind": "run",
+    "thread_id": "01a2483e-2c70-75f3-a2aa-f586a398ee5b",
+    "confirmed": true,
+    "eligible": true,
+    "why": "passes the check on the same input; 3 node(s) wrote something different",
+    "created_at": "2026-12-05T22:06:04.905854+00:00",
+    "differing_nodes": [
+      "extract",
+      "normalize",
+      "post"
+    ],
+    "same_output_nodes": [
+      "validate"
+    ],
+    "unattributed": [],
+    "context_diff": {
+      "extract": {
+        "faults": {
+          "$remove": [
+            "extract.comma_split"
+          ]
+        }
+      },
+      "normalize": {
+        "faults": {
+          "$remove": [
+            "normalize.trust_parsed"
+          ]
+        }
+      }
+    }
+  },
+  "sources_considered": [
+    {
+      "kind": "run",
+      "thread_id": "01a2483e-2c70-75f3-a2aa-f586a398ee5b",
+      "confirmed": true,
+      "eligible": true,
+      "why": "passes the check on the same input; 3 node(s) wrote something different",
+      "created_at": "2026-12-05T22:06:04.905854+00:00",
+      "differing_nodes": [
+        "extract",
+        "normalize",
+        "post"
+      ],
+      "same_output_nodes": [
+        "validate"
+      ],
+      "unattributed": [],
+      "context_diff": {
+        "extract": {
+          "faults": {
+            "$remove": [
+              "extract.comma_split"
+            ]
+          }
+        },
+        "normalize": {
+          "faults": {
+            "$remove": [
+              "normalize.trust_parsed"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "other_sources": [],
+  "intake": null,
+  "g1": {
+    "enabled": false,
+    "strength": "weak",
+    "tools_offered": 0,
+    "nominated": [],
+    "fallback": null,
+    "note": "G1 was not asked for; the diagnosis uses G0 clues and G3 trials only"
+  },
+  "gate_summary": {
+    "nodes_total": 4,
+    "pruned_by_ancestry": 0,
+    "pruned_other": 2,
+    "g0_flagged": 3,
+    "g1_nominated": 0,
+    "g2_cut": 0,
+    "g3_trials": 3,
+    "exhaustive_count": 15
+  },
+  "limitations": [
+    "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)",
+    "restoration goes through the run context only (spec 4.4, secondary path); a node whose behaviour is not configurable through context cannot be restored",
+    "trials are served only from the recorded cassette; a set that needs a call that was never recorded is reported as 'cannot say', never guessed",
+    "human-in-the-loop / interrupt resumes are out of scope for v1 (FR-G3.10): a run whose history shows an interrupt is not diagnosed, it abstains interrupt_unsupported",
+    "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "thread_id": "01a2483e-7289-7910-ad8e-b7cd7157d883",
+  "kind": "expected",
+  "note": "total is right but the months are missing",
+  "expected": "REPORT 2026-Q3 | Total: 8500.00 USD | QoQ: +21.4%",
+  "check_file": null,
+  "marked_at": "2026-12-06T11:17:55+00:00"
+}

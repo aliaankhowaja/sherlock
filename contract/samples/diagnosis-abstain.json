@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "created": "2026-12-05T22:06:40+00:00",
+  "thread_id": "01a2483e-4e73-7490-838b-09dd45d74741",
+  "graph_id": "support_bot",
+  "check": {
+    "pass": false,
+    "results": [
+      {
+        "type": "contains",
+        "pass": false,
+        "score": 0.0,
+        "reason": "output does not contain 'ANSWER: echo: what is the vendor status'"
+      }
+    ]
+  },
+  "context": {
+    "faults": [
+      "prep.truncate",
+      "ask.terse_instruction"
+    ]
+  },
+  "status": "abstain",
+  "reason_code": "unrecorded_call",
+  "reason": "2 candidate set(s) could not be tested honestly: cannot say: request changed since recording: POST http://127.0.0.1:42443/v1/chat/completions (hash d0dbc9f79cd1); replay never makes a live call; {prep, ask} passes but is not confirmed minimal",
+  "minimal_sets": [],
+  "unverified_sets": [
+    [
+      "prep",
+      "ask"
+    ]
+  ],
+  "complete": false,
+  "notes": [
+    "2 set(s) could not be tested: cannot say: request changed since recording: POST http://127.0.0.1:42443/v1/chat/completions (hash d0dbc9f79cd1); replay never makes a live call"
+  ],
+  "counts": {
+    "fixes": 1,
+    "partly_helps": 0,
+    "does_not_help": 0,
+    "cannot_say": 2,
+    "total": 3
+  },
+  "budget": {
+    "max_trials": 40,
+    "max_minutes": 10.0,
+    "max_size": 3,
+    "trials_used": 3,
+    "elapsed_s": 3.093
+  },
+  "screen": {
+    "mode": "enumeration",
+    "proved_no_others": false
+  },
+  "trials": [
+    {
+      "n": 1,
+      "restored": [
+        "prep",
+        "ask"
+      ],
+      "verdict": "pass",
+      "label": "fixes",
+      "score": 1.0,
+      "reason": "restoring prep, ask makes the check pass",
+      "fork_node": "prep",
+      "fork_thread": "01a2483e-bd6b-7ab0-8d60-47e4d6a667a5",
+      "check": {
+        "pass": true,
+        "results": [
+          {
+            "type": "contains",
+            "pass": true,
+            "score": 1.0,
+            "reason": "output contains 'ANSWER: echo: what is the vendor status'"
+          }
+        ]
+      },
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.05,
+      "cassette_miss": false
+    },
+    {
+      "n": 2,
+      "restored": [
+        "prep"
+      ],
+      "verdict": "abstain",
+      "label": "cannot_say",
+      "score": null,
+      "reason": "cannot say: request changed since recording: POST http://127.0.0.1:42443/v1/chat/completions (hash d0dbc9f79cd1); replay never makes a live call",
+      "fork_node": "prep",
+      "fork_thread": "01a2483e-c199-7ef0-ac81-b95a01fb062c",
+      "check": null,
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 0.993,
+      "cassette_miss": true
+    },
+    {
+      "n": 3,
+      "restored": [
+        "ask"
+      ],
+      "verdict": "abstain",
+      "label": "cannot_say",
+      "score": null,
+      "reason": "cannot say: request changed since recording: POST http://127.0.0.1:42443/v1/chat/completions (hash fe34f4e1c14e); replay never makes a live call",
+      "fork_node": "ask",
+      "fork_thread": "01a2483e-c578-77c3-bf59-56439b86dbd2",
+      "check": null,
+      "gates": [
+        "g0",
+        "g3"
+      ],
+      "elapsed_s": 1.05,
+      "cassette_miss": true
+    }
+  ],
+  "pruning": {
+    "nodes_on_path": [
+      "prep",
+      "ask",
+      "fmt"
+    ],
+    "candidates": [
+      "prep",
+      "ask"
+    ],
+    "pruned": {
+      "fmt": "restoring it changes nothing (its known-good behaviour is already in the run)"
+    },
+    "untestable": [],
+    "widened": [],
+    "exhaustive_trials": 7,
+    "search_space": 3,
+    "pruned_ratio": 0.333,
+    "limitation": "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)"
+  },
+  "trial_reduction": {
+    "exhaustive_trials": 7,
+    "trials_used": 3,
+    "fewer_pct": 57.1
+  },
+  "clues": [
+    {
+      "kind": "differs_from_passing_run",
+      "node": "prep",
+      "detail": "prep wrote something different from the passing run 01a2483e-3072-7b23-957d-9df0119e708e",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-3072-7b23-957d-9df0119e708e"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "ask",
+      "detail": "ask wrote something different from the passing run 01a2483e-3072-7b23-957d-9df0119e708e",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-3072-7b23-957d-9df0119e708e"
+      },
+      "strength": "clue"
+    },
+    {
+      "kind": "differs_from_passing_run",
+      "node": "fmt",
+      "detail": "fmt wrote something different from the passing run 01a2483e-3072-7b23-957d-9df0119e708e",
+      "weight": 2,
+      "widens": false,
+      "evidence": {
+        "good_thread": "01a2483e-3072-7b23-957d-9df0119e708e"
+      },
+      "strength": "clue"
+    }
+  ],
+  "path_check": null,
+  "known_good_source": {
+    "kind": "run",
+    "thread_id": "01a2483e-3072-7b23-957d-9df0119e708e",
+    "confirmed": true,
+    "eligible": true,
+    "why": "passes the check on the same input; 3 node(s) wrote something different",
+    "created_at": "2026-12-05T22:06:05.978303+00:00",
+    "differing_nodes": [
+      "prep",
+      "ask",
+      "fmt"
+    ],
+    "same_output_nodes": [],
+    "unattributed": [],
+    "context_diff": {
+      "prep": {
+        "faults": {
+          "$remove": [
+            "prep.truncate"
+          ]
+        }
+      },
+      "ask": {
+        "faults": {
+          "$remove": [
+            "ask.terse_instruction"
+          ]
+        }
+      }
+    }
+  },
+  "sources_considered": [
+    {
+      "kind": "run",
+      "thread_id": "01a2483e-3072-7b23-957d-9df0119e708e",
+      "confirmed": true,
+      "eligible": true,
+      "why": "passes the check on the same input; 3 node(s) wrote something different",
+      "created_at": "2026-12-05T22:06:05.978303+00:00",
+      "differing_nodes": [
+        "prep",
+        "ask",
+        "fmt"
+      ],
+      "same_output_nodes": [],
+      "unattributed": [],
+      "context_diff": {
+        "prep": {
+          "faults": {
+            "$remove": [
+              "prep.truncate"
+            ]
+          }
+        },
+        "ask": {
+          "faults": {
+            "$remove": [
+              "ask.terse_instruction"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "other_sources": [],
+  "intake": null,
+  "g1": {
+    "enabled": false,
+    "strength": "weak",
+    "tools_offered": 0,
+    "nominated": [],
+    "fallback": null,
+    "note": "G1 was not asked for; the diagnosis uses G0 clues and G3 trials only"
+  },
+  "gate_summary": {
+    "nodes_total": 3,
+    "pruned_by_ancestry": 0,
+    "pruned_other": 1,
+    "g0_flagged": 3,
+    "g1_nominated": 0,
+    "g2_cut": 0,
+    "g3_trials": 3,
+    "exhaustive_count": 7
+  },
+  "limitations": [
+    "we recover ancestry, not read-dependencies; the dependency graph is conservative (spec 9.2)",
+    "restoration goes through the run context only (spec 4.4, secondary path); a node whose behaviour is not configurable through context cannot be restored",
+    "trials are served only from the recorded cassette; a set that needs a call that was never recorded is reported as 'cannot say', never guessed",
+    "human-in-the-loop / interrupt resumes are out of scope for v1 (FR-G3.10): a run whose history shows an interrupt is not diagnosed, it abstains interrupt_unsupported",
+    "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide"
+  ]
+}

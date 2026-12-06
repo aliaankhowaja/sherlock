@@ -1,0 +1,379 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/progress-event.schema.json",
+  "title": "One progress event",
+  "description": "One line of `sherlock-rec diagnose --progress` on stderr: a JSON object with a string `event`. Lines that are not such an object are plain log lines. The Rust job board (crates/app-core/src/jobs.rs) keeps events as raw JSON and adds `at_ms`; fields are additive. The event kinds below are every kind the engine emits.",
+  "type": "object",
+  "required": [
+    "event"
+  ],
+  "properties": {
+    "event": {
+      "type": "string"
+    },
+    "at_ms": {
+      "type": "integer"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "thread_id",
+        "nodes_on_path"
+      ],
+      "properties": {
+        "event": {
+          "const": "start"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "graph_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nodes_on_path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "clues": {
+          "type": "integer"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "pass"
+      ],
+      "properties": {
+        "event": {
+          "const": "check"
+        },
+        "pass": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "sources"
+      ],
+      "properties": {
+        "event": {
+          "const": "sources"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "thread_id",
+              "eligible"
+            ],
+            "properties": {
+              "thread_id": {
+                "type": "string"
+              },
+              "eligible": {
+                "type": "boolean"
+              },
+              "why": {
+                "type": "string"
+              },
+              "differing_nodes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event"
+      ],
+      "properties": {
+        "event": {
+          "const": "g1"
+        },
+        "backend": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "nominated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fallback": {},
+        "samples_ok": {},
+        "cache": {},
+        "ms": {
+          "type": "number"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "candidates"
+      ],
+      "properties": {
+        "event": {
+          "const": "plan"
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pruned": {
+          "type": "object"
+        },
+        "exhaustive_trials": {
+          "type": "integer"
+        },
+        "max_trials": {
+          "type": "integer"
+        },
+        "max_size": {
+          "type": "integer"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "n",
+        "restored"
+      ],
+      "properties": {
+        "event": {
+          "const": "trial_start"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "fork_thread"
+      ],
+      "properties": {
+        "event": {
+          "const": "fork"
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fork_node": {
+          "type": "string"
+        },
+        "fork_thread": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "fork_thread"
+      ],
+      "properties": {
+        "event": {
+          "const": "resume"
+        },
+        "fork_thread": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "fork_thread",
+        "steps"
+      ],
+      "properties": {
+        "event": {
+          "const": "rerun"
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fork_node": {
+          "type": "string"
+        },
+        "fork_thread": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "node"
+            ],
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "step": {
+                "type": "integer"
+              },
+              "restored": {
+                "type": "boolean"
+              },
+              "input": {},
+              "output": {},
+              "error": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "n",
+        "restored",
+        "verdict",
+        "label"
+      ],
+      "properties": {
+        "event": {
+          "const": "trial"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "status",
+        "minimal_sets",
+        "trials_used"
+      ],
+      "properties": {
+        "event": {
+          "const": "done"
+        },
+        "status": {
+          "enum": [
+            "found",
+            "abstain"
+          ]
+        },
+        "reason_code": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minimal_sets": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "trials_used": {
+          "type": "integer"
+        }
+      }
+    }
+  ]
+}

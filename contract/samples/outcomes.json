@@ -1,0 +1,43 @@
+[
+  {
+    "thread_id": "01a2483e-7b77-7cb2-8210-a5b9ebc3173c",
+    "created_at": "2026-12-05T22:06:24.119375+00:00",
+    "output_key": "final_output",
+    "failed": [
+      "output does not contain 'REPORT 2026-Q3 | Total: 8500.00 USD | QoQ: +21.4%'",
+      "output does not contain 'Forecast next quarter: 9409.50 USD'",
+      "output does not contain 'Summary: echo: Write an executive summary for 2026-Q3 | total 8500.00; growth +21.4%; forecast 9409.50'"
+    ],
+    "outcome": "fail"
+  },
+  {
+    "thread_id": "01a2483e-76e3-7e50-8f4a-d632f63b5002",
+    "created_at": "2026-12-05T22:06:22.947981+00:00",
+    "output_key": "final_output",
+    "failed": [
+      "output does not contain 'data-quality gate passed'"
+    ],
+    "outcome": "fail"
+  },
+  {
+    "thread_id": "01a2483e-7289-7910-ad8e-b7cd7157d883",
+    "created_at": "2026-12-05T22:06:21.833927+00:00",
+    "output_key": "final_output",
+    "failed": [
+      "output does not contain 'REPORT 2026-Q3 | Total: 8500.00 USD | QoQ: +21.4%'",
+      "output does not contain 'Months: 2026-07=2180.00, 2026-08=2310.00, 2026-09=4010.00'",
+      "output does not contain 'Segments: enterprise=4000.00, mid=3540.00, self-serve=960.00'",
+      "output does not contain 'Anomalies: 2026-09 (1.74x median)'",
+      "output does not contain 'Forecast next quarter: 9409.50 USD'",
+      "output does not contain 'Summary: echo: Write an executive summary for 2026-Q3 | total 8500.00; growth +21.4%; forecast 9409.50'"
+    ],
+    "outcome": "fail"
+  },
+  {
+    "thread_id": "01a2483e-3db4-75e3-bc21-1a94c5f83f6b",
+    "created_at": "2026-12-05T22:06:08.308339+00:00",
+    "output_key": "final_output",
+    "failed": [],
+    "outcome": "pass"
+  }
+]

@@ -1,0 +1,217 @@
+[
+  {
+    "event": "start",
+    "thread_id": "01a2483e-7289-7910-ad8e-b7cd7157d883",
+    "graph_id": "revenue_report",
+    "nodes_on_path": [
+      "report_request",
+      "fx_rates",
+      "extract_crm",
+      "extract_billing",
+      "extract_webstore",
+      "extract_refunds",
+      "validate_crm",
+      "validate_billing",
+      "validate_webstore",
+      "validate_refunds",
+      "merge_sources",
+      "dedupe",
+      "currency_convert",
+      "outlier_filter",
+      "join_segments",
+      "agg_month",
+      "agg_segment",
+      "agg_total",
+      "anomaly_concentration",
+      "anomaly_month",
+      "growth_qoq",
+      "forecast_next",
+      "quality_gate",
+      "clean_pass",
+      "narrative_prep",
+      "narrative_llm",
+      "narrative_check",
+      "chart_revenue",
+      "chart_segments",
+      "qa_checks",
+      "format_tables",
+      "publish"
+    ],
+    "clues": 1
+  },
+  {
+    "event": "check",
+    "pass": false,
+    "failed": [
+      "output does not contain 'REPORT 2026-Q3 | Total: 8500.00 USD | QoQ: +21.4%'",
+      "output does not contain 'Months: 2026-07=2180.00, 2026-08=2310.00, 2026-09=4010.00'",
+      "output does not contain 'Segments: enterprise=4000.00, mid=3540.00, self-serve=960.00'",
+      "output does not contain 'Anomalies: 2026-09 (1.74x median)'",
+      "output does not contain 'Forecast next quarter: 9409.50 USD'",
+      "output does not contain 'Summary: echo: Write an executive summary for 2026-Q3 | total 8500.00; growth +21.4%; forecast 9409.50'"
+    ]
+  },
+  {
+    "event": "sources",
+    "sources": [
+      {
+        "thread_id": "01a2483e-3db4-75e3-bc21-1a94c5f83f6b",
+        "eligible": true,
+        "why": "passes the check on the same input; 18 node(s) wrote something different",
+        "differing_nodes": [
+          "extract_refunds",
+          "validate_refunds",
+          "merge_sources",
+          "dedupe",
+          "currency_convert",
+          "outlier_filter",
+          "join_segments",
+          "agg_month",
+          "agg_segment",
+          "agg_total",
+          "anomaly_concentration",
+          "anomaly_month",
+          "growth_qoq",
+          "forecast_next",
+          "narrative_prep",
+          "narrative_check",
+          "format_tables",
+          "publish"
+        ]
+      }
+    ]
+  },
+  {
+    "event": "plan",
+    "source": "01a2483e-3db4-75e3-bc21-1a94c5f83f6b",
+    "candidates": [
+      "extract_refunds",
+      "agg_month"
+    ],
+    "pruned": {
+      "report_request": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "fx_rates": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "extract_crm": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "extract_billing": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "extract_webstore": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "validate_crm": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "validate_billing": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "validate_webstore": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "validate_refunds": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "merge_sources": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "dedupe": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "currency_convert": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "outlier_filter": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "join_segments": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "agg_segment": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "agg_total": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "anomaly_concentration": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "anomaly_month": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "growth_qoq": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "forecast_next": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "quality_gate": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "clean_pass": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "narrative_prep": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "narrative_llm": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "narrative_check": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "chart_revenue": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "chart_segments": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "qa_checks": "it wrote the same output as the passing run, so it is not tested (FR-K1)",
+      "format_tables": "restoring it changes nothing (its known-good behaviour is already in the run)",
+      "publish": "restoring it changes nothing (its known-good behaviour is already in the run)"
+    },
+    "exhaustive_trials": 4294967295,
+    "max_trials": 40,
+    "max_size": 3
+  },
+  {
+    "event": "trial_start",
+    "n": 1,
+    "restored": [
+      "extract_refunds",
+      "agg_month"
+    ]
+  },
+  {
+    "event": "fork",
+    "restored": [
+      "extract_refunds",
+      "agg_month"
+    ],
+    "fork_node": "extract_refunds",
+    "fork_thread": "01a24b13-3936-75e1-9a71-93792aacde73"
+  },
+  {
+    "event": "resume",
+    "fork_thread": "01a24b13-3936-75e1-9a71-93792aacde73"
+  },
+  {
+    "event": "rerun",
+    "restored": [
+      "extract_refunds",
+      "agg_month"
+    ],
+    "fork_node": "extract_refunds",
+    "fork_thread": "01a24b13-3936-75e1-9a71-93792aacde73",
+    "steps": [
+      {
+        "node": "fx_rates",
+        "step": 1,
+        "restored": false,
+        "input": {
+          "period": "2026-Q3",
+          "crm": "acme,2026-07,1000.00,USD;acme,2026-08,1200.00,USD;beta,2026-07,800.00,EUR;beta,2026-08,900.00,EUR;gamma,2026-09,500.00,GBP",
+          "billing": "acme,2026-07,1000.00,USD;delta,2026-09,2000.00,USD;beta,2026-09,950.00,EUR",
+          "webstore": "web,2026-07,300.00,USD;web,2026-08,320.00,USD;web,2026-09,340.00,USD",
+          "refunds": "acme,2026-08,-200.00,USD",
+          "months": [
+            "2026-07",
+            "2026-08",
+            "2026-09"
+          ]
+        },
+        "output": {
+          "rates": {
+            "USD": 1.0,
+            "EUR": 1.1,
+            "GBP": 1.25
+          }
+        },
+        "error": null
+      }
+    ]
+  },
+  {
+    "event": "trial",
+    "n": 1,
+    "restored": [
+      "extract_refunds",
+      "agg_month"
+    ],
+    "verdict": "pass",
+    "label": "fixes",
+    "score": 1.0,
+    "reason": "restoring extract_refunds, agg_month makes the check pass",
+    "fork_node": "extract_refunds",
+    "fork_thread": "01a24b13-3936-75e1-9a71-93792aacde73",
+    "gates": [
+      "g0",
+      "g3"
+    ],
+    "elapsed_s": 1.226,
+    "cassette_miss": false
+  },
+  {
+    "event": "done",
+    "status": "found",
+    "reason_code": "ok",
+    "reason": "minimal set(s) of nodes whose restoration fixes the run: {extract_refunds, agg_month}",
+    "minimal_sets": [
+      [
+        "extract_refunds",
+        "agg_month"
+      ]
+    ],
+    "trials_used": 3
+  }
+]
