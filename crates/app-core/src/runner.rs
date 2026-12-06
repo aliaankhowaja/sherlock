@@ -150,17 +150,34 @@ impl Project {
 
     /// The one command the server may run for this pick. Program first; no shell involved.
     pub fn diagnose_argv(&self, pick: &Pick) -> Result<Vec<String>, String> {
+        self.diagnose_argv_with(&pick.graph_id, &pick.failed, &["--good-run", &pick.good])
+    }
+
+    /// Like `diagnose_argv`, but the engine looks for a passing run of the same input itself
+    /// (`--discover-good`): choosing the reference run is a diagnosis decision, so it is Python's.
+    pub fn diagnose_argv_discovering(
+        &self,
+        graph_id: &str,
+        failed: &str,
+    ) -> Result<Vec<String>, String> {
+        self.diagnose_argv_with(graph_id, failed, &["--discover-good"])
+    }
+
+    fn diagnose_argv_with(
+        &self,
+        graph_id: &str,
+        failed: &str,
+        good: &[&str],
+    ) -> Result<Vec<String>, String> {
         let check = self
-            .check_file(&pick.graph_id)
-            .ok_or_else(|| format!("no check for {}", pick.graph_id))?;
+            .check_file(graph_id)
+            .ok_or_else(|| format!("no check for {graph_id}"))?;
         let mut argv: Vec<String> = [
             self.program.as_str(),
             "diagnose",
             "--progress",
             "--thread-id",
-            &pick.failed,
-            "--good-run",
-            &pick.good,
+            failed,
             "--url",
             &self.langgraph_url,
             "--cassette",
@@ -173,7 +190,8 @@ impl Project {
         .iter()
         .map(|s| s.to_string())
         .collect();
-        if let Some(map) = self.node_map_file(&pick.graph_id) {
+        argv.splice(5..5, good.iter().map(|s| s.to_string()));
+        if let Some(map) = self.node_map_file(graph_id) {
             argv.extend(["--node-map".to_string(), path_str(&map)]);
         }
         Ok(argv)

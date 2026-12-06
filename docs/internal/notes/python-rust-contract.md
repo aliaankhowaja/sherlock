@@ -23,6 +23,8 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 | `run` | `sherlock rec`, `sherlock test` | `run [--replay] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
 | `check` | `sherlock check` | whatever the user typed after `check` | none; stdio passes through |
 
+`sherlock why` without `--good-run` passes `--discover-good` instead of `--good-run GOOD`: the engine finds a passing run of the same input itself (choosing the reference is a diagnosis decision). If none qualifies it abstains with `no_known_good` (exit 75) and `why` adds a line saying how to name one.
+
 `diagnose` also prints the artifact on stdout, but Rust ignores that and reads the file.
 
 ## Exit codes

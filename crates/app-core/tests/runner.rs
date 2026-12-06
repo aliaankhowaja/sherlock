@@ -103,6 +103,10 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
         ]
     );
     assert_eq!(argv[5..7], ["--good-run", "g-1"]);
+    let found = p.diagnose_argv_discovering("order_desk", "f-1").unwrap();
+    assert_eq!(found[5], "--discover-good");
+    assert!(!found.contains(&"--good-run".to_string()));
+    assert_eq!(found.len(), argv.len() - 1);
     let at = |flag: &str| argv[argv.iter().position(|a| a == flag).unwrap() + 1].clone();
     assert_eq!(at("--url"), "http://127.0.0.1:2024");
     assert!(at("-c").ends_with("order_desk.yaml"));

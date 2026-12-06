@@ -13,8 +13,6 @@ use std::process::{Command, Stdio};
 const DEFAULT_PROGRAM: &str = "sherlock-rec";
 /// `sherlock-rec diagnose` found nothing to blame: "cannot say". A verdict, not an error.
 const EXIT_ABSTAIN: i32 = 75;
-/// How many of the newest runs `why` looks through for a passing one.
-const GOOD_RUN_SEARCH: u32 = 100;
 
 /// The `sherlock-rec` program: the flag, then the env var `SHERLOCK_REC`, then `PATH`.
 pub fn resolve_program(flag: Option<String>) -> String {
@@ -124,42 +122,6 @@ fn fail(message: impl Into<String>) -> Failure {
     (1, message.into())
 }
 
-/// `sherlock-rec outcomes` for the team: the newest run that passes its check.
-fn newest_passing(project: &Project, graph_id: &str, failed: &str) -> Result<String, Failure> {
-    let argv = project
-        .outcomes_argv(graph_id, GOOD_RUN_SEARCH, None)
-        .map_err(fail)?;
-    let out = Command::new(&argv[0])
-        .args(&argv[1..])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| fail(spawn_error(&argv[0], &e)))?;
-    let hint = format!("name one with: sherlock why {failed} --good-run <run-id>");
-    if !out.status.success() {
-        let why = String::from_utf8_lossy(&out.stderr);
-        let why = why.lines().last().unwrap_or("no reason given");
-        return Err(fail(format!(
-            "could not look for a passing run ({why}). {hint}"
-        )));
-    }
-    let rows: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).map_err(|e| {
-        fail(format!(
-            "`sherlock-rec outcomes` gave unreadable output: {e}"
-        ))
-    })?;
-    rows.iter()
-        .filter(|r| r["outcome"] == "pass")
-        .filter_map(|r| r["thread_id"].as_str())
-        .find(|id| *id != failed)
-        .map(String::from)
-        .ok_or_else(|| {
-            fail(format!(
-                "no run of {graph_id} passes the check yet (looked at the newest {GOOD_RUN_SEARCH}). \
-                 Record a run that works, or {hint}"
-            ))
-        })
-}
-
 /// Say each step of a running diagnosis in one short line; pass anything else through.
 fn show_progress(line: &str) {
     match serde_json::from_str::<serde_json::Value>(line) {
@@ -232,22 +194,22 @@ pub fn why(
             "this project cannot diagnose {graph_id} yet:{list}"
         )));
     }
-    let good = match &args.good_run {
+    let argv = match &args.good_run {
         Some(g) if !id_ok(g) => return Err(fail(format!("`{g}` is not a valid run id."))),
         Some(g) if *g == args.run_id => {
             return Err(fail(
                 "the failed run and the passing run must be different runs.",
             ));
         }
-        Some(g) => g.clone(),
-        None => newest_passing(&project, &graph_id, &args.run_id)?,
-    };
-    let pick = Pick {
-        graph_id,
-        failed: args.run_id.clone(),
-        good,
-    };
-    let argv = project.diagnose_argv(&pick).map_err(fail)?;
+        Some(g) => project.diagnose_argv(&Pick {
+            graph_id,
+            failed: args.run_id.clone(),
+            good: g.clone(),
+        }),
+        // The engine picks a passing run of the same input (`--discover-good`).
+        None => project.diagnose_argv_discovering(&graph_id, &args.run_id),
+    }
+    .map_err(fail)?;
     let mut child = Command::new(&argv[0])
         .args(&argv[1..])
         .stdin(Stdio::null())
@@ -277,6 +239,13 @@ pub fn why(
                 "the engine finished but its diagnosis cannot be read: {e}"
             ))
         })?;
+    if args.good_run.is_none() && diagnosis.summary.reason_code.as_deref() == Some("no_known_good")
+    {
+        eprintln!(
+            "No earlier run of this same input passed. Give one with --good-run <run-id>, \
+             or record the test again after it passes."
+        );
+    }
     Ok((code, diagnosis))
 }
 
@@ -444,33 +413,24 @@ mod tests {
         }
 
         #[test]
-        fn without_good_run_it_takes_the_newest_passing_run_from_outcomes() {
+        fn without_good_run_the_engine_is_asked_to_find_one() {
             let _serial = serial();
-            let rows = r#"[{"thread_id":"bad","outcome":"fail"},{"thread_id":"ok-1","outcome":"pass"},{"thread_id":"ok-2","outcome":"pass"}]"#;
-            let (dir, args) = setup("auto", rows, "diagnosis-found-joint.json", FOUND, 0);
+            let (dir, args) = setup("auto", "[]", "diagnosis-found-joint.json", FOUND, 0);
             why(&args, &FakeLangGraph).unwrap();
             let argv = logged(&dir, "diagnose");
-            let at = argv.iter().position(|a| a == "--good-run").unwrap();
-            assert_eq!(argv[at + 1], "ok-1");
-            assert_eq!(
-                logged(&dir, "outcomes")[..3],
-                ["outcomes", "--graph-id", "g"]
-            );
+            assert!(argv.contains(&"--discover-good".to_string()), "{argv:?}");
+            assert!(!argv.contains(&"--good-run".to_string()), "{argv:?}");
+            assert!(!dir.join("outcomes.argv").exists());
         }
 
         #[test]
-        fn no_passing_run_says_how_to_name_one() {
+        fn no_same_input_pass_is_still_a_cannot_say_with_exit_75() {
             let _serial = serial();
-            let (_, args) = setup(
-                "nopass",
-                r#"[{"thread_id":"bad","outcome":"fail"}]"#,
-                "diagnosis-found-joint.json",
-                FOUND,
-                0,
-            );
-            let (code, message) = why(&args, &FakeLangGraph).err().unwrap();
-            assert_eq!(code, 1);
-            assert!(message.contains("--good-run"), "{message}");
+            let id = "01a2483e-4e73-7490-838b-09dd45d74741";
+            let (_, args) = setup("nopass", "[]", "diagnosis-abstain.json", id, 75);
+            let (code, d) = why(&args, &FakeLangGraph).unwrap();
+            assert_eq!(code, 75);
+            assert_eq!(d.summary.reason_code.as_deref(), Some("no_known_good"));
         }
 
         #[test]
