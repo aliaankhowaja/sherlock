@@ -2,19 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "sherlock-contract/test-progress-event.schema.json",
   "title": "One stderr line of `sherlock-rec test --progress`",
-  "description": "One JSON object per finished test, in order. `thread_id` is null when the run could not start.",
+  "description": "Two kinds of line. `node`: an agent (graph node) of test `id` just finished, in the order the graph ran them; `thread_id` is the run's thread. Absent when the app's server cannot stream (then only `test` lines come). `test`: one per finished test, in order, after its `node` lines; `thread_id` is null when the run could not start.",
   "type": "object",
   "required": [
     "event",
     "index",
     "total",
     "id",
-    "thread_id",
-    "outcome"
+    "thread_id"
   ],
   "properties": {
     "event": {
-      "const": "test"
+      "enum": [
+        "test",
+        "node"
+      ]
     },
     "index": {
       "type": "integer",
@@ -44,6 +46,45 @@
         "error",
         "unchecked"
       ]
+    },
+    "node": {
+      "type": "string",
+      "minLength": 1
     }
-  }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "event": {
+          "const": "test"
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "not": {
+        "required": [
+          "node"
+        ]
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "node"
+        },
+        "thread_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "not": {
+        "required": [
+          "outcome"
+        ]
+      }
+    }
+  ]
 }

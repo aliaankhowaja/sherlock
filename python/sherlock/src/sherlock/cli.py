@@ -433,7 +433,8 @@ def main(argv: list[str] | None = None) -> int:
     ts.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
     ts.add_argument("--project", default=".", help="the project directory (langgraph.json, sherlock.yaml, .sherlock)")
     ts.add_argument("--progress", action="store_true",
-                    help="write one JSON line per finished test to stderr ({\"event\": \"test\", ...})")
+                    help="write JSON lines to stderr: {\"event\": \"node\", ...} as each agent finishes, "
+                         "{\"event\": \"test\", ...} when a test finishes")
     ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
                                        "(the baseline: today's answers are right)")
     ac.add_argument("--session", required=True, help="the `session` of a `test` run")

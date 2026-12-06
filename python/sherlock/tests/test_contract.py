@@ -47,9 +47,9 @@ def test_every_sample_file_matches_its_schema():
     assert len(files) >= 6
     for f in files:
         data = json.loads(f.read_text(encoding="utf-8"))
-        if f.name.startswith("progress"):
+        if f.name.startswith(("progress", "test-progress")):
             for event in data:
-                validator("progress-event").validate(event)
+                validator("test-progress-event" if f.name.startswith("test") else "progress-event").validate(event)
         else:
             validator(kinds.get(f.stem) or kinds[f.name.split("-")[0].split(".")[0]]).validate(data)
 
