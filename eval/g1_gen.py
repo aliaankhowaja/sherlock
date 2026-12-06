@@ -1,8 +1,7 @@
 """Synthetic G1 cases where the candidate list is the set of agents whose configuration changed between runs.
 
-    cd python/sherlock
-    uv run python eval/g1_gen.py                      # eval/.g1/gen_v1/{dev,test}.jsonl, seeded and byte-reproducible
-    uv run python eval/g1_eval.py --cases eval/.g1/gen_v1/test.jsonl --backend fake
+    uv run --project python/sherlock python eval/g1_gen.py                      # eval/.g1/gen_v1/{dev,test}.jsonl, seeded and byte-reproducible
+    uv run --project python/sherlock python eval/g1_eval.py --cases eval/.g1/gen_v1/test.jsonl --backend fake
 
 A deploy touched several agents; one or two changes broke the run (a fact dropped or corrupted), the rest are harmless
 (rewording, reordering). Downstream outputs differ only because their input differed. The candidates are exactly the
@@ -20,7 +19,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "src")]
+SRC = HERE.parent / "python/sherlock/src"
+sys.path[:0] = [str(HERE), str(SRC)]
 
 import baselines as extra  # noqa: E402
 from sherlock.checks import Checks, evaluate  # noqa: E402

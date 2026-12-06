@@ -1,8 +1,7 @@
 """Which ordering reaches the published culprit names sooner?
 
-    cd python/sherlock
-    uv run python eval/public_g1.py --cases cases.jsonl --backend fake
-    uv run python eval/public_g1.py --cases cases.jsonl --backend laya --out ../../docs/eval/public_traces
+    uv run --project python/sherlock python eval/public_g1.py --cases cases.jsonl --backend fake
+    uv run --project python/sherlock python eval/public_g1.py --cases cases.jsonl --backend laya --out docs/eval/public_traces
 
 Reads the records convert_public_traces.py writes. mathchat rows (tag two_role) are counted
 in an appendix and left out of every mean. A lower trials_to_label means that order named
@@ -18,7 +17,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
+SRC = HERE.parent / "python/sherlock/src"
+sys.path[:0] = [str(SRC), str(HERE)]
 
 from g1_eval import first_fix, metrics  # noqa: E402
 from sherlock.checks import Checks  # noqa: E402

@@ -158,7 +158,7 @@ What it runs, in order:
 cd ui && npm run lint && npm run build   # fresh dist so api embeds it
 (cd harness && uv run pytest -q)   # demo teams + gold derivation
 (cd python/sherlock && uv run pytest -q)   # recorder, checks, G3, diagnose (incl. live langgraph dev)
-(cd python/sherlock && uv run python eval/run_eval.py --check ../../docs/eval/results.json)   # evaluation: reproducible table + invariants
+uv run --project python/sherlock python eval/run_eval.py --check docs/eval/results.json   # evaluation: reproducible table + invariants
 cargo test -p app-core
 cargo test -p api
 cargo test -p cli

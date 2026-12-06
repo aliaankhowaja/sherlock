@@ -10,7 +10,7 @@
 # LOCAL mode (the default, for the A100 box) runs the `laya` package in this process through
 # `uv run --with laya`: nothing leaves the machine and no key is needed. Set LOCAL=false and
 # LAYA_API_KEY to use the hosted endpoint instead. Card scores are cached in
-# python/sherlock/eval/.g1/public_cache, so a re-run after a failure only pays for what is missing.
+# eval/.g1/public_cache, so a re-run after a failure only pays for what is missing.
 #
 # Shutdown: once the evaluation is armed (after the smoke test), the machine shuts down when the
 # script ends, even if the evaluation failed (the cache makes a re-run cheap). Shutdown is armed
@@ -90,7 +90,7 @@ section "1/2 smoke test: Laya answers the sample card ($label)"
 
 armed=1
 section "2/2 final run: public_g1 over the 5,032-trace public corpus (the long step; results print at the end)"
-"${RUN[@]}" python eval/public_g1.py \
+"${RUN[@]}" python ../../eval/public_g1.py \
   --cases ../../docs/eval/public_traces/cases.jsonl \
   --backend laya --out ../../docs/eval/public_traces
 

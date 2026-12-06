@@ -32,7 +32,7 @@ test-fast: ## Quick checks: no evaluation, no live servers (a few minutes)
 	@bash scripts/test-fast.sh
 
 eval: ## Regenerate the evaluation tables in docs/eval (about 5 minutes)
-	cd python/sherlock && uv run python eval/run_eval.py --out ../../docs/eval
+	uv run --project python/sherlock python eval/run_eval.py --out docs/eval
 
 g1-eval: ## G1 Laya evaluation and ship decision (needs LAYA_API_KEY with credits, ~$0.12, ~30 minutes)
 	@bash scripts/g1-eval.sh

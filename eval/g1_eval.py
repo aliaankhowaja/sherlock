@@ -1,9 +1,8 @@
 """Zero-shot evaluation of the G1 node scorer (spec docs/notes/g1-laya-spec.md sections 7, 9, 11; build step 4).
 
-    cd python/sherlock
-    uv run python eval/g1_eval.py --out ../../docs/eval/g1                 # needs eval/.g1/cases.jsonl from run_eval.py
-    uv run python eval/g1_eval.py --cases cases.jsonl --backend fake       # no network; fake scores for laya
-    uv run python eval/g1_eval.py --stability                              # two extra uncached laya passes
+    uv run --project python/sherlock python eval/g1_eval.py --out docs/eval/g1                 # needs eval/.g1/cases.jsonl from run_eval.py
+    uv run --project python/sherlock python eval/g1_eval.py --cases cases.jsonl --backend fake       # no network; fake scores for laya
+    uv run --project python/sherlock python eval/g1_eval.py --stability                              # two extra uncached laya passes
 
 Reads the cases that run_eval.py wrote, orders each case's candidates six ways (random, g0, rule, hint, laya,
 laya_masked), and replays the search against a planted-set oracle to count trials to the first fix. Planted data
@@ -21,7 +20,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "src")]
+SRC = HERE.parent / "python/sherlock/src"
+sys.path[:0] = [str(SRC)]
 
 from sherlock.clues import Clue, order_candidates  # noqa: E402
 from sherlock.g1 import QUESTION_VERSION, rank  # noqa: E402

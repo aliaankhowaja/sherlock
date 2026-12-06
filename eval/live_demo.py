@@ -1,7 +1,6 @@
 """Leave a real, populated demo up for the web app (verification and screenshots).
 
-    cd python/sherlock
-    uv run python eval/live_demo.py OUTDIR      # prints the server URL, then waits until Ctrl-C
+    uv run --project python/sherlock python eval/live_demo.py OUTDIR      # prints the server URL, then waits until Ctrl-C
 
 Same workflow as `run_eval.py` over all seven teams, the three 30+ node ones included (record on `langgraph dev`, restart under replay in the socket trap, run `diagnose`),
 but the replay server stays up so its thread ids exist, and diagnoses are written to OUTDIR/diagnoses/.

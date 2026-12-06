@@ -179,7 +179,7 @@ Headline volume for the ordering study is 2,364 + 1,748 = **4,112** traces, plus
 
 ## How the scoring script reads a record
 
-`python/sherlock/eval/public_g1.py` (to be written) builds the case dict that `g1_eval` already understands: candidates, on-path order, cards, masked cards, clue weights. Cards come from `node_card(..., good_history=None)`, so `output_same_as_good` and `input_same_as_good` are `unknown` and there is no DIFF line. Clue weights come from `history_clues` on the failed history only. That is enough for the extractive clue, because the last agent’s result carries `final_output`.
+`eval/public_g1.py` (to be written) builds the case dict that `g1_eval` already understands: candidates, on-path order, cards, masked cards, clue weights. Cards come from `node_card(..., good_history=None)`, so `output_same_as_good` and `input_same_as_good` are `unknown` and there is no DIFF line. Clue weights come from `history_clues` on the failed history only. That is enough for the extractive clue, because the last agent’s result carries `final_output`.
 
 It calls `g1_eval.first_fix` and `g1_eval.metrics`. It does not call `evaluation.score`. It does not print `minimal_sets`.
 
@@ -205,14 +205,14 @@ Words the report uses: rank, reciprocal rank, recall@3, ndcg@3, trials_to_label,
 
 ## Technical approach
 
-Two Python scripts under `python/sherlock/eval/`, plus one Python test. The parser is unchanged. `fetch_run_logs_reads_converted_public_traces` in `crates/app-core/src/ingestion.rs` reads the five converted histories through `parse_run_logs` and checks that each agent turn becomes one event. The scoring path uses the Python history walkers directly, because G1 cards are computed in Python from the history array.
+Two Python scripts under `eval/`, plus one Python test. The parser is unchanged. `fetch_run_logs_reads_converted_public_traces` in `crates/app-core/src/ingestion.rs` reads the five converted histories through `parse_run_logs` and checks that each agent turn becomes one event. The scoring path uses the Python history walkers directly, because G1 cards are computed in Python from the history array.
 
 The uncompressed JSONL is about 411 MB and stays out of git. The same 5,032 traces are tracked as `docs/eval/public_traces/cases.jsonl.gz` (about 32 MB). `gunzip -k docs/eval/public_traces/cases.jsonl.gz` writes `cases.jsonl` next to it. The same file is also public on Kaggle: https://www.kaggle.com/datasets/ibraheemfarooq/sherlock-public-agent-traces (`cases/cases.jsonl`, plus `NOTICE.txt` for the MIT and CC-BY-4.0 notices). Git also tracks a five-row fixture and the counts this plan records.
 
 Suggested layout, created when implementation starts:
 
-- `python/sherlock/eval/convert_public_traces.py` reads the three pinned JSONL files and writes `cases.jsonl`
-- `python/sherlock/eval/public_g1.py` reads `cases.jsonl` and writes a markdown table
+- `eval/convert_public_traces.py` reads the three pinned JSONL files and writes `cases.jsonl`
+- `eval/public_g1.py` reads `cases.jsonl` and writes a markdown table
 - `python/sherlock/tests/fixtures/public_traces/` five hand-checked rows: one AEGIS agentverse, one AEGIS smoagents (User/System dropped), one Who&When debate (nested turns plus a `final_answer` that differs from the last utterance), one MacNet (node_1 used twice), one mathchat tagged `two_role`
 - `python/sherlock/tests/test_public_traces.py` locks the seven invariants below
 

@@ -15,7 +15,7 @@ ROOT = Path(__file__).parents[3]
 RESULTS = ROOT / "docs" / "eval" / "results.json"
 
 pytest.importorskip("langgraph_cli")  # run_eval imports the live-test server helpers
-spec = importlib.util.spec_from_file_location("run_eval", ROOT / "python" / "sherlock" / "eval" / "run_eval.py")
+spec = importlib.util.spec_from_file_location("run_eval", ROOT / "eval" / "run_eval.py")
 run_eval = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(run_eval)
 

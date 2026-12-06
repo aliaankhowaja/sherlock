@@ -8,7 +8,7 @@ Windows machine, one headless Chromium (`playwright-cli`), synthetic demo teams.
 ## What was run
 
 1. `cd ui && npm run build`; `cargo build -p cli`.
-2. `python/sherlock/eval/live_demo.py` (new): the real pipeline, no provider. It records a passing run per demo team and the failed
+2. `eval/live_demo.py` (new): the real pipeline, no provider. It records a passing run per demo team and the failed
    runs on `langgraph dev` under `sherlock-rec run`, restarts that server under `--replay` inside the socket trap, runs
    `sherlock-rec diagnose` on five failed runs and leaves the replay server up so the thread ids exist.
    Results: `vendor_brief` two-cause = {retriever + extractor}; `vendor_brief` single = {writer}; `order_desk` = {assemble + stock};

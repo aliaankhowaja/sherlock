@@ -1,7 +1,6 @@
 """Turn AEGIS and Who&When Pro text rows into Sherlock checkpoint history.
 
-    cd python/sherlock
-    uv run python eval/convert_public_traces.py --out ../../docs/eval/public_traces/cases.jsonl
+    uv run --project python/sherlock python eval/convert_public_traces.py --out docs/eval/public_traces/cases.jsonl
 
 One kept trace is one JSON object: newest-first history, gold as a list of one name list,
 and the answer string on the terminal snapshot and on the last agent's result. Rows with

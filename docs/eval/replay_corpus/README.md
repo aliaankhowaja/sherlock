@@ -149,10 +149,9 @@ Needs: the pinned snapshots in the Hugging Face hub cache (`HF_HUB_CACHE` may po
 OpenAI-compatible endpoint serving the model.
 
 ```sh
-cd python/sherlock
 export BENCH_URL=http://<host>:<port>/v1 BENCH_MODEL=qwen
 export BENCH_EXTRA='{"max_tokens": 120000, "chat_template_kwargs": {"reasoning_effort": "xhigh"}}'
-uv run python eval/replay_corpus.py pilot && uv run python eval/replay_corpus.py more
+uv run --project python/sherlock python eval/replay_corpus.py pilot && uv run --project python/sherlock python eval/replay_corpus.py more
 ```
 
 `pilot` exits 0 only when every rule held, so `more` starts only after a passing pilot. Both stages resume from
@@ -162,7 +161,7 @@ the reference.
 
 ## Output
 
-Written to `python/sherlock/eval/.replay_corpus/` (not in git; about 320 MB):
+Written to `eval/.replay_corpus/` (not in git; about 320 MB):
 
 | File | Contents |
 |---|---|
@@ -179,10 +178,10 @@ Written to `python/sherlock/eval/.replay_corpus/` (not in git; about 320 MB):
 | File | What it does |
 |---|---|
 | `harness/sherlock_harness/teams/bench_solver.py` | the team: nodes, faults, the model call (`ask`), the answer rule (`tidy`, `short_answer`) |
-| `python/sherlock/eval/replay_corpus.py` | the driver: question pool (`questions`, `ineligible`, `pool`), one case (`run_case`), gold (`fork_sets`, `gold_of`), rules (`headline_problems`, `abstain_problems`), stages (`record`, `abstain_case`, `main`) |
+| `eval/replay_corpus.py` | the driver: question pool (`questions`, `ineligible`, `pool`), one case (`run_case`), gold (`fork_sets`, `gold_of`), rules (`headline_problems`, `abstain_problems`), stages (`record`, `abstain_case`, `main`) |
 | `python/sherlock/src/sherlock/g3.py` | `plan_fork`, `apply_restore`, `run_g3`: one restore-and-rerun trial |
 | `python/sherlock/src/sherlock/sources.py` | `derive_known_good`, `assess`: known-good patches from the passing run |
 | `python/sherlock/src/sherlock/diagnose.py` | `diagnose`: the product search, run as a regression |
 | `python/sherlock/src/sherlock/cassette.py` | the recorded calls and their replay |
-| `python/sherlock/eval/convert_public_traces.py` | the pinned snapshot revisions and the readers reused by the driver |
+| `eval/convert_public_traces.py` | the pinned snapshot revisions and the readers reused by the driver |
 | `harness/tests/test_bench_solver.py`, `python/sherlock/tests/test_replay_corpus.py` | tests, including one full record-and-replay lab against a loopback stub |

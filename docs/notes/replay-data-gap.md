@@ -6,7 +6,7 @@ Checked 2026-11-17 against:
 
 - AEGIS `Fancylalala/AEGIS` @ `b936269a5143e4450242d8628bff026bdc5bae18`, `Aegis-Bench/test.jsonl` (600 rows; the val file is the same shape).
 - Who&When Pro text mirror `Leoxx/whowhen_pro` @ `0bd196c8a040841c4ae167ab33cc8151de246f1f`, `data/text.jsonl` (6,257 rows).
-- The converter `python/sherlock/eval/convert_public_traces.py`.
+- The converter `eval/convert_public_traces.py`.
 - The draft `sherlock.pdf` (15 Nov 2026), sections 3, 8 and 10.
 - The build spec, sections 2.1, 5.6 and 9.1.
 
