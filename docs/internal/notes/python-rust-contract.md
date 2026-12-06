@@ -57,8 +57,8 @@ The job board treats 0 and 75 as a finished diagnosis only when a `done` event a
 | File | Written by | Read by |
 |---|---|---|
 | `<project>/.sherlock/cassette.db` | `sherlock-rec run` | `sherlock-rec` only (Rust only checks it exists) |
-| `<project>/checks/<graph_id>.yaml`, else `<project>/sherlock.yaml` | the user | `sherlock-rec`; Rust only picks the path |
-| `<project>/checks/<graph_id>.node-map.json` | the user, optional | `sherlock-rec` |
+| the check: first that exists of `<project>/checks/<graph_id>.yaml`, `<project>/checks/sherlock.yaml`, `<project>/sherlock.yaml` | the user | `sherlock-rec`; Rust only picks the path |
+| the node map: first that exists of `<project>/checks/<graph_id>.node-map.{json,yaml,yml}`, `<project>/checks/node-map.{json,yaml,yml}`, `<project>/node-map.{json,yaml,yml}` | the user, optional | `sherlock-rec`; Rust picks the path and passes `--node-map` whenever one exists (the server and `sherlock why` alike) |
 | `<project>/tests/inputs.jsonl` | `sherlock init` (starter), the web import, `sherlock-rec accept` | `sherlock-rec test`; Rust counts tests and `expected` for the setup screens |
 | `<sherlock-dir>/diagnoses/<thread_id>.json` | `diagnose` | Rust (`app-core/src/diagnosis.rs`): `sherlock list`, `show`, the web app |
 | `<sherlock-dir>/intake/<thread_id>.json` | `intake` | `diagnose`; Rust reads only its `kind` |

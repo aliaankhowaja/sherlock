@@ -7,8 +7,10 @@
 //! team's check live:
 //!
 //! - `<project>/.sherlock/cassette.db` — the recording the replay server serves
-//! - `<project>/checks/<graph_id>.yaml`, else `<project>/sherlock.yaml` — the check Z
-//! - `<project>/checks/<graph_id>.node-map.json` — optional node map
+//! - the check Z, the first that exists of `<project>/checks/<graph_id>.yaml`,
+//!   `<project>/checks/sherlock.yaml`, `<project>/sherlock.yaml`
+//! - optional node map, the first that exists of `<project>/checks/<graph_id>.node-map.{json,yaml,yml}`,
+//!   `<project>/checks/node-map.{json,yaml,yml}`, `<project>/node-map.{json,yaml,yml}`
 
 use crate::ingestion::{Team, TeamRun};
 use std::path::PathBuf;
@@ -120,17 +122,29 @@ impl Project {
     }
 
     pub fn check_file(&self, graph_id: &str) -> Option<PathBuf> {
-        let per_team = self.dir.join("checks").join(format!("{graph_id}.yaml"));
-        let shared = self.dir.join("sherlock.yaml");
-        [per_team, shared].into_iter().find(|p| p.is_file())
+        let checks = self.dir.join("checks");
+        [
+            checks.join(format!("{graph_id}.yaml")),
+            checks.join("sherlock.yaml"),
+            self.dir.join("sherlock.yaml"),
+        ]
+        .into_iter()
+        .find(|p| p.is_file())
     }
 
+    /// The node map, found like the check: the team's own file first, then a shared one in `checks/`,
+    /// then in the project folder. The
+    /// engine reads YAML or JSON from either extension.
     pub fn node_map_file(&self, graph_id: &str) -> Option<PathBuf> {
-        let p = self
-            .dir
-            .join("checks")
-            .join(format!("{graph_id}.node-map.json"));
-        p.is_file().then_some(p)
+        let checks = self.dir.join("checks");
+        let exts = ["json", "yaml", "yml"];
+        let own = exts
+            .iter()
+            .map(|e| checks.join(format!("{graph_id}.node-map.{e}")));
+        let shared = [checks.clone(), self.dir.clone()]
+            .into_iter()
+            .flat_map(|d| exts.map(|e| d.join(format!("node-map.{e}"))));
+        own.chain(shared).find(|p| p.is_file())
     }
 
     /// What is missing before this team can be diagnosed from the browser, in plain words.

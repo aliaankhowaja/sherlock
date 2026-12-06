@@ -192,6 +192,42 @@ fn a_shared_sherlock_yaml_is_the_fallback_and_missing_files_are_named() {
             .ends_with("sherlock.yaml")
     );
     assert_eq!(p.node_map_file("order_desk"), None);
+    std::fs::write(d.join("checks/sherlock.yaml"), "assert: []").unwrap();
+    assert!(
+        p.check_file("order_desk")
+            .unwrap()
+            .ends_with("checks/sherlock.yaml")
+    );
+}
+
+#[test]
+fn the_node_map_is_the_teams_own_else_a_shared_one_in_checks_else_the_project() {
+    let d = temp("nodemap");
+    let p = project(&d);
+    assert_eq!(p.node_map_file("order_desk"), None);
+    std::fs::write(d.join("node-map.json"), "{}").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("node-map.json")
+    );
+    std::fs::write(d.join("checks/node-map.yaml"), "a: b").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("checks/node-map.yaml")
+    );
+    std::fs::write(d.join("checks/order_desk.node-map.yml"), "a: b").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("order_desk.node-map.yml")
+    );
+    assert!(
+        p.node_map_file("other")
+            .unwrap()
+            .ends_with("checks/node-map.yaml")
+    );
 }
 
 #[test]

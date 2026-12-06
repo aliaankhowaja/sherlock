@@ -116,8 +116,8 @@ The run button (live diagnosis):
   and no `Sec-Fetch-Site: cross-site`. Only the fixed `sherlock-rec diagnose --progress` argv from `app_core::runner`
   is spawned (no shell), for ids the server lists; one job at a time; stopped after 15 minutes.
 - Project layout (`--project DIR`, default `<sherlock-dir>/lab` or the parent of a project's `.sherlock`, whichever
-  holds a recording): `DIR/.sherlock/cassette.db`, `DIR/checks/<graph_id>.yaml` (else `DIR/sherlock.yaml`), optional
-  `DIR/checks/<graph_id>.node-map.json`; the verdict goes to `<sherlock-dir>/diagnoses/`. The live demo
+  holds a recording): `DIR/.sherlock/cassette.db`, `DIR/checks/<graph_id>.yaml` (else `DIR/checks/sherlock.yaml`, else `DIR/sherlock.yaml`), optional node map
+  (`DIR/checks/<graph_id>.node-map.{json,yaml,yml}`, else `DIR/checks/node-map.*`, else `DIR/node-map.*`; passed as `--node-map`); the verdict goes to `<sherlock-dir>/diagnoses/`. The live demo
   (`eval/live_demo.py OUTDIR`) writes exactly this: `sherlock serve --langgraph-url <SERVER> --sherlock-dir OUTDIR
   --sherlock-rec <python/sherlock/.venv/Scripts/sherlock-rec(.exe)>`.
 
@@ -167,7 +167,7 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
 (403 otherwise), and answer 503 with the button off. Engine failures are 502 with the engine's last line.
 
 - `GET /api/rules[?graph=ID]` -> the engine's `sherlock-rec rules --project DIR [-c CHECK]` JSON, unchanged:
-  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `sherlock.yaml`).
+  `{file, output_key, rules: [{type, value, note}]}`. `graph` reads that team's `checks/<graph>.yaml` (else `checks/sherlock.yaml`, else `sherlock.yaml`).
   404 `{error}` when there is no check file or no `--project`; 400 for a bad `graph`.
 - `GET /api/diagnoses/{id}/trials` -> `[{n, restored: [node], verdict, label, fork_node, fork_thread}]`, from the artifact's
   `trials[]` in trial order (`[]` when it has none; a field the artifact lacks is `null`). `fork_thread` is the run
