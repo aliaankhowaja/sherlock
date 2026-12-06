@@ -41,7 +41,8 @@ def cassette(tmp_path):
 
 
 def test_every_sample_file_matches_its_schema():
-    kinds = {"diagnosis": "diagnosis", "outcomes": "outcomes", "intake": "intake", "calls": "calls"}
+    kinds = {"diagnosis": "diagnosis", "outcomes": "outcomes", "intake": "intake", "calls": "calls",
+             "test-summary": "test-summary", "test-accept": "test-accept"}
     files = sorted((CONTRACT / "samples").glob("*.json"))
     assert len(files) >= 6
     for f in files:
@@ -50,7 +51,7 @@ def test_every_sample_file_matches_its_schema():
             for event in data:
                 validator("progress-event").validate(event)
         else:
-            validator(kinds[f.name.split("-")[0].split(".")[0]]).validate(data)
+            validator(kinds.get(f.stem) or kinds[f.name.split("-")[0].split(".")[0]]).validate(data)
 
 
 def test_a_found_diagnosis_and_its_progress_events_match(cassette):

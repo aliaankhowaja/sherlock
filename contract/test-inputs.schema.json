@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/test-inputs.schema.json",
+  "title": "One line of a project's tests/inputs.jsonl",
+  "description": "One test case per line of tests/inputs.jsonl (blank lines are skipped), read by `sherlock-rec test --inputs`. `graph` may be left out when langgraph.json has one graph. `expected` is the value of the check file's output_key; with it the test is an `equals` check, without it the project's check file decides. A CSV is also accepted: `id`, one column per input key (string values), optional `expected`; it is converted to these records.",
+  "type": "object",
+  "required": [
+    "id",
+    "input"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "graph": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "type": "object"
+    },
+    "expected": {
+      "not": {
+        "type": "null"
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "session": "3f9a1c7e5b20",
+  "output_key": "final_output",
+  "counts": {
+    "pass": 1,
+    "fail": 1,
+    "error": 1,
+    "unchecked": 0
+  },
+  "results": [
+    {
+      "id": "ayesha-ai-db-net",
+      "graph": "course_advisor",
+      "thread_id": "01b0e1c4-0c1e-7a52-9d0c-1d6b5a7c2e10",
+      "outcome": "pass",
+      "output": "PLAN: ... AUDIT over_limit=no; clashes=0; blocked=0;"
+    },
+    {
+      "id": "bilal-db-os",
+      "graph": "course_advisor",
+      "thread_id": "01b0e1c4-1a77-7c10-8f3e-4d2b9e6a7f21",
+      "outcome": "fail",
+      "output": "PLAN: ... AUDIT over_limit=yes; clashes=0; blocked=0;",
+      "failed": [
+        "output does not equal the expected value"
+      ]
+    },
+    {
+      "id": "hina-se-web",
+      "graph": "course_advisor",
+      "thread_id": "01b0e1c4-2b90-7d33-a1c5-7e8f0a3b4c32",
+      "outcome": "error",
+      "output": null,
+      "error": "the run ended in error status"
+    }
+  ]
+}

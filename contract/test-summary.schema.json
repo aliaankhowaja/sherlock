@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/test-summary.schema.json",
+  "title": "Output of `sherlock-rec test`",
+  "description": "Stdout, and the file <project>/.sherlock/tests/<session>.json. `session` is the recording session the runs were made in (the thread metadata `sherlock_test` holds each test id). `outcome`: pass or fail against the check, `unchecked` when the test has no `expected` and the project has no check file, `error` when the run crashed (see `error`). `output` is the value of `output_key` in the run's final state (null when there is none). `failed` has the reasons a failing test failed. Exit code: 0 all pass (or unchecked), 100 some fail, 1 some error or the app could not start, 2 the inputs file is unusable (nothing on stdout).",
+  "type": "object",
+  "required": [
+    "session",
+    "output_key",
+    "counts",
+    "results"
+  ],
+  "properties": {
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_key": {
+      "type": "string"
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "pass",
+        "fail",
+        "error",
+        "unchecked"
+      ],
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "graph",
+          "thread_id",
+          "outcome",
+          "output"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "graph": {
+            "type": "string"
+          },
+          "thread_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "pass",
+              "fail",
+              "error",
+              "unchecked"
+            ]
+          },
+          "output": {},
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

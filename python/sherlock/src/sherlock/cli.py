@@ -42,6 +42,7 @@ def child_env(mode: str, cassette: Path, match: str, base: dict | None = None, a
 # 75 cannot say, 2 usage (argparse).
 EXIT_FAIL = 100
 EXIT_ERROR = 1
+EXIT_USAGE = 2
 
 
 def _check(args) -> int:
@@ -305,6 +306,29 @@ def _calls(args) -> int:
     return 0
 
 
+def _tests(args) -> int:
+    from sherlock.inputs import InputsError
+    from sherlock.testrun import RunnerError, accept_session, run_tests
+
+    project = Path(args.project).resolve()
+    try:
+        if args.verb == "accept":
+            inputs = Path(args.inputs) if args.inputs else project / "tests" / "inputs.jsonl"
+            ids = [i for i in args.ids.split(",") if i] if args.ids else None
+            result, code = accept_session(project, args.session, inputs, ids), 0
+        else:
+            result, code = run_tests(project, Path(args.inputs), args.graph, args.config,
+                                     jsonl_progress(sys.stderr) if args.progress else None)
+    except InputsError as exc:
+        print("\n".join(f"sherlock-rec: {e}" for e in exc.errors), file=sys.stderr)
+        return EXIT_USAGE
+    except (RunnerError, OSError) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print(json.dumps(result, indent=2))
+    return code
+
+
 def _laya_args(p) -> None:
     p.add_argument("--g1-model", help="Laya checkpoint: an alias, HF repo id or local path (default typed-decisions)")
     p.add_argument("--g1-endpoint", help="Laya base URL (default: env LAYA_API_BASE, else https://api.laya.studio)")
@@ -402,6 +426,20 @@ def main(argv: list[str] | None = None) -> int:
     cl.add_argument("--thread-id", required=True)
     cl.add_argument("--against", metavar="THREAD_ID", help="a known-good run to compare each step with")
     cl.add_argument("--cassette", default=".sherlock/cassette.db")
+    ts = sub.add_parser("test", help="run a project's tests/inputs.jsonl (or .csv) against its app under the recorder and "
+                                     "score each answer (JSON summary; exit 0 all pass, 100 some fail, 1 error, 2 bad inputs file)")
+    ts.add_argument("--inputs", required=True, help="the inputs file: one {id, graph?, input, expected?} per line, or a CSV")
+    ts.add_argument("--graph", help="run only this graph's tests; a case with no `graph` belongs to it")
+    ts.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
+    ts.add_argument("--project", default=".", help="the project directory (langgraph.json, sherlock.yaml, .sherlock)")
+    ts.add_argument("--progress", action="store_true",
+                    help="write one JSON line per finished test to stderr ({\"event\": \"test\", ...})")
+    ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
+                                       "(the baseline: today's answers are right)")
+    ac.add_argument("--session", required=True, help="the `session` of a `test` run")
+    ac.add_argument("--ids", help="comma-separated test ids (default: every test of the session)")
+    ac.add_argument("--inputs", help="the inputs file (default: <project>/tests/inputs.jsonl)")
+    ac.add_argument("--project", default=".")
     gc = sub.add_parser("g1-check", help="smoke-test G1 Laya with the sample card (local or endpoint; runs it twice)")
     _laya_args(gc)
     ga = sub.add_parser("g1-api-check", help="smoke-test the G1 API scorer with the sample card "
@@ -417,6 +455,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--append", action="store_true",
                      help="record: keep the calls already in the cassette (a new session is added) instead of "
                           "starting a fresh recording")
+    run.add_argument("--session", help=argparse.SUPPRESS)  # `test` names its recording session up front
     run.add_argument("--match", choices=["hash", "sequence"], default="hash")
     run.add_argument("--allow-tool", action="append", metavar="NAME",
                      help="replay: serve only these read-safe tools; any other tool aborts (repeatable)")
@@ -437,6 +476,8 @@ def main(argv: list[str] | None = None) -> int:
         return _intake(args)
     if args.verb == "calls":
         return _calls(args)
+    if args.verb in ("test", "accept"):
+        return _tests(args)
     if args.verb == "g1-check":
         return _g1_check(args)
     if args.verb == "g1-api-check":
@@ -451,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.append:
             for suffix in ("", "-wal", "-shm"):  # a fresh recording replaces the old one
                 Path(f"{cassette}{suffix}").unlink(missing_ok=True)
-        session = uuid.uuid4().hex[:12]
+        session = args.session or uuid.uuid4().hex[:12]
         sha, dirty = snapshot.git_state(Path.cwd())
         Cassette(cassette).add_session(session, sha, dirty, str(Path.cwd()))
     elif not cassette.exists():

@@ -21,12 +21,16 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 | `outcomes` | server's runs list | `outcomes --graph-id G -c CHECK --url LANGGRAPH_URL --limit N [--thread-id ID]` | stdout: JSON array |
 | `calls` | server's `GET /api/runs/{id}/calls` | `calls --thread-id ID --cassette <project>/.sherlock/cassette.db [--against GOOD_ID]` | stdout: JSON object (`calls.schema.json`) |
 | `intake` | server's "Wrong" button | `intake --thread-id ID --dir SHERLOCK_DIR [--expected TEXT] [--note TEXT]` | stdout: JSON object (also saved as a file) |
+| `test` | `sherlock test --inputs` | `test --inputs FILE [--graph G] [--project DIR] [-c CHECK] [--progress]` | stdout: JSON (`test-summary.schema.json`, also saved as `.sherlock/tests/<session>.json`); `--progress` lines on stderr (`test-progress-event.schema.json`). Exit 0 all pass, 100 some fail, 1 error, 2 unusable inputs file (line-numbered messages on stderr) |
+| `accept` | the baseline button | `accept --session S [--ids a,b] [--inputs FILE] [--project DIR]` | stdout: JSON (`test-accept.schema.json`); rewrites FILE, adding `expected` to the named tests |
 | `run` | `sherlock rec`, `sherlock test` | `run [--replay \| --append] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
 | `check` | `sherlock check` | whatever the user typed after `check` | none; stdio passes through |
 
 `sherlock why` without `--good-run` passes `--discover-good` instead of `--good-run GOOD`: the engine finds a passing run of the same input itself (choosing the reference is a diagnosis decision). If none qualifies it abstains with `no_known_good` (exit 75) and `why` adds a line saying how to name one.
 
 `--operator` comes from `sherlock why --operator` or the `operator` field of `POST /api/diagnose`; without it the engine uses `context`. The artifact records it at the top level and on every trial (`operator`, additive; absent in older files means `context`).
+
+`test` starts the app itself (`langgraph dev` under `run --append`, a free port, a new session) and tags each run's thread `{"sherlock_test": id}`; `diagnose --discover-good` pairs a failed run with passing runs of the same `sherlock_test` across all threads, and falls back to the newest same-graph runs when none of those can serve. The test file format is `test-inputs.schema.json`.
 
 `diagnose` also prints the artifact on stdout, but Rust ignores that and reads the file.
 
