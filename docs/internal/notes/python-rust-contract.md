@@ -9,7 +9,7 @@
 - **The only link:** Rust starts `sherlock-rec <verb> ...` as a subprocess (an argv list, never a shell) and reads JSON: the diagnosis file, `--progress` lines on stderr, the stdout of `outcomes` and `intake`, and the exit code.
 - Rust never imports Python. Python never calls Rust. Nothing else is shared: no ports, no database, no environment protocol.
 
-`sherlock rec`, `test`, `why` and `check` are thin: they build an argv and run `sherlock-rec`. `sherlock-rec` is found by `--sherlock-rec`, then the env var `SHERLOCK_REC`, then `PATH`.
+`sherlock rec`, `test`, `accept`, `why` and `check` are thin (`sherlock init` is Rust only: it writes the starter files, no engine call): they build an argv and run `sherlock-rec`. `sherlock-rec` is found by `--sherlock-rec`, then the env var `SHERLOCK_REC`, then `PATH`.
 
 ## Verbs Rust runs
 
@@ -21,7 +21,9 @@ Argv builders live in `crates/app-core/src/runner.rs` (`Project`, `diagnose_argv
 | `outcomes` | server's runs list | `outcomes --graph-id G -c CHECK --url LANGGRAPH_URL --limit N [--thread-id ID]` | stdout: JSON array |
 | `calls` | server's `GET /api/runs/{id}/calls` | `calls --thread-id ID --cassette <project>/.sherlock/cassette.db [--against GOOD_ID]` | stdout: JSON object (`calls.schema.json`) |
 | `intake` | server's "Wrong" button | `intake --thread-id ID --dir SHERLOCK_DIR [--expected TEXT] [--note TEXT]` | stdout: JSON object (also saved as a file) |
-| `run` | `sherlock rec`, `sherlock test` | `run [--replay \| --append] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
+| `test` | `sherlock test` (tests file), server's `POST /api/tests/run` | `test --inputs FILE [--graph G] [--project DIR] --progress` | stdout: `{session, results: [{id, graph, thread_id, outcome, output}]}`; one progress JSON line per test on stderr; exit 0 all pass, 100 some fail, 2 usage, 1 error |
+| `accept` | `sherlock accept`, server's `POST /api/tests/accept` | `accept --session S [--ids a,b] [--inputs FILE]` | stdout: JSON of what was accepted; writes `expected` into the tests file |
+| `run` | `sherlock rec`, `sherlock test` (pytest) | `run [--replay \| --append] [--cassette PATH] <command...>` | none; stdio passes through, exit code is the command's |
 | `check` | `sherlock check` | whatever the user typed after `check` | none; stdio passes through |
 
 `sherlock why` without `--good-run` passes `--discover-good` instead of `--good-run GOOD`: the engine finds a passing run of the same input itself (choosing the reference is a diagnosis decision). If none qualifies it abstains with `no_known_good` (exit 75) and `why` adds a line saying how to name one.
@@ -53,6 +55,7 @@ The job board treats 0 and 75 as a finished diagnosis only when a `done` event a
 | `<project>/.sherlock/cassette.db` | `sherlock-rec run` | `sherlock-rec` only (Rust only checks it exists) |
 | `<project>/checks/<graph_id>.yaml`, else `<project>/sherlock.yaml` | the user | `sherlock-rec`; Rust only picks the path |
 | `<project>/checks/<graph_id>.node-map.json` | the user, optional | `sherlock-rec` |
+| `<project>/tests/inputs.jsonl` | `sherlock init` (starter), the web import, `sherlock-rec accept` | `sherlock-rec test`; Rust counts tests and `expected` for the setup screens |
 | `<sherlock-dir>/diagnoses/<thread_id>.json` | `diagnose` | Rust (`app-core/src/diagnosis.rs`): `sherlock list`, `show`, the web app |
 | `<sherlock-dir>/intake/<thread_id>.json` | `intake` | `diagnose`; Rust reads only its `kind` |
 

@@ -99,7 +99,8 @@ The run button (live diagnosis):
   409 while another job runs; 422 when the project lacks the recording or the team's check; 503 when the button is off.
 - `GET /api/jobs/{id}` (poll about once a second) -> `{id, graph_id, failed, good, command,
   state: "running"|"done"|"failed", events: [...], log: [string], exit_code, error, artifact_id, started_ms,
-  finished_ms}`. `done` = a verdict was written: open `GET /api/diagnoses/{artifact_id}` (and `/graph`). `failed` =
+  finished_ms, kind: "diagnose"|"test", result}`. `kind` `test` = a run of the tests (see "First-run setup"):
+  `graph_id`/`failed`/`good` are empty, `result` is the engine's `{session, results}`, `artifact_id` stays null. `done` = a verdict was written: open `GET /api/diagnoses/{artifact_id}` (and `/graph`). `failed` =
   no verdict; `error` says why. `GET /api/jobs` -> every kept job, newest first (find a running one after a reload).
 - `events` are the `sherlock-rec diagnose --progress` JSON lines, each with `event` and `at_ms` (ms since start):
   `start {thread_id, graph_id, nodes_on_path, clues}`, `check {pass, failed: [reason]}`, `sources {sources: [...]}`,
@@ -119,3 +120,40 @@ The run button (live diagnosis):
   `DIR/checks/<graph_id>.node-map.json`; the verdict goes to `<sherlock-dir>/diagnoses/`. The live demo
   (`eval/live_demo.py OUTDIR`) writes exactly this: `sherlock serve --langgraph-url <SERVER> --sherlock-dir OUTDIR
   --sherlock-rec <python/sherlock/.venv/Scripts/sherlock-rec(.exe)>`.
+
+## First-run setup (the setup screens)
+
+All four need `serve --project DIR`, where DIR holds `langgraph.json` (or is under it). The directory comes only from
+that flag, never from a request. The three `POST`s are guarded like `/api/diagnose` (loopback Host, token, Origin), answer
+503 with the button off, and 409 while a job runs. Files, relative to DIR: `tests/inputs.jsonl`, `sherlock.yaml`.
+
+- `GET /api/project` -> with the button off, `{enabled: false, dir: null}`; otherwise
+  ```
+  {enabled: true, dir,
+   langgraph_json: {found, path, error},            // searched in DIR and its parents; error = unreadable JSON
+   graphs: [{name, agents}],                        // names from langgraph.json (sorted), else the server's graph ids;
+                                                    // agents = nodes of the drawn graph without start/end, null when
+                                                    // the server is down or has no team for that graph
+   langgraph_server: {url, reachable},              // reachable = POST /assistants/search answered
+   check: {present, path, output_key},              // sherlock.yaml / sherlock.yml in DIR; output_key defaults to final_output
+   inputs: {present, path, tests, with_expected},   // tests = lines with an id, with_expected = those with `expected`
+   latest_session: {id, command, started_at, finished_at, exit_code, result: "pass"|"fail"|"error"} | null}
+  ```
+  `latest_session` is the newest `test` row of `<sherlock-dir>/sessions.jsonl`; `result` comes from the exit code (0, 100, other).
+- `POST /api/tests/import` `{format: "jsonl"|"csv", text, replace?: false}` -> 200 `{added, total, path}`. Writes
+  `tests/inputs.jsonl`: `replace` overwrites, otherwise it appends and refuses an id already there. Test line:
+  `{"id" (id charset), "graph"?, "input": {...}, "expected"?}`. CSV: first row names the columns; `id`, an optional
+  `expected` (empty cell = none), every other column becomes a string in `input`. Nothing is written unless every
+  test is valid: 400 `{error, errors: [{line, message}]}` (1-based lines of the pasted text; at most 50), 413 when the
+  text or the resulting file is over 5 MB, 409 while a job runs.
+- `POST /api/tests/run` `{graph?}` (body optional) -> 202 `{job_id, command}`; the command is
+  `sherlock-rec test --inputs DIR/tests/inputs.jsonl --project DIR --progress [--graph G]`, run in DIR. Poll
+  `GET /api/jobs/{job_id}` (kind `test`): progress lines that are JSON with `event` land in `events` (the rest in `log`);
+  `done` = the engine printed its result, with exit 0 (all pass) or 100 (some fail) and `result` = `{session, results:
+  [{id, graph, thread_id, outcome: pass|fail|error|unchecked, output}]}`; `failed` = anything else, `error` says why.
+  A finished run is logged as a session (id = the engine's `session`) in `<sherlock-dir>/sessions.jsonl`.
+  422 when `tests/inputs.jsonl` is missing or `graph` is not a valid name; 409 while a job runs.
+- `POST /api/tests/accept` `{ids?}` (body optional; absent or empty = all) -> 200 `{command, session, accepted}`:
+  runs `sherlock-rec accept --session S --inputs DIR/tests/inputs.jsonl [--ids a,b]`, with S = the latest `test` session
+  and `accepted` = the engine's JSON (or its text). 422 when no test run exists yet or the engine refuses;
+  400 for an id outside the id charset.
