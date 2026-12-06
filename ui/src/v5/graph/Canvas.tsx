@@ -52,12 +52,22 @@ function clip(text: string, max: number, font: string): string {
 
 const tagW = (t: string) => Math.round(t.length * 6.1 + 14)
 
-function fit(b: { x: number; y: number; w: number; h: number }, W: number, H: number): View {
+function fit(b: { x: number; y: number; w: number; h: number }, W: number, H: number, focus?: LNode): View {
   const aw = W - PAD_X
   const ah = H - PAD_TOP - PAD_BOTTOM
   const fk = Math.min(FIT_MAX_K, aw / b.w, ah / b.h)
-  if (fk < READ_K) return { k: READ_K, x: PAD_X / 2 - b.x * READ_K, y: PAD_TOP - b.y * READ_K }
-  return { k: fk, x: (W - b.w * fk) / 2 - b.x * fk, y: PAD_TOP + (ah - b.h * fk) / 2 - b.y * fk }
+  if (fk >= READ_K) return { k: fk, x: (W - b.w * fk) / 2 - b.x * fk, y: PAD_TOP + (ah - b.h * fk) / 2 - b.y * fk }
+  // Too big to fit at a readable size: keep the readable size, anchored top-left, and bring the focused node into view.
+  const k = READ_K
+  let x = PAD_X / 2 - b.x * k
+  let y = PAD_TOP - b.y * k
+  if (focus) {
+    const x2 = W / 2 - (focus.x + focus.w / 2) * k
+    const y2 = (H - PAD_BOTTOM) / 2 - (focus.y + focus.h / 2) * k
+    x = Math.min(x, Math.max(W - PAD_X / 2 - (b.x + b.w) * k, x2))
+    y = Math.min(y, Math.max(H - PAD_BOTTOM - (b.y + b.h) * k, y2))
+  }
+  return { k, x, y }
 }
 
 export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {}, selected = null, onSelect, onOpen, dim, children }: CanvasProps) {
@@ -68,7 +78,7 @@ export function Canvas({ nodes, edges, statusByNode = {}, badges = {}, chips = {
   // A user view belongs to one graph; a different graph starts fitted again.
   const [mine, setMine] = useState<{ sig: string; view: View } | null>(null)
   const view = mine && mine.sig === sig ? mine.view : null
-  const v = view ?? (size.w ? fit(L.bbox, size.w, size.h) : { x: 0, y: 0, k: 1 })
+  const v = view ?? (size.w ? fit(L.bbox, size.w, size.h, selected ? L.byId[selected] : undefined) : { x: 0, y: 0, k: 1 })
   const setView = (nv: View) => setMine({ sig, view: nv })
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
   const dimmed = useMemo(() => new Set(dim ?? []), [dim])

@@ -5,3 +5,4 @@
 .stage .ocards { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
 .stage .ocard .was { text-decoration: line-through; }
 .stage .banner-area { z-index: 5; }
+.stage { height: 100%; }
