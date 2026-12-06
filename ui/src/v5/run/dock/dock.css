@@ -1,0 +1,5 @@
+/* Dock additions: experiment rows with long reasons stay on one line. */
+.exp .etxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exp[tabindex] { cursor: pointer; }
+.exp[tabindex]:hover { background: var(--hover); }
+.exp.win[tabindex]:hover { background: var(--ok-tint); }
