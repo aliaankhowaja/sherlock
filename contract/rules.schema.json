@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/rules.schema.json",
+  "title": "Output of `sherlock-rec rules`",
+  "description": "The rules of the project's check file, as written, for display. `file` is relative to the project directory when the check file is inside it, else absolute. `output_key` is the state key the rules are scored against. Each rule is the assertion object from the file (`type`, usually `value`, any extra promptfoo fields, `file://` values unresolved) plus `note`: the YAML comment after the rule on its line, or null. Order is the order the checks run: `defaultTest.assert` first, then `assert`. Exit 2 with a message on stderr (nothing on stdout) when there is no check file; exit 1 when the file is unusable.",
+  "type": "object",
+  "required": [
+    "file",
+    "output_key",
+    "rules"
+  ],
+  "properties": {
+    "file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "note"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

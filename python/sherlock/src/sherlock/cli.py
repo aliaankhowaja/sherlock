@@ -306,6 +306,26 @@ def _calls(args) -> int:
     return 0
 
 
+def _rules(args) -> int:
+    from sherlock.checks import CheckError, discover, load_checks, rules
+
+    project = Path(args.project).resolve()
+    found = Path(args.config) if args.config else discover(project)
+    if found is None:
+        print(f"sherlock-rec: no sherlock.yaml at or above {project}; pass -c CHECK", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        checks = load_checks(found)
+        listed = rules(checks)
+    except (CheckError, OSError) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    inside = checks.path.is_relative_to(project)
+    print(json.dumps({"file": checks.path.relative_to(project).as_posix() if inside else str(checks.path),
+                      "output_key": checks.output_key, "rules": listed}, indent=2))
+    return 0
+
+
 def _tests(args) -> int:
     from sherlock.inputs import InputsError
     from sherlock.testrun import RunnerError, accept_session, run_tests
@@ -435,6 +455,10 @@ def main(argv: list[str] | None = None) -> int:
     ts.add_argument("--progress", action="store_true",
                     help="write JSON lines to stderr: {\"event\": \"node\", ...} as each agent finishes, "
                          "{\"event\": \"test\", ...} when a test finishes")
+    ru = sub.add_parser("rules", help="list the rules of the project's check file with their comments (JSON; "
+                                      "exit 2 when there is no check file)")
+    ru.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
+    ru.add_argument("--project", default=".")
     ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
                                        "(the baseline: today's answers are right)")
     ac.add_argument("--session", required=True, help="the `session` of a `test` run")
@@ -479,6 +503,8 @@ def main(argv: list[str] | None = None) -> int:
         return _calls(args)
     if args.verb in ("test", "accept"):
         return _tests(args)
+    if args.verb == "rules":
+        return _rules(args)
     if args.verb == "g1-check":
         return _g1_check(args)
     if args.verb == "g1-api-check":

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from sherlock.checks import CheckError, discover, evaluate, load_checks
+from sherlock.checks import CheckError, discover, evaluate, load_checks, rules
 
 
 def run(assertions, output, base=None, **kw):
@@ -136,3 +136,45 @@ def test_check_cli_exit_codes(tmp_path, capsys):
     cfg.write_text("assert:\n  - {type: llm-rubric, value: nice}\n")
     assert main(["check", "-c", str(cfg), "--output", "x"]) == 1
     assert "unsupported assertion type: llm-rubric" in capsys.readouterr().err
+
+
+RULES_YAML = """\
+# header comment
+output_key: answer
+defaultTest:
+  assert:
+    - {type: contains, value: "a # not a note"}  # first, a hash inside the value
+assert:
+  - {type: contains, value: "b"}
+  - {type: regex, value: "^c"}   #
+  - type: not-contains
+    value: d   # block style rule
+  - {type: contains, value: "e"}   #   spaced note
+"""
+
+
+def test_rules_pair_each_rule_with_the_comment_on_its_line(tmp_path):
+    f = tmp_path / "sherlock.yaml"
+    f.write_text(RULES_YAML)
+    got = rules(load_checks(f))
+    assert [(r["type"], r["value"], r["note"]) for r in got] == [
+        ("contains", "a # not a note", "first, a hash inside the value"), ("contains", "b", None),
+        ("regex", "^c", None), ("not-contains", "d", "block style rule"), ("contains", "e", "spaced note")]
+
+
+def test_rules_verb_prints_json_in_the_contract_and_exits_2_without_a_check_file(tmp_path, capsys):
+    from test_contract import validator
+
+    from sherlock.cli import main
+
+    assert main(["rules", "--project", str(tmp_path)]) == 2
+    out = capsys.readouterr()
+    assert out.out == "" and "no sherlock.yaml" in out.err
+    (tmp_path / "checks").mkdir()
+    (tmp_path / "checks" / "z.yaml").write_text(RULES_YAML)
+    assert main(["rules", "--project", str(tmp_path), "-c", str(tmp_path / "checks" / "z.yaml")]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    validator("rules").validate(doc)
+    assert doc["file"] == "checks/z.yaml" and doc["output_key"] == "answer" and len(doc["rules"]) == 5
+    (tmp_path / "bad.yaml").write_text("assert: []\n")
+    assert main(["rules", "--project", str(tmp_path), "-c", str(tmp_path / "bad.yaml")]) == 1
