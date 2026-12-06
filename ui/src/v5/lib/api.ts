@@ -478,8 +478,8 @@ export const api = {
     (await postJson<{ command: string }>('/api/intake', { failed_thread_id: failed, expected: expected || undefined, note: note || undefined })).command,
   testsImport: (req: ImportRequest) => postJson<{ added: number; total: number; path: string }>('/api/tests/import', req),
   /** Start the tests. Poll the job (`kind: 'test'`). */
-  testsRun: async (graph?: string) => Number((await postJson<{ job_id: number }>('/api/tests/run', graph ? { graph } : undefined)).job_id),
-  testsAccept: (ids?: string[]) => postJson<{ command: string; session: string; accepted: unknown }>('/api/tests/accept', ids?.length ? { ids } : undefined),
+  testsRun: async (graph?: string) => Number((await postJson<{ job_id: number }>('/api/tests/run', graph ? { graph } : {})).job_id),
+  testsAccept: (ids?: string[]) => postJson<{ command: string; session: string; accepted: unknown }>('/api/tests/accept', ids?.length ? { ids } : {}),
   appStart: () => postJson<AppState>('/api/app/start'),
   appStop: () => postJson<AppState>('/api/app/stop'),
   recordingsPrune: (req: PruneRequest) => postJson<Record<string, unknown>>('/api/recordings/prune', req),
