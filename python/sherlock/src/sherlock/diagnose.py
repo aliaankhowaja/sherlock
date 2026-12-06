@@ -70,25 +70,48 @@ def _tool_clues(cassette_path):
     return tool_call_clues(cassette.calls(), cassette.chunks)
 
 
+def _paired_runs(client, graph_id, test_id, skip) -> list[str]:
+    """Every run of the same test id (`sherlock_test` metadata from `sherlock-rec test`), not just the newest ones."""
+    meta = {"sherlock_test": test_id, **({"graph_id": graph_id} if graph_id else {})}
+    found, offset = [], 0
+    while True:
+        page = client.request("POST", "/threads/search", {"metadata": meta, "limit": 100, "offset": offset}) or []
+        found += page
+        if len(page) < 100:
+            break
+        offset += 100
+    return [t["thread_id"] for t in found
+            if t["thread_id"] not in skip and "sherlock_fork_of" not in (t.get("metadata") or {})]
+
+
 def _gather_sources(client, thread_id, graph_id, history, context, checks, good_runs, discover,
-                    owners=None) -> list[Source]:
-    """Assess every named prior run (confirmed by the engineer) and, if asked, same-graph runs found on the server."""
-    wanted = [(g, True) for g in dict.fromkeys(good_runs) if g != thread_id]
-    if discover:
-        found = client.request("POST", "/threads/search", {"metadata": {"graph_id": graph_id}, "limit": 50}) or []
-        known = {g for g, _ in wanted} | {thread_id}
-        # Sherlock's own trial forks are never sources (they carry `sherlock_fork_of`).
-        own = [t for t in found if t["thread_id"] not in known and "sherlock_fork_of" not in (t.get("metadata") or {})]
-        wanted += [(t["thread_id"], False) for t in own][:DISCOVER_CAP]
-    sources = []
-    for gid, confirmed in wanted:
-        try:
-            good_history = client.request("POST", f"/threads/{gid}/history", {"limit": 1000})
-        except G3Error as exc:
-            sources.append(Source(gid, confirmed, why=f"cannot be read: {exc}"))
-            continue
-        sources.append(assess(gid, confirmed, history, context, good_history,
+                    owners=None, test_id=None) -> list[Source]:
+    """Assess every named prior run (confirmed by the engineer) and, if asked, runs found on the server: first the
+    runs of the same test id, then (when none of those can serve) the newest same-graph runs."""
+    def assess_all(wanted):
+        out = []
+        for gid, confirmed in wanted:
+            try:
+                good_history = client.request("POST", f"/threads/{gid}/history", {"limit": 1000})
+            except G3Error as exc:
+                out.append(Source(gid, confirmed, why=f"cannot be read: {exc}"))
+                continue
+            out.append(assess(gid, confirmed, history, context, good_history,
                               _context_of(client, gid, good_history) if good_history else None, checks, owners))
+        return out
+
+    wanted = [(g, True) for g in dict.fromkeys(good_runs) if g != thread_id]
+    known = {g for g, _ in wanted} | {thread_id}
+    sources = assess_all(wanted)
+    if discover:
+        paired = _paired_runs(client, graph_id, test_id, known) if test_id else []
+        sources += (found := assess_all([(g, False) for g in paired]))
+        if not any(s.eligible for s in found):  # the old behaviour: newest same-graph runs, hoping for the same input
+            known |= set(paired)
+            recent = client.request("POST", "/threads/search", {"metadata": {"graph_id": graph_id}, "limit": 50}) or []
+            # Sherlock's own trial forks are never sources (they carry `sherlock_fork_of`).
+            own = [t for t in recent if t["thread_id"] not in known and "sherlock_fork_of" not in (t.get("metadata") or {})]
+            sources += assess_all([(t["thread_id"], False) for t in own][:DISCOVER_CAP])
     return sources
 
 
@@ -250,7 +273,8 @@ def _diagnose(client, thread_id, known_good, checks, cassette_path, budget, cont
         context = _context_of(client, thread_id, history)
     graph_id = (thread.get("metadata") or {}).get("graph_id")
 
-    sources = (_gather_sources(client, thread_id, graph_id, history, context, checks, good_runs, discover_good, node_map)
+    sources = (_gather_sources(client, thread_id, graph_id, history, context, checks, good_runs, discover_good, node_map,
+                             (thread.get("metadata") or {}).get("sherlock_test"))
                if (good_runs or discover_good) else [])
     g1 = g1_disabled()
     nominated: list[str] = []
