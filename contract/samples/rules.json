@@ -1,0 +1,16 @@
+{
+  "file": "checks/sherlock.yaml",
+  "output_key": "final_output",
+  "rules": [
+    {
+      "type": "contains",
+      "value": "over_limit=no;",
+      "note": "credits are within the cap for the student's standing"
+    },
+    {
+      "type": "contains",
+      "value": "clashes=0;",
+      "note": null
+    }
+  ]
+}

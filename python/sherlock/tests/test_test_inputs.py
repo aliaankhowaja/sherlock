@@ -1,12 +1,14 @@
 """The file-based test runner without a server: inputs parsing, CSV, accept, pairing by test id, the contract."""
 
 import json
+import urllib.error
 
 import pytest
 from test_contract import CONTRACT, validator
 
+from sherlock.g3 import G3Error, parse_sse
 from sherlock.inputs import InputsError, accept, load_cases, resolve_graphs
-from sherlock.testrun import RunnerError, accept_session, results_dir
+from sherlock.testrun import RunnerError, _run_case, accept_session, results_dir
 
 LINES = [
     {"id": "a", "graph": "g1", "input": {"q": "one"}},
@@ -140,3 +142,70 @@ def test_the_samples_and_the_runner_output_match_the_schemas():
     assert len(load_cases(CONTRACT / "samples" / "test-inputs.jsonl")) == 2
     event = {"event": "test", "index": 1, "total": 2, "id": "a", "thread_id": None, "outcome": "error"}
     validator("test-progress-event").validate(event)
+
+
+# --- live per-agent progress ---------------------------------------------------------------------
+
+SSE = (b'event: metadata\r\ndata: {"run_id":"r"}\r\n\r\n'
+       b'event: updates\r\ndata: {"parse":{"a":1}}\r\n\r\n'
+       b'event: updates\r\ndata: {"calc":{"t":1},"__interrupt__":[]}\r\n\r\n'
+       b'event: end\r\ndata: \r\n\r\n')
+
+
+def test_parse_sse_reads_events_in_order_and_joins_data_lines():
+    assert list(parse_sse(SSE.splitlines(keepends=True))) == [
+        ("metadata", '{"run_id":"r"}'), ("updates", '{"parse":{"a":1}}'),
+        ("updates", '{"calc":{"t":1},"__interrupt__":[]}'), ("end", "")]
+    assert list(parse_sse([b"data: a\n", b"data: b\n"])) == [("message", "a\nb")]  # no blank line at the end
+
+
+class FakeServer:
+    """A Client whose stream is a script: a list of (event, data), or an exception to raise at the end."""
+
+    def __init__(self, script=(), stream_error=None):
+        self.script, self.stream_error, self.calls = script, stream_error, []
+
+    def request(self, method, path, body=None):
+        self.calls.append(path)
+        if path == "/threads":
+            return {"thread_id": f"T{self.calls.count('/threads')}"}
+        return {"status": "idle", "values": {}} if method == "GET" else {"final_output": "ok"}
+
+    def stream(self, path, body):
+        self.calls.append(path)
+        assert body["stream_mode"] == ["updates"]
+        yield from self.script
+        if self.stream_error:
+            raise self.stream_error
+
+
+CASE = type("C", (), {"id": "t", "graph": "g", "input": {}})()
+
+
+def test_run_case_reports_each_finished_agent_and_skips_dunder_keys():
+    seen = []
+    server = FakeServer([(e, d) for e, d in parse_sse(SSE.splitlines(keepends=True))])
+    tid, _ = _run_case(server, CASE, lambda t, n: seen.append((t, n)))
+    assert tid == "T1" and seen == [("T1", "parse"), ("T1", "calc")]
+    assert not any(c.endswith("/runs/wait") for c in server.calls)
+
+
+def test_run_case_falls_back_to_wait_when_the_stream_cannot_open():
+    seen = []
+    server = FakeServer(stream_error=urllib.error.HTTPError("http://x", 404, "no", {}, None))
+    tid, _ = _run_case(server, CASE, lambda t, n: seen.append(n))
+    assert tid == "T1" and seen == [] and server.calls.count("/threads") == 1
+    assert server.calls[-2:] == ["/threads/T1/runs/wait", "/threads/T1"]
+
+
+def test_run_case_starts_a_fresh_thread_when_the_stream_breaks_midway():
+    server = FakeServer([("metadata", "{}")], stream_error=ConnectionResetError())
+    tid, _ = _run_case(server, CASE)
+    assert tid == "T2" and server.calls[-2:] == ["/threads/T2/runs/wait", "/threads/T2"]
+
+
+def test_run_case_raises_when_the_graph_raises():
+    server = FakeServer([("error", '{"error":"ValueError","message":"boom"}')])
+    with pytest.raises(G3Error, match="boom"):
+        _run_case(server, CASE)
+    assert not any(c.endswith("/runs/wait") for c in server.calls)

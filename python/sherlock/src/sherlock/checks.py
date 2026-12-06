@@ -82,6 +82,38 @@ def load_checks(path: Path | str | None = None, start: Path | None = None) -> Ch
     return Checks(assertions, str(doc.get("output_key") or DEFAULT_OUTPUT_KEY), found.parent, found)
 
 
+def _end_of(node):
+    """The end mark of the last scalar a rule ends with: where its line's trailing comment starts."""
+    while isinstance(node, (yaml.MappingNode, yaml.SequenceNode)) and not node.flow_style and node.value:
+        node = node.value[-1][1] if isinstance(node, yaml.MappingNode) else node.value[-1]
+    return node.end_mark
+
+
+def _assert_nodes(mapping) -> list:
+    """The YAML nodes of the `assert:` list items of a mapping node, in the order load_checks reads them."""
+    return [n for k, v in mapping.value if k.value == "assert" and isinstance(v, yaml.SequenceNode) for n in v.value]
+
+
+def rules(checks: Checks) -> list[dict]:
+    """Each assertion as written in the file, plus `note`: the YAML comment after it on its line, or None."""
+    text = checks.path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    root = yaml.compose(text)
+    nodes = []
+    for key, val in root.value:  # defaultTest.assert first, then assert: the same order as `assertions`
+        if key.value == "defaultTest" and isinstance(val, yaml.MappingNode):
+            nodes += _assert_nodes(val)
+    nodes += _assert_nodes(root)
+    if len(nodes) != len(checks.assertions):  # anchors or merges: the notes cannot be matched to rules
+        nodes = [None] * len(checks.assertions)
+    out = []
+    for a, node in zip(checks.assertions, nodes):
+        end = _end_of(node) if node is not None else None
+        m = re.match(r"\s*#\s*(.*)$", lines[end.line][end.column:]) if end is not None else None
+        out.append({**a, "note": (m.group(1).strip() or None) if m else None})
+    return out
+
+
 def _resolve(value, base_dir: Path):
     """`file://` values resolve against the config file's directory, never cwd (FR-C2)."""
     if isinstance(value, list):

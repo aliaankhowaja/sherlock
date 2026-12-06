@@ -85,6 +85,27 @@ class Client:
             raise G3Error(f"cannot reach the LangGraph server at {self.base}: {exc}") from exc
         return json.loads(raw) if raw else None
 
+    def stream(self, path, body):
+        """POST and yield (event, data) for each server-sent event as it arrives. Raises OSError (HTTPError too)."""
+        headers = {"Content-Type": "application/json", **({"x-api-key": self.api_key} if self.api_key else {})}
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), method="POST", headers=headers)
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            yield from parse_sse(resp)
+
+
+def parse_sse(lines):
+    """(event, data) for each event in an SSE byte-line stream; data lines are joined with newlines."""
+    event, data = None, []
+    for raw in [*lines, b""]:
+        line = raw.decode("utf-8").rstrip("\r\n")
+        if line.startswith("event:"):
+            event = line[6:].strip()
+        elif line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+        elif not line and (event or data):
+            yield event or "message", "\n".join(data)
+            event, data = None, []
+
 
 # --- planning (pure) -------------------------------------------------------------------------
 

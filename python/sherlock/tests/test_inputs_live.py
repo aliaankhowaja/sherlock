@@ -84,7 +84,7 @@ def test_test_then_accept_then_a_broken_setting_pairs_by_test_id(work):
     assert first["counts"] == {"pass": N, "fail": 0, "error": 0, "unchecked": 0}
     assert [r["output"] for r in first["results"]][:3] == ["total=1", "total=2", "total=3"]
     events = [json.loads(x) for x in good.stderr.splitlines() if x.startswith("{")]
-    assert [e["id"] for e in events] == [f"t{i}" for i in range(N)]
+    assert [e["id"] for e in events if e["event"] == "test"] == [f"t{i}" for i in range(N)]
     for e in events:
         validator("test-progress-event").validate(e)
 
@@ -113,3 +113,17 @@ def test_test_then_accept_then_a_broken_setting_pairs_by_test_id(work):
     validator("diagnosis").validate(result)
     assert result["known_good_source"]["thread_id"] == pair, result["sources_considered"]
     assert result["status"] == "found" and result["minimal_sets"] == [["calc"]]
+
+
+def test_progress_streams_each_agent_as_it_finishes(work):
+    (work / "tests" / "one.jsonl").write_text(json.dumps({"id": "solo", "input": {"a": 2, "b": 3}}) + "\n")
+    run = sherlock(work, "test", "--inputs", "tests/one.jsonl", "--progress")
+    assert run.returncode == 0, run.stderr[-2000:]
+    events = [json.loads(x) for x in run.stderr.splitlines() if x.startswith("{")]
+    for e in events:
+        validator("test-progress-event").validate(e)
+    assert [(e["event"], e.get("node")) for e in events] == [
+        ("node", "parse"), ("node", "calc"), ("node", "fmt"), ("test", None)]
+    summary = json.loads(run.stdout)
+    assert {e["thread_id"] for e in events} == {summary["results"][0]["thread_id"]}
+    assert summary["results"][0]["output"] == "total=5" and summary["counts"]["pass"] == 1
