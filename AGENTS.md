@@ -26,6 +26,9 @@ make test        # full gate (adds the ~5 minute evaluation); = ./scripts/test.s
 make doctor      # missing tools, versions, ports, with fixes
 ```
 
+The user-facing command is `sherlock` (`cargo run -p cli -- <command>`): `rec <cmd>`, `test`, `why <run-id>`, `check`, `ui`, `list`, `show <id>`.
+`rec`, `test`, `why` and `check` run `sherlock-rec` (flag `--sherlock-rec`, env `SHERLOCK_REC`, then `PATH`). `serve`, `diagnoses` and `ingest` still work but are hidden from `--help`.
+
 No `make`: run `bash scripts/<name>.sh`. Per language:
 `cd python/sherlock && uv run pytest -q` · `cd eval/harness && uv run pytest -q` ·
 `cargo test -p app-core|api|cli` · `cargo clippy --all-targets -- -D warnings` · `cargo fmt --check` · `cd ui && npm run lint && npm run build`.

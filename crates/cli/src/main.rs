@@ -1,5 +1,7 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod forward;
+
 #[derive(Parser, Debug)]
 #[command(name = "sherlock", about = "Multi-agent team debugger")]
 struct Cli {
@@ -9,12 +11,109 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Start the API server and serve the embedded React UI
+    /// Record any command so Sherlock can replay it offline: `sherlock rec python app.py`
+    Rec(RecArgs),
+    /// Run pytest and record it: `sherlock test -k my_test`
+    Test(PassArgs),
+    /// Explain one failed run: which agents to blame, or "cannot say"
+    Why(WhyCliArgs),
+    /// Score an output against your check file
+    Check(PassArgs),
+    /// Open the web app
+    Ui(ServeArgs),
+    /// List diagnoses, newest first
+    List(ReadArgs),
+    /// Show one diagnosis: verdict, per-node status, trial log
+    Show(ShowArgs),
+    /// Start the API server and serve the embedded React UI (same as `ui`)
+    #[command(hide = true)]
     Serve(ServeArgs),
     /// Ingest data from a LangGraph API server
+    #[command(hide = true)]
     Ingest(IngestArgs),
     /// Read diagnoses written by `sherlock-rec diagnose`
+    #[command(hide = true)]
     Diagnoses(DiagnosesArgs),
+}
+
+#[derive(Args, Debug)]
+struct RecArgs {
+    /// Serve calls from the recording instead of going live
+    #[arg(long)]
+    replay: bool,
+
+    /// Recording file (default `.sherlock/cassette.db`)
+    #[arg(long)]
+    cassette: Option<std::path::PathBuf>,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// The command to record, as you would type it: `python app.py`, `langgraph dev`
+    #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+    command: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+struct PassArgs {
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Passed on unchanged
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    args: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+struct WhyCliArgs {
+    /// The failed run (its thread id)
+    run_id: String,
+
+    /// A run that passed; default: the newest passing run of the same team
+    #[arg(long)]
+    good_run: Option<String>,
+
+    /// Recorded project (`.sherlock/cassette.db`, `checks/<graph_id>.yaml`); default: this folder
+    #[arg(long)]
+    project: Option<std::path::PathBuf>,
+
+    /// Where the diagnosis is written (default `<project>/.sherlock`)
+    #[arg(long)]
+    out: Option<std::path::PathBuf>,
+
+    /// Base URL of the LangGraph server started with `sherlock rec --replay`
+    #[arg(long, default_value = "http://127.0.0.1:2024")]
+    langgraph_url: String,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Print JSON instead of text
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args, Debug)]
+struct ReadArgs {
+    /// Sherlock state directory; diagnoses are read from `<dir>/diagnoses/`
+    #[arg(long, default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
+    /// Print JSON instead of text
+    #[arg(long, default_value_t = false)]
+    json: bool,
+}
+
+#[derive(Args, Debug)]
+struct ShowArgs {
+    /// Thread id of the diagnosed run
+    thread_id: String,
+
+    #[command(flatten)]
+    read: ReadArgs,
 }
 
 #[derive(Args, Debug)]
@@ -105,7 +204,7 @@ enum IngestSource {
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Serve(args) => {
+        Commands::Serve(args) | Commands::Ui(args) => {
             let url = format!("http://{}:{}", args.host, args.port);
             if !args.no_open
                 && let Err(e) = webbrowser::open(&url)
@@ -140,24 +239,59 @@ async fn main() -> anyhow::Result<()> {
             })
             .await?;
         }
-        Commands::Diagnoses(args) => {
-            let store = app_core::diagnosis::DiagnosisStore::new(&args.sherlock_dir);
-            match args.command {
-                DiagnosesCommands::List => {
-                    let list = store.list();
-                    if args.json {
-                        println!("{}", render_json(&list)?);
-                    } else {
-                        print!("{}", render_diagnosis_list(&list));
-                    }
-                }
-                DiagnosesCommands::Show { thread_id } => {
-                    let diagnosis = store.get(&thread_id)?;
-                    if args.json {
+        Commands::Diagnoses(args) => match args.command {
+            DiagnosesCommands::List => list(&args.sherlock_dir, args.json)?,
+            DiagnosesCommands::Show { thread_id } => {
+                show(&args.sherlock_dir, args.json, &thread_id)?
+            }
+        },
+        Commands::List(args) => list(&args.sherlock_dir, args.json)?,
+        Commands::Show(args) => show(&args.read.sherlock_dir, args.read.json, &args.thread_id)?,
+        Commands::Rec(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            let argv = forward::rec_argv(
+                &program,
+                args.replay,
+                args.cassette.as_deref(),
+                &args.command,
+            );
+            std::process::exit(forward::run_attached(&argv));
+        }
+        Commands::Test(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            std::process::exit(forward::run_attached(&forward::test_argv(
+                &program, &args.args,
+            )));
+        }
+        Commands::Check(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            std::process::exit(forward::run_attached(&forward::check_argv(
+                &program, &args.args,
+            )));
+        }
+        Commands::Why(args) => {
+            let json = args.json;
+            let transport = HttpTransport::new(args.langgraph_url.clone(), None);
+            let why = forward::WhyArgs {
+                run_id: args.run_id,
+                good_run: args.good_run,
+                project: args.project,
+                out: args.out,
+                langgraph_url: args.langgraph_url,
+                program: forward::resolve_program(args.sherlock_rec),
+            };
+            match forward::why(&why, &transport) {
+                Ok((code, diagnosis)) => {
+                    if json {
                         println!("{}", render_json(&diagnosis)?);
                     } else {
                         print!("{}", render_diagnosis(&diagnosis));
                     }
+                    std::process::exit(code);
+                }
+                Err((code, message)) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(code);
                 }
             }
         }
@@ -235,6 +369,26 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+fn list(dir: &std::path::Path, json: bool) -> anyhow::Result<()> {
+    let list = app_core::diagnosis::DiagnosisStore::new(dir).list();
+    if json {
+        println!("{}", render_json(&list)?);
+    } else {
+        print!("{}", render_diagnosis_list(&list));
+    }
+    Ok(())
+}
+
+fn show(dir: &std::path::Path, json: bool, thread_id: &str) -> anyhow::Result<()> {
+    let diagnosis = app_core::diagnosis::DiagnosisStore::new(dir).get(thread_id)?;
+    if json {
+        println!("{}", render_json(&diagnosis)?);
+    } else {
+        print!("{}", render_diagnosis(&diagnosis));
     }
     Ok(())
 }
@@ -394,6 +548,21 @@ impl app_core::langsmith::LangSmithTransport for LangSmithHttp {
 }
 
 impl app_core::ingestion::LangGraphTransport for HttpTransport {
+    fn get_json(&self, path: &str) -> anyhow::Result<serde_json::Value> {
+        let url = format!("{}{}", self.base_url, path);
+        let mut request = ureq::get(&url);
+        if let Some(key) = &self.api_key {
+            request = request.header("X-Api-Key", key);
+        }
+        let mut response = request
+            .call()
+            .map_err(|e| anyhow::anyhow!("GET {url} failed: {e}"))?;
+        response
+            .body_mut()
+            .read_json()
+            .map_err(|e| anyhow::anyhow!("invalid JSON from {url}: {e}"))
+    }
+
     fn post_json(&self, path: &str, body: serde_json::Value) -> anyhow::Result<serde_json::Value> {
         let url = format!("{}{}", self.base_url, path);
         let mut request = ureq::post(&url);
@@ -677,6 +846,78 @@ mod tests {
         );
         assert_eq!(args.sherlock_dir, std::path::PathBuf::from("x"));
         assert!(Cli::try_parse_from(["sherlock", "diagnoses", "show"]).is_err());
+    }
+
+    #[test]
+    fn rec_takes_the_rest_of_the_line_as_the_command_with_no_dashes() {
+        let Commands::Rec(a) =
+            parse(&["sherlock", "rec", "python", "app.py", "--port", "5"]).command
+        else {
+            panic!("expected rec");
+        };
+        assert_eq!(a.command, ["python", "app.py", "--port", "5"]);
+        assert!(!a.replay && a.cassette.is_none());
+        let Commands::Rec(a) = parse(&[
+            "sherlock",
+            "rec",
+            "--replay",
+            "--cassette",
+            "c.db",
+            "langgraph",
+            "dev",
+            "--replay",
+        ])
+        .command
+        else {
+            panic!("expected rec");
+        };
+        assert!(a.replay);
+        assert_eq!(a.cassette, Some(std::path::PathBuf::from("c.db")));
+        assert_eq!(a.command, ["langgraph", "dev", "--replay"]);
+        assert!(Cli::try_parse_from(["sherlock", "rec"]).is_err());
+    }
+
+    #[test]
+    fn test_and_check_pass_their_arguments_on_untouched() {
+        let Commands::Test(a) = parse(&["sherlock", "test", "-k", "slow", "-x"]).command else {
+            panic!("expected test");
+        };
+        assert_eq!(a.args, ["-k", "slow", "-x"]);
+        let Commands::Check(a) =
+            parse(&["sherlock", "check", "-c", "z.yaml", "--output", "hi"]).command
+        else {
+            panic!("expected check");
+        };
+        assert_eq!(a.args, ["-c", "z.yaml", "--output", "hi"]);
+    }
+
+    #[test]
+    fn why_ui_list_and_show_parse() {
+        let Commands::Why(a) =
+            parse(&["sherlock", "why", "r1", "--good-run", "g1", "--json"]).command
+        else {
+            panic!("expected why");
+        };
+        assert_eq!(
+            (a.run_id.as_str(), a.good_run.as_deref(), a.json),
+            ("r1", Some("g1"), true)
+        );
+        assert!(Cli::try_parse_from(["sherlock", "why"]).is_err());
+        assert!(matches!(
+            parse(&["sherlock", "ui", "--no-open"]).command,
+            Commands::Ui(a) if a.no_open
+        ));
+        let Commands::Show(a) =
+            parse(&["sherlock", "show", "t1", "--sherlock-dir", "x", "--json"]).command
+        else {
+            panic!("expected show");
+        };
+        assert_eq!(a.thread_id, "t1");
+        assert!(a.read.json && a.read.sherlock_dir.as_os_str() == "x");
+        assert!(matches!(
+            parse(&["sherlock", "list"]).command,
+            Commands::List(_)
+        ));
     }
 
     #[test]
