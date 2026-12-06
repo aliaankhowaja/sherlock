@@ -5,7 +5,9 @@
 > **This is the live progress tracker.** Read it before starting work; update it before you stop.
 > Scope is set by [`spec.md`](spec.md), which governs. The status columns inside the spec are a 12 October snapshot — **live status lives here only.** Session rules (model, commits) are in [`../../AGENTS.md`](../../AGENTS.md).
 
-**Last updated:** 2026-12-06 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`; UX rebuild on `ux-redesign`
+**Last updated:** 2026-12-06 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`; UX rebuild on `ux-redesign`; replay corpus on `replay-corpus`
+
+Replay corpus ([`replay-corpus-plan.md`](replay-corpus-plan.md); method and results in [`../eval/replay_corpus/README.md`](../eval/replay_corpus/README.md)), run 2026-11-17/18 on branch `replay-corpus`: pilot passed every automatic rule (30 kept in 47 attempts); full run 185 kept of 300 attempts (the whole capped pool), 0 rule failures, 0 drops, no reply cut off; the abstain case ended `unrecorded_call` with `{preface, steer}` unverified. Model: Qwen3.8 27B Q8_0 on llama.cpp at `reasoning_effort` xhigh, `max_tokens` 120000. Data: `python/sherlock/eval/.replay_corpus/` (gitignored, 319 MB). **Not usable or publishable yet:** a person must read the 30 pilot transcripts (the first 30 in `transcripts.md`). Changes to the plan: one shared `tidy()` answer rule for key and reply; an allowlist of self-contained benchmarks (gsm8k, math, scibench, simpleqa_verified) instead of the four-name blocklist; full reasoning effort and window. Open for Ibraheem: simpleqa kept 4/50; exact match drops rounding (`6.6` vs `6.594`); the 200 cap was not reached.
 
 **UX rebuild (branch `ux-redesign`, not merged).** The demo wizard is replaced by a run-first product. Plan and open team decisions: [`ux-redesign.md`](ux-redesign.md).
 - `/` is a list of runs, failures first. It is backed by the new `GET /api/runs/summary`.
