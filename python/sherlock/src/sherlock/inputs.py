@@ -1,7 +1,8 @@
 """Test inputs: `tests/inputs.jsonl` (or `.csv`) -> test cases, and writing accepted answers back.
 
 One JSON object per line: {"id": ..., "graph": ... (optional), "input": {...graph input state...},
-"expected": ... (optional: the value of the check's output_key)}. A CSV has `id`, one column per input key
+"expected": ... (optional: the value of the check's output_key), "context": {...} (optional: run settings,
+merged over the project's `context_file`)}. A CSV has `id`, one column per input key
 (values are strings, empty cells are left out) and an optional `expected` column. Every problem in the file is
 reported with its line number, all at once.
 """
@@ -15,7 +16,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-KEYS = {"id", "graph", "input", "expected"}
+KEYS = {"id", "graph", "input", "expected", "context"}
 
 
 class InputsError(Exception):
@@ -34,6 +35,7 @@ class Case:
     line: int
     has_expected: bool = False
     expected: object = None
+    context: dict | None = None
 
 
 def _rows(path: Path, errors: list[str]):
@@ -83,7 +85,7 @@ def load_cases(path: Path | str) -> list[Case]:
     for n, obj in _rows(path, errors):
         where, before = f"{path.name}:{n}", len(errors)
         for key in sorted(set(obj) - KEYS):
-            errors.append(f"{where}: unknown key {key!r} (allowed: id, graph, input, expected)")
+            errors.append(f"{where}: unknown key {key!r} (allowed: id, graph, input, expected, context)")
         tid = obj.get("id")
         if not isinstance(tid, str) or not tid.strip():
             errors.append(f"{where}: `id` must be a non-empty string")
@@ -97,8 +99,11 @@ def load_cases(path: Path | str) -> list[Case]:
             errors.append(f"{where}: `graph` must be a non-empty string")
         if "expected" in obj and obj["expected"] is None:
             errors.append(f"{where}: `expected` cannot be null; leave it out to use the project's check file")
+        if "context" in obj and not isinstance(obj["context"], dict):
+            errors.append(f"{where}: `context` must be an object (run settings for this test)")
         if len(errors) == before:
-            cases.append(Case(tid, obj["input"], obj.get("graph"), n, "expected" in obj, obj.get("expected")))
+            cases.append(Case(tid, obj["input"], obj.get("graph"), n, "expected" in obj, obj.get("expected"),
+                              obj.get("context")))
     if not errors and not cases:
         errors.append(f"{path.name}: no test cases")
     if errors:

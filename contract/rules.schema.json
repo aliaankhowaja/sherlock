@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "sherlock-contract/rules.schema.json",
   "title": "Output of `sherlock-rec rules`",
-  "description": "The rules of the project's check file, as written, for display. `file` is relative to the project directory when the check file is inside it, else absolute. `output_key` is the state key the rules are scored against. Each rule is the assertion object from the file (`type`, usually `value`, any extra promptfoo fields, `file://` values unresolved) plus `note`: the YAML comment after the rule on its line, or null. Order is the order the checks run: `defaultTest.assert` first, then `assert`. Exit 2 with a message on stderr (nothing on stdout) when there is no check file; exit 1 when the file is unusable.",
+  "description": "The rules of the project's check file, as written, for display. `file` is relative to the project directory when the check file is inside it, else absolute. `output_key` is the state key the rules are scored against. Each rule is the assertion object from the file (`type`, usually `value`, any extra promptfoo fields, `file://` values unresolved) plus `note`: the YAML comment after the rule on its line, or null. Order is the order the checks run: `defaultTest.assert` first, then `assert`. Exit 2 with a message on stderr (nothing on stdout) when there is no check file; exit 1 when the file is unusable. `context_file` is present only when the check file names one.",
   "type": "object",
   "required": [
     "file",
@@ -44,6 +44,11 @@
           }
         }
       }
+    },
+    "context_file": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the `context_file:` of the check file (run settings `test` sends on every run), as written; absent when the check file has none"
     }
   }
 }

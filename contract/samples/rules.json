@@ -12,5 +12,6 @@
       "value": "clashes=0;",
       "note": null
     }
-  ]
+  ],
+  "context_file": "config.yaml"
 }

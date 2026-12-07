@@ -324,8 +324,11 @@ def _rules(args) -> int:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
     inside = checks.path.is_relative_to(project)
-    print(json.dumps({"file": checks.path.relative_to(project).as_posix() if inside else str(checks.path),
-                      "output_key": checks.output_key, "rules": listed}, indent=2))
+    out = {"file": checks.path.relative_to(project).as_posix() if inside else str(checks.path),
+           "output_key": checks.output_key, "rules": listed}
+    if checks.context_file:
+        out["context_file"] = checks.context_file
+    print(json.dumps(out, indent=2))
     return 0
 
 

@@ -18,6 +18,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import yaml
+
 from sherlock.checks import DEFAULT_OUTPUT_KEY, CheckError, discover, evaluate, load_checks
 from sherlock.g3 import Client, G3Error
 from sherlock.inputs import accept, load_cases, resolve_graphs
@@ -83,7 +85,23 @@ def _stop(proc) -> None:
             proc.wait()
 
 
-def _run_case(client: Client, case, on_node=None) -> tuple[str, dict]:
+def load_settings(project: Path, checks) -> dict:
+    """The run settings of `context_file:` (a YAML or JSON mapping, relative to the project); {} when there is none."""
+    if not (checks and checks.context_file):
+        return {}
+    path = project / checks.context_file  # an absolute name stays itself
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))  # JSON is YAML
+    except (OSError, yaml.YAMLError) as exc:
+        raise RunnerError(f"cannot read the settings file {path}: {exc}") from exc
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise RunnerError(f"{path}: the settings file must be a mapping of setting names to values")
+    return data
+
+
+def _run_case(client: Client, case, on_node=None, settings: dict | None = None) -> tuple[str, dict]:
     """(thread id, the finished thread). Raises G3Error when the run itself fails.
 
     Streams `updates` so each finished agent is reported to `on_node(thread_id, node)`. When the stream cannot be
@@ -93,6 +111,9 @@ def _run_case(client: Client, case, on_node=None) -> tuple[str, dict]:
     meta = {"metadata": {"sherlock_test": case.id}}
     tid = client.request("POST", "/threads", meta)["thread_id"]
     body = {"assistant_id": case.graph, "input": case.input, "durability": "sync"}
+    context = {**(settings or {}), **(case.context or {})}
+    if context:  # recorded with the run, so a diagnosis can tell what each run's settings were
+        body["context"] = context
     started = False
     try:
         for event, data in client.stream(f"/threads/{tid}/runs/stream", {**body, "stream_mode": ["updates"]}):
@@ -122,8 +143,18 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
     except CheckError as exc:
         raise RunnerError(str(exc)) from exc
     key = checks.output_key if checks else DEFAULT_OUTPUT_KEY
+    settings = load_settings(project, checks)  # before the app starts: a bad file fails fast
     session = uuid.uuid4().hex[:12]
-    proc, url = _start(project, session, results_dir(project) / f"{session}.server.log")
+    # A marker for `sherlock ui`: while it exists the web app keeps its own replay app down, because two servers in one
+    # project folder overwrite each other's saved threads.
+    marker = results_dir(project) / f"{session}.running"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(str(os.getpid()), encoding="utf-8")
+    try:
+        proc, url = _start(project, session, results_dir(project) / f"{session}.server.log")
+    except BaseException:
+        marker.unlink(missing_ok=True)
+        raise
     client, results = Client(url, timeout=600), []
     try:
         for i, case in enumerate(cases, 1):
@@ -131,7 +162,7 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
                 {"event": "node", "index": i, "total": len(cases), "id": case.id, "thread_id": tid, "node": node}))
             row = {"id": case.id, "graph": case.graph, "thread_id": None, "outcome": "error", "output": None}
             try:
-                row["thread_id"], thread = _run_case(client, case, on_node)
+                row["thread_id"], thread = _run_case(client, case, on_node, settings)
                 if thread.get("status") == "error":
                     raise G3Error("the run ended in error status")
                 out = (thread.get("values") or {}).get(key)
@@ -158,6 +189,7 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
                           "thread_id": row["thread_id"], "outcome": row["outcome"]})
     finally:
         _stop(proc)
+        marker.unlink(missing_ok=True)
     counts = {o: sum(r["outcome"] == o for r in results) for o in ("pass", "fail", "error", "unchecked")}
     summary = {"session": session, "output_key": key, "counts": counts, "results": results}
     path = results_dir(project) / f"{session}.json"
