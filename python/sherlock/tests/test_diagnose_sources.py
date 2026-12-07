@@ -174,3 +174,32 @@ def test_cli_abstaining_before_any_trial_exits_75_and_saves_the_artifact(cassett
     saved = json.loads((tmp_path / "out" / "diagnoses" / "T.json").read_text(encoding="utf-8"))
     assert saved["reason_code"] == "cannot_attribute" and saved["counts"].get("total", 0) == 0
     assert "0 fix" in capsys.readouterr().err
+
+
+# --- `--operator auto`: the context operator first, the behaviour swap when no run setting differs --------------
+
+def test_auto_keeps_the_context_result_when_the_settings_differ(cassette):
+    r = dx(SrcServer(TWO, {"G1": (good_history(), CLEAN)}), cassette, good_runs=["G1"], operator="auto")
+    assert r["status"] == "found" and r["minimal_sets"] == [["retriever", "extractor"]]
+    assert r["operator"] == r["operator_used"] == "context"
+    assert all(t["operator"] == "context" for t in r["trials"])
+
+
+def test_auto_falls_back_to_the_swap_when_no_setting_differs_and_says_so(cassette):
+    events = []
+    r = dx(SrcServer(TWO, {"G1": (good_history(), {"faults": TWO})}), cassette, good_runs=["G1"], operator="auto",
+           progress=events.append)
+    assert r["operator"] == r["operator_used"] == "output"
+    assert r["reason_code"] != "no_candidates" and r["trials"] and all(t["operator"] == "output" for t in r["trials"])
+    assert [e["event"] for e in events].count("operator") == 1 and events[-1]["event"] == "done"
+    assert r["limitations"][1].startswith("restoration swaps in")
+
+
+def test_auto_without_a_passing_run_stays_on_the_context_operator(cassette):
+    r = dx(SrcServer(TWO, {}), cassette, known_good=KG, operator="auto")
+    assert r["operator_used"] == "context" and r["status"] == "found"
+
+
+def test_a_named_operator_is_never_second_guessed(cassette):
+    r = dx(SrcServer(TWO, {"G1": (good_history(), {"faults": TWO})}), cassette, good_runs=["G1"], operator="context")
+    assert r["operator_used"] == "context" and r["reason_code"] == "no_candidates"

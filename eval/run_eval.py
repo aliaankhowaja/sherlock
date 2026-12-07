@@ -116,7 +116,7 @@ def _gate_probes(client, c, tid, team, checks, cassette, good, decoy, ghost):
 
     def run(name, expect, ok, **kw):
         kw.setdefault("good_runs", [good])
-        art = diagnose(client, tid, None, checks, cassette, Budget(), node_map=team.node_map, **kw)
+        art = diagnose(client, tid, None, checks, cassette, Budget(), node_map=team.node_map, operator="context", **kw)
         gs = art.get("gate_summary") or {}
         out.append({"case": c.id, "probe": name, "expect": expect, "status": art["status"],
                     "reason_code": art.get("reason_code"), "minimal_sets": art.get("minimal_sets", []),
@@ -148,20 +148,20 @@ def _run_group(cases, seed):
             tid = failed[c.id]
             if c.split == "probe":  # planted but harmless: the run passes, a diagnosis must say so
                 art = diagnose(client, tid, None, checks, cassette, Budget(), good_runs=[good[c.team]],
-                               node_map=team.node_map)
+                               node_map=team.node_map, operator="context")
                 probes.append({"case": c.id, "probe": "harmless", "expect": "already_passes", "status": art["status"],
                                "reason_code": art.get("reason_code"), "minimal_sets": [], "trials_used": 0,
                                "g1_nominated": 0, "g2_cut": 0, "ok": art.get("reason_code") == "already_passes"})
                 continue
             before = _history(client, tid)
             art = diagnose(client, tid, None, checks, cassette, Budget(), good_runs=[good[c.team]],
-                           node_map=team.node_map)
+                           node_map=team.node_map, operator="context")
             write_artifact(art, work / ".sherlock")
             artifacts.append((c.id, art))
             after = _history(client, tid)
             unchanged.append((c.id, before == after))
             fake = diagnose(client, tid, None, checks, cassette, Budget(), good_runs=[good[c.team]],
-                            node_map=team.node_map, g1={"backend": "fake"})
+                            node_map=team.node_map, g1={"backend": "fake"}, operator="context")
             if answer(fake) != answer(art):
                 g1_changed.append(c.id)  # AC-G1-1: G1 may reorder trials, never change the answer
             good_hist = _history(client, good[c.team])

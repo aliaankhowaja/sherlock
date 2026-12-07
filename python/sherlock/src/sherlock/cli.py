@@ -427,8 +427,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="also look for passing same-input runs of the same graph on the server (unconfirmed)")
     dg.add_argument("--suspect", action="append", metavar="NODE[->NODE]",
                     help="shortlist a node; the path check discards it unless it names a recorded arrow (repeatable)")
-    dg.add_argument("--operator", choices=["context", "output"], default="context",
-                    help="how a node is restored: `context` patches its run-context behaviour (default); `output` "
+    dg.add_argument("--operator", choices=["auto", "context", "output"], default="auto",
+                    help="how a node is restored: `auto` (default) tries `context` and, when no run setting differs "
+                         "between the two runs, `output`; `context` patches its run-context behaviour; `output` "
                          "skips it and swaps in its output from the passing run, for behaviour the context does not "
                          "carry (an external API, code or provider that changed)")
     dg.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from cwd)")
