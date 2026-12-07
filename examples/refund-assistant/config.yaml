@@ -1,0 +1,8 @@
+# The store's refund settings. Sherlock sends this file with every test run, so each recording says
+# which settings it was made with. The comment after each setting names the agent that reads it.
+orders_api_version: v1              # order_lookup: which version of the orders service to call
+return_window_days: 30              # policy_checker: days after purchase that a return is accepted
+non_returnable_categories: [beauty, grocery, gift_card]   # policy_checker: items that can never be returned
+restocking_fee_percent: 10          # refund_calculator: share of the price kept when the customer changed their mind
+fraud_threshold: 70                 # fraud_check: a fraud score at or above this holds the refund for a person to review
+reply_tone: friendly                # reply_writer: how the reply to the customer sounds

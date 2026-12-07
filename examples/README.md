@@ -55,3 +55,16 @@ A submission goes in; per-question marks, late penalty, plagiarism check, total 
 | `rubric-weights-changed` | an outside service answers differently | `rubric_reader` |
 | `slow-sandbox` | two settings changed, only one does harm | `code_runner` |
 | `feedback-and-plagiarism` | a lower threshold and terse feedback | cannot say |
+
+### `refund-assistant/`: a 7-agent online store refund assistant
+
+A customer asks for a refund in plain words; the team looks up the order, checks the return policy and fraud score,
+works out the refund in PKR and writes a reply. Ports 7301 and up.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: finance raised the restocking fee to 25% | `refund_calculator` |
+| `outside` | an outside service answers differently: the orders service now returns paisa | `order_lookup` |
+| `new-policy` | two settings at once: a shorter return window and a stricter fraud threshold | `fraud_check` + `policy_checker` (Omar, Hamza); `fraud_check` (Hina) |
+| `cant-tell` | a reply tone setting and a prompt edit | cannot say |
+| `code` (optional) | a code change across two agents | named, not proven minimal |

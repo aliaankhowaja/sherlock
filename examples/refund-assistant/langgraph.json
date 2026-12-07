@@ -1,0 +1,4 @@
+{
+  "dependencies": ["."],
+  "graphs": {"refund_assistant": "./refund_assistant/graph.py:graph"}
+}
