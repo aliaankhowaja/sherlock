@@ -526,6 +526,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--max-cassette-mb", type=float, default=None, metavar="MB",
                      help="record: stop recording (with a warning; the app keeps running) once the cassette "
                           "reaches this size (default 500, or env SHERLOCK_MAX_CASSETTE_MB)")
+    run.add_argument("--app-port", type=int, metavar="PORT",
+                     help="run this project's LangGraph dev server on PORT instead of a command (what `sherlock ui` "
+                          "and `sherlock why` start; resolves langgraph-cli like `test` does)")
     run.add_argument("cmd", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
     if args.verb == "check":
@@ -551,6 +554,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.verb == "g1-api-check":
         return _g1_api_check(args)
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+    if args.app_port and not cmd:
+        from sherlock.testrun import RunnerError, _langgraph_cmd
+        os.environ.setdefault("LANGGRAPH_CLI_NO_ANALYTICS", "1")  # a replayed app must not try the network
+        try:
+            cmd = _langgraph_cmd(args.app_port)
+        except RunnerError as exc:
+            print(f"sherlock-rec: {exc}", file=sys.stderr)
+            return EXIT_ERROR
     if not cmd:
         ap.error("run: missing command")
     cassette = Path(args.cassette).resolve()
