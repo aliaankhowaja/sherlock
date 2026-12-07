@@ -13,3 +13,4 @@ These are not test fixtures. The fault-injected teams used by the evaluation liv
 ## Examples
 
 - `course-advisor/`: a 14-agent LangGraph course registration advisor with seven plantable bugs. It records the good runs, plants each bug, and shows what Sherlock says (a single agent, two agents together, or "cannot say"). `bash course-advisor/scripts/e2e.sh` runs the whole story in a temp folder and checks the answers.
+- `loan-assistant/`: a seven-agent bank loan pre-approval assistant (payroll and credit bureau lookups, an affordability calculator, a policy checker, a letter writer) with five stories: a setting, two code changes, the outside world, "either one is enough" and an honest "cannot say". `python loan-assistant/e2e.py` runs every story in a temp folder and checks the answers.
