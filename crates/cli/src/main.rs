@@ -1,5 +1,6 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod doctor;
 mod forward;
 mod init;
 
@@ -24,6 +25,8 @@ enum Commands {
     Why(WhyCliArgs),
     /// Score an output against your check file
     Check(PassArgs),
+    /// Check that this machine is ready: engine, web app, and whether this folder is a LangGraph project
+    Doctor(DoctorArgs),
     /// Open the web app
     Ui(ServeArgs),
     /// List diagnoses, newest first
@@ -108,6 +111,13 @@ struct AcceptArgs {
     /// Where test runs are logged (`<dir>/sessions.jsonl`)
     #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
     sherlock_dir: std::path::PathBuf,
+}
+
+#[derive(Args, Debug)]
+struct DoctorArgs {
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -325,6 +335,15 @@ async fn main() -> anyhow::Result<()> {
             );
             let label = [&["rec".to_string()][..], &args.command].concat().join(" ");
             std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
+        }
+        Commands::Doctor(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            let found = doctor::checks(&program, api::has_ui_assets(), &std::env::current_dir()?);
+            let (text, ok) = doctor::report(&found);
+            print!("{text}");
+            if !ok {
+                std::process::exit(1);
+            }
         }
         Commands::Init => {
             let cwd = std::env::current_dir()?;
