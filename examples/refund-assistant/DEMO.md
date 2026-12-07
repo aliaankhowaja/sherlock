@@ -38,7 +38,9 @@ Finding the cause, every time: in the terminal, copy the thread id of a red test
 | Say | "It put the old setting back for that one helper, replayed the recording, and the answer became right. It never called anything live." |
 | Fallback | If the web app misbehaves, use the terminal. If `why` says nothing useful, `python e2e.py settings` shows the expected answer. |
 
-## Story 2: code changed in two places (`code`)
+## Story 2 (optional extra): code changed in two places (`code`)
+
+This is the one story where Sherlock is not fully sure, and that is the point to make. Skip it if time is short; story 4 is the clean "both together" story.
 
 | | |
 |---|---|
@@ -62,7 +64,7 @@ Finding the cause, every time: in the terminal, copy the thread id of a red test
 | Say | "Nothing in our settings differed between the good and the bad run, so there was nothing to put back. Sherlock swapped in what the orders system had said in the good run, and everything became right. The first helper that touched the outside world is the one to blame." |
 | Fallback | If it takes long, say that the recording is being replayed offline, and show `sherlock list`. |
 
-## Story 4: either change breaks it (`either`)
+## Story 4: two changes, either one is enough to break it (`either`)
 
 | | |
 |---|---|
@@ -71,7 +73,7 @@ Finding the cause, every time: in the terminal, copy the thread id of a red test
 | Panel sees | Three red: Hina, Omar, Hamza. |
 | Type | `sherlock why` on Hina, then on Omar |
 | Panel sees | Hina: `fraud_check` only. Omar: `fraud_check` and `policy_checker` together. |
-| Say | "Hina only suffers from the fraud limit, so one fix is enough. Omar suffers from both, so fixing just one does not help him. Sherlock tried each one alone first, and only when that failed did it name the pair." |
+| Say | "Hina only suffers from the fraud limit, so one fix is enough. Omar suffers from both, so fixing just one does not help him. Sherlock tried each one alone first, saw that neither fixed Omar, and only then named the pair. Either change alone was enough to break him, so both have to be put back." |
 | Fallback | Open `config.yaml` and point at the two changed numbers. |
 
 ## Story 5: when Sherlock must say "I cannot tell" (`cant-tell`)

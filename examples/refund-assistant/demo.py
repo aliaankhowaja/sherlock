@@ -28,7 +28,7 @@ STORIES = {
         [("config.yaml", "restocking_fee_percent: 10", "restocking_fee_percent: 25")]),
     "code": (
         "A developer shortened the return window to 14 days and made the calculator pay only 80% after the first week.",
-        "policy_checker and refund_calculator together",
+        "policy_checker and refund_calculator together, named but not proven (Sherlock cannot test either alone)",
         "Follow the marketplace return rules",
         "Returns are now accepted for 14 days, and only 80% is paid back after the first week.",
         [("refund_assistant/nodes.py",
@@ -48,7 +48,7 @@ STORIES = {
         [("refund_assistant/stubs.py", 'PRICE_UNIT = "pkr"', 'PRICE_UNIT = "paisa"')]),
     "either": (
         "Two teams each tightened one setting: returns now close after 21 days, and refunds go to a person from a fraud score of 15.",
-        "policy_checker and fraud_check together: either change alone is enough to break Omar's test",
+        "policy_checker and fraud_check together, proven: either change alone breaks Omar's test, so both must be put back",
         "Tighten returns and fraud checks",
         "Support shortened the return window and risk lowered the fraud threshold, as two separate changes.",
         [("config.yaml", "return_window_days: 30", "return_window_days: 21"),
