@@ -7,8 +7,10 @@
 //! team's check live:
 //!
 //! - `<project>/.sherlock/cassette.db` — the recording the replay server serves
-//! - `<project>/checks/<graph_id>.yaml`, else `<project>/sherlock.yaml` — the check Z
-//! - `<project>/checks/<graph_id>.node-map.json` — optional node map
+//! - the check Z, the first that exists of `<project>/checks/<graph_id>.yaml`,
+//!   `<project>/checks/sherlock.yaml`, `<project>/sherlock.yaml`
+//! - optional node map, the first that exists of `<project>/checks/<graph_id>.node-map.{json,yaml,yml}`,
+//!   `<project>/checks/node-map.{json,yaml,yml}`, `<project>/node-map.{json,yaml,yml}`
 
 use crate::ingestion::{Team, TeamRun};
 use std::path::PathBuf;
@@ -30,6 +32,10 @@ pub struct Pick {
     pub failed: String,
     pub good: String,
 }
+
+/// How `diagnose` restores a node (`--operator`): through the run context (the engine's default), or by swapping
+/// in its output from the passing run.
+pub const OPERATORS: [&str; 2] = ["context", "output"];
 
 /// Longest free text the intake endpoint accepts.
 pub const INTAKE_TEXT_MAX: usize = 2000;
@@ -116,17 +122,29 @@ impl Project {
     }
 
     pub fn check_file(&self, graph_id: &str) -> Option<PathBuf> {
-        let per_team = self.dir.join("checks").join(format!("{graph_id}.yaml"));
-        let shared = self.dir.join("sherlock.yaml");
-        [per_team, shared].into_iter().find(|p| p.is_file())
+        let checks = self.dir.join("checks");
+        [
+            checks.join(format!("{graph_id}.yaml")),
+            checks.join("sherlock.yaml"),
+            self.dir.join("sherlock.yaml"),
+        ]
+        .into_iter()
+        .find(|p| p.is_file())
     }
 
+    /// The node map, found like the check: the team's own file first, then a shared one in `checks/`,
+    /// then in the project folder. The
+    /// engine reads YAML or JSON from either extension.
     pub fn node_map_file(&self, graph_id: &str) -> Option<PathBuf> {
-        let p = self
-            .dir
-            .join("checks")
-            .join(format!("{graph_id}.node-map.json"));
-        p.is_file().then_some(p)
+        let checks = self.dir.join("checks");
+        let exts = ["json", "yaml", "yml"];
+        let own = exts
+            .iter()
+            .map(|e| checks.join(format!("{graph_id}.node-map.{e}")));
+        let shared = [checks.clone(), self.dir.clone()]
+            .into_iter()
+            .flat_map(|d| exts.map(|e| d.join(format!("node-map.{e}"))));
+        own.chain(shared).find(|p| p.is_file())
     }
 
     /// What is missing before this team can be diagnosed from the browser, in plain words.
@@ -149,18 +167,49 @@ impl Project {
     }
 
     /// The one command the server may run for this pick. Program first; no shell involved.
-    pub fn diagnose_argv(&self, pick: &Pick) -> Result<Vec<String>, String> {
+    pub fn diagnose_argv(
+        &self,
+        pick: &Pick,
+        operator: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        self.diagnose_argv_with(
+            &pick.graph_id,
+            &pick.failed,
+            &["--good-run", &pick.good],
+            operator,
+        )
+    }
+
+    /// Like `diagnose_argv`, but the engine looks for a passing run of the same input itself
+    /// (`--discover-good`): choosing the reference run is a diagnosis decision, so it is Python's.
+    pub fn diagnose_argv_discovering(
+        &self,
+        graph_id: &str,
+        failed: &str,
+        operator: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        self.diagnose_argv_with(graph_id, failed, &["--discover-good"], operator)
+    }
+
+    fn diagnose_argv_with(
+        &self,
+        graph_id: &str,
+        failed: &str,
+        good: &[&str],
+        operator: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        if let Some(op) = operator.filter(|op| !OPERATORS.contains(op)) {
+            return Err(format!("unknown operator `{op}`: use context or output"));
+        }
         let check = self
-            .check_file(&pick.graph_id)
-            .ok_or_else(|| format!("no check for {}", pick.graph_id))?;
+            .check_file(graph_id)
+            .ok_or_else(|| format!("no check for {graph_id}"))?;
         let mut argv: Vec<String> = [
             self.program.as_str(),
             "diagnose",
             "--progress",
             "--thread-id",
-            &pick.failed,
-            "--good-run",
-            &pick.good,
+            failed,
             "--url",
             &self.langgraph_url,
             "--cassette",
@@ -173,8 +222,12 @@ impl Project {
         .iter()
         .map(|s| s.to_string())
         .collect();
-        if let Some(map) = self.node_map_file(&pick.graph_id) {
+        argv.splice(5..5, good.iter().map(|s| s.to_string()));
+        if let Some(map) = self.node_map_file(graph_id) {
             argv.extend(["--node-map".to_string(), path_str(&map)]);
+        }
+        if let Some(op) = operator {
+            argv.extend(["--operator".to_string(), op.to_string()]);
         }
         Ok(argv)
     }
@@ -215,15 +268,149 @@ impl Project {
         Ok(argv)
     }
 
-    /// `sherlock-rec outcomes` for one team: which runs pass or fail the check.
-    pub fn outcomes_argv(&self, graph_id: &str) -> Result<Vec<String>, String> {
+    /// `sherlock-rec calls` for one run: its recorded calls per node, and, with `against`, what changed
+    /// since that (known-good) run. Prints JSON (`contract/calls.schema.json`).
+    pub fn calls_argv(
+        &self,
+        thread_id: &str,
+        against: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        for id in std::iter::once(thread_id).chain(against) {
+            if !id_ok(id) {
+                return Err(format!("not a valid thread id: {id}"));
+            }
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "calls",
+            "--thread-id",
+            thread_id,
+            "--cassette",
+            &path_str(&self.cassette()),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if let Some(id) = against {
+            argv.extend(["--against".to_string(), id.to_string()]);
+        }
+        Ok(argv)
+    }
+
+    /// `sherlock-rec test` over the project's tests file (or `inputs`), with progress lines on stderr.
+    pub fn test_argv(
+        &self,
+        inputs: &std::path::Path,
+        graph: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        if !inputs.is_file() {
+            return Err(format!("no tests file at {}", path_str(inputs)));
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "test",
+            "--inputs",
+            &path_str(inputs),
+            "--project",
+            &path_str(&self.dir),
+            "--progress",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if let Some(g) = graph {
+            if !id_ok(g) {
+                return Err(format!("`{g}` is not a valid graph name"));
+            }
+            argv.extend(["--graph".to_string(), g.to_string()]);
+        }
+        Ok(argv)
+    }
+
+    /// `sherlock-rec accept`: write the outputs of `session` back as `expected` (all tests, or `ids`).
+    pub fn accept_argv(
+        &self,
+        session: &str,
+        ids: &[String],
+        inputs: &std::path::Path,
+    ) -> Result<Vec<String>, String> {
+        for id in std::iter::once(session).chain(ids.iter().map(String::as_str)) {
+            if !id_ok(id) {
+                return Err(format!("`{id}` is not a valid id"));
+            }
+        }
+        let mut argv: Vec<String> = [
+            self.program.as_str(),
+            "accept",
+            "--session",
+            session,
+            "--inputs",
+            &path_str(inputs),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if !ids.is_empty() {
+            argv.extend(["--ids".to_string(), ids.join(",")]);
+        }
+        Ok(argv)
+    }
+
+    /// `sherlock-rec rules`: the check's rules as JSON, for the project's check or `graph_id`'s own.
+    pub fn rules_argv(&self, graph_id: Option<&str>) -> Result<Vec<String>, String> {
+        let mut argv = vec![
+            self.program.clone(),
+            "rules".into(),
+            "--project".into(),
+            path_str(&self.dir),
+        ];
+        if let Some(g) = graph_id {
+            if !id_ok(g) {
+                return Err(format!("`{g}` is not a valid graph name"));
+            }
+            let check = self
+                .check_file(g)
+                .ok_or_else(|| format!("no check for {g}"))?;
+            argv.extend(["-c".to_string(), path_str(&check)]);
+        }
+        Ok(argv)
+    }
+
+    /// `sherlock-rec prune`: delete recorded sessions and runs older than `days` (or only count them).
+    /// `force` deletes runs whose baseline status is unknown, which the engine refuses otherwise.
+    pub fn prune_argv(&self, days: u32, dry_run: bool, force: bool) -> Vec<String> {
+        let mut argv = vec![
+            self.program.clone(),
+            "prune".into(),
+            "--older-than-days".into(),
+            days.to_string(),
+            "--project".into(),
+            path_str(&self.dir),
+        ];
+        if dry_run {
+            argv.push("--dry-run".into());
+        }
+        if force {
+            argv.push("--force".into());
+        }
+        argv
+    }
+
+    /// `sherlock-rec outcomes` for one team: which of its newest `limit` runs pass or fail the check,
+    /// or only `thread_id` (any age) when given.
+    pub fn outcomes_argv(
+        &self,
+        graph_id: &str,
+        limit: u32,
+        thread_id: Option<&str>,
+    ) -> Result<Vec<String>, String> {
         if !id_ok(graph_id) {
             return Err("the team's graph id cannot name a check file".into());
         }
         let check = self
             .check_file(graph_id)
             .ok_or_else(|| format!("no check for {graph_id}"))?;
-        Ok([
+        let mut argv: Vec<String> = [
             self.program.as_str(),
             "outcomes",
             "--graph-id",
@@ -232,10 +419,16 @@ impl Project {
             &path_str(&check),
             "--url",
             &self.langgraph_url,
+            "--limit",
+            &limit.to_string(),
         ]
         .iter()
         .map(|s| s.to_string())
-        .collect())
+        .collect();
+        if let Some(id) = thread_id {
+            argv.extend(["--thread-id".to_string(), id.to_string()]);
+        }
+        Ok(argv)
     }
 }
 

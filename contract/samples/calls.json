@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "thread_id": "01a24b60-a38f-7e03-b03d-8249b00ef065",
+  "graph_id": "revenue_report",
+  "session": "50c14a20c057",
+  "nodes": {
+    "extract_crm": {
+      "code": {
+        "file": "/project/sherlock_harness/teams/_kit.py",
+        "lines": [
+          95,
+          97
+        ],
+        "source_hash": "857b46e788e850d0075f38f3a0a54dae64bb48b1f3e79856961ebea79ba344c6",
+        "source": "        def run(state, runtime: Runtime[Context]):\n            on = set(runtime.context.faults) if runtime.context is not None else set()\n            return spec[\"fn\"](state, lambda flag: spec[\"names\"][flag] in on)\n"
+      },
+      "git_sha": "a8efb76a35d035b72471b98291fdde9d522d4e19",
+      "git_dirty": true
+    },
+    "narrative_llm": {
+      "code": {
+        "file": "/project/sherlock_harness/teams/_kit.py",
+        "lines": [
+          95,
+          97
+        ],
+        "source_hash": "857b46e788e850d0075f38f3a0a54dae64bb48b1f3e79856961ebea79ba344c6",
+        "source": "        def run(state, runtime: Runtime[Context]):\n            on = set(runtime.context.faults) if runtime.context is not None else set()\n            return spec[\"fn\"](state, lambda flag: spec[\"names\"][flag] in on)\n"
+      },
+      "git_sha": "a8efb76a35d035b72471b98291fdde9d522d4e19",
+      "git_dirty": true
+    }
+  },
+  "steps": [
+    {
+      "step": 15,
+      "checkpoint_step": 14,
+      "node": "narrative_llm",
+      "occurrence": 0,
+      "task_id": "e15362c8-cfad-219c-c3e6-c8039910a64c",
+      "checkpoint_ns": "narrative_llm:e15362c8-cfad-219c-c3e6-c8039910a64c",
+      "setup": {
+        "code": {
+          "file": "/project/sherlock_harness/teams/_kit.py",
+          "lines": [
+            95,
+            97
+          ],
+          "source_hash": "857b46e788e850d0075f38f3a0a54dae64bb48b1f3e79856961ebea79ba344c6",
+          "source": "        def run(state, runtime: Runtime[Context]):\n            on = set(runtime.context.faults) if runtime.context is not None else set()\n            return spec[\"fn\"](state, lambda flag: spec[\"names\"][flag] in on)\n"
+        },
+        "git_sha": "a8efb76a35d035b72471b98291fdde9d522d4e19",
+        "git_dirty": true
+      },
+      "calls": [
+        {
+          "id": 14,
+          "kind": "http",
+          "name": "POST http://127.0.0.1:39731/v1/chat/completions",
+          "status": 200,
+          "duration_ms": 0.9586090454831719,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "llm": {
+            "model": "stub-1",
+            "settings": {},
+            "tools": [],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Write an executive summary for 2026-Q3"
+              }
+            ],
+            "reply": "echo: Write an executive summary for 2026-Q3",
+            "tokens": {
+              "prompt": null,
+              "completion": null,
+              "total": null
+            }
+          },
+          "tool": null,
+          "ok": true
+        }
+      ],
+      "diff": {
+        "matched": true,
+        "code_changed": false,
+        "git_changed": false,
+        "prompt_changed": false,
+        "model_changed": false,
+        "settings_changed": false,
+        "headers_changed": false,
+        "tools_changed": null,
+        "reply_changed": false
+      }
+    }
+  ],
+  "against": "01a24b60-3c9b-7dc1-bc43-4915491d8c59",
+  "node_diff": {
+    "extract_crm": {
+      "code_changed": false,
+      "git_changed": false
+    },
+    "narrative_llm": {
+      "code_changed": false,
+      "git_changed": false
+    }
+  }
+}

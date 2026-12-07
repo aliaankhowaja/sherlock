@@ -1,7 +1,7 @@
 """Generate the seeded demo diagnosis (FR-U9) with the real pipeline: record team 1 against a real
 `langgraph dev`, restart it under replay in the socket trap, run `diagnose`, write the artifacts.
 
-    cd python/sherlock && uv run python tests/seed_demo.py ../../harness/fixtures/sherlock-demo
+    cd python/sherlock && uv run python tests/seed_demo.py ../../eval/harness/fixtures/sherlock-demo
 
 Produces <dir>/diagnoses/<thread_id>.json for a two-cause failure, a single-fault failure and an abstain
 (a failed run diagnosed with no prior success named). Needs `langgraph-cli`; no real provider is called.

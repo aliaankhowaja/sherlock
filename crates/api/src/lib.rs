@@ -10,8 +10,15 @@ use rust_embed::RustEmbed;
 use serde::Deserialize;
 use std::path::PathBuf;
 
+mod appctl;
+mod recordings;
 mod run;
+mod sessions;
+mod setup;
 mod spawn;
+mod summary;
+#[cfg(test)]
+mod ui_tests;
 mod views;
 
 pub use app_core::runner::Project;
@@ -38,6 +45,8 @@ pub struct ServeOptions {
     pub project: Option<PathBuf>,
     /// The `sherlock-rec` program the run button starts.
     pub sherlock_rec: String,
+    /// Replaces `langgraph dev --no-browser --port N` when the web app starts the app server.
+    pub app_command: Option<String>,
 }
 
 impl ServeOptions {
@@ -128,6 +137,8 @@ pub struct AppState {
     source: (&'static str, String),
     sherlock_dir: PathBuf,
     run: std::sync::Arc<run::RunState>,
+    /// The app server Sherlock started from the web app, if any.
+    app: std::sync::Arc<appctl::App>,
 }
 
 impl AppState {
@@ -140,11 +151,18 @@ impl AppState {
             })),
             sherlock_dir: PathBuf::from(".sherlock"),
             run: std::sync::Arc::new(run::RunState::new(None, None)),
+            app: std::sync::Arc::new(appctl::App::new(None)),
         }
     }
 
     pub fn with_sherlock_dir(mut self, dir: PathBuf) -> Self {
         self.sherlock_dir = dir;
+        self
+    }
+
+    /// `--app-command`: what `POST /api/app/start` runs instead of `langgraph dev`.
+    pub fn with_app_command(mut self, command: Option<String>) -> Self {
+        self.app = std::sync::Arc::new(appctl::App::new(command));
         self
     }
 
@@ -163,6 +181,7 @@ impl AppState {
             ))),
             sherlock_dir: PathBuf::from(".sherlock"),
             run: std::sync::Arc::new(run::RunState::new(None, None)),
+            app: std::sync::Arc::new(appctl::App::new(None)),
         }
     }
 }
@@ -342,6 +361,13 @@ impl ApiError {
     fn bad_request(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
+            message: message.into(),
+        }
+    }
+
+    fn not_found(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::NOT_FOUND,
             message: message.into(),
         }
     }
@@ -545,10 +571,39 @@ pub fn build_router(state: AppState) -> axum::Router {
             "/api/diagnoses/{thread_id}/graph",
             get(views::diagnosis_graph),
         )
+        .route(
+            "/api/diagnoses/{thread_id}/trials",
+            get(views::diagnosis_trials),
+        )
+        .route("/api/runs/summary", get(summary::run_summaries))
+        .route("/api/sessions", get(sessions::list))
+        .route("/api/sessions/{id}", get(sessions::one))
+        .route("/api/agents/stats", get(sessions::agents_stats))
+        .route("/api/overview", get(sessions::overview))
         .route("/api/runs/{thread_id}/steps", get(views::run_steps))
+        .route("/api/runs/{thread_id}/calls", get(views::run_calls))
+        .route("/api/runs/{thread_id}/export", get(views::run_export))
+        .route("/api/rules", get(views::rules))
+        .route("/api/app", get(appctl::get))
+        .route("/api/app/start", axum::routing::post(appctl::start))
+        .route("/api/app/stop", axum::routing::post(appctl::stop))
+        .route("/api/recordings", get(recordings::list))
+        .route(
+            "/api/recordings/prune",
+            axum::routing::post(recordings::prune),
+        )
         .route("/api/teams/{assistant_id}/graph", get(views::team_graph))
         .route("/api/diagnose", axum::routing::post(run::start))
         .route("/api/intake", axum::routing::post(run::intake))
+        .route("/api/project", get(setup::project))
+        .route(
+            "/api/tests/import",
+            axum::routing::post(setup::import).layer(axum::extract::DefaultBodyLimit::max(
+                setup::IMPORT_BODY_LIMIT,
+            )),
+        )
+        .route("/api/tests/run", axum::routing::post(setup::run_tests))
+        .route("/api/tests/accept", axum::routing::post(setup::accept))
         .route("/api/jobs", get(run::jobs))
         .route("/api/jobs/{id}", get(run::job))
         .fallback(serve_ui)
@@ -607,7 +662,8 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         println!("Ingestion source: LangGraph ({})", opts.langgraph_url);
         AppState::new(opts.langgraph_url.clone(), opts.langgraph_api_key.clone())
     }
-    .with_sherlock_dir(opts.sherlock_dir.clone());
+    .with_sherlock_dir(opts.sherlock_dir.clone())
+    .with_app_command(opts.app_command.clone());
     println!(
         "Diagnoses: {}",
         opts.sherlock_dir.join("diagnoses").display()
@@ -624,11 +680,13 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         None => println!("Run button: off (no recorded project; pass --project DIR)"),
     }
     let state = state.with_project(project, Some(opts.port));
+    let app = state.app.clone();
     axum::serve(listener, build_router(state))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    app.stop_if_started().await;
     Ok(())
 }
 
@@ -685,6 +743,7 @@ pub(crate) mod tests {
                 source: ("langgraph", "http://fake".to_string()),
                 sherlock_dir: PathBuf::from("does-not-exist"),
                 run: Arc::new(run::RunState::new(None, None)),
+                app: Arc::new(appctl::App::new(None)),
             },
             seen,
         )
@@ -778,6 +837,7 @@ pub(crate) mod tests {
             sherlock_dir: PathBuf::from(".sherlock"),
             project: None,
             sherlock_rec: "sherlock-rec".to_string(),
+            app_command: None,
         };
         assert_eq!(opts.addr(), "127.0.0.1:3000");
         assert_eq!(opts.base_url(), "http://127.0.0.1:3000");
@@ -795,6 +855,7 @@ pub(crate) mod tests {
             sherlock_dir: PathBuf::from("does-not-exist"),
             project,
             sherlock_rec: "sherlock-rec".to_string(),
+            app_command: None,
         };
         let lab = Some(PathBuf::from("lab"));
         let p = run_project(&opts("127.0.0.1", lab.clone(), None))
@@ -900,8 +961,8 @@ pub(crate) mod tests {
     }
 
     fn demo_state() -> AppState {
-        let dir =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../harness/fixtures/sherlock-demo");
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../eval/harness/fixtures/sherlock-demo");
         state_with(&[]).0.with_sherlock_dir(dir)
     }
 
@@ -1026,7 +1087,7 @@ pub(crate) mod tests {
     }
 
     const VENDOR_HISTORY: &str =
-        include_str!("../../../harness/fixtures/vendor_brief_two_cause_history.json");
+        include_str!("../../../eval/harness/fixtures/vendor_brief_two_cause_history.json");
     const VENDOR_AID: &str = "ceebe086-90b2-5890-9347-b737e3a4e9d4";
 
     fn vendor_graph() -> serde_json::Value {
@@ -1135,7 +1196,7 @@ pub(crate) mod tests {
         ]);
         state.sherlock_dir = PathBuf::from(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../harness/fixtures/sherlock-demo"
+            "/../../eval/harness/fixtures/sherlock-demo"
         ));
         let router = build_router(state);
         let uri = "/api/diagnoses/01a1371a-f0a7-79f2-bb6e-4b065c36df4b/graph";

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/api-agents-stats.schema.json",
+  "title": "GET /api/agents/stats",
+  "description": "Per agent (node), most blamed first. flaky = same input state, different outputs, in at least two steps.",
+  "type": "object",
+  "required": [
+    "assistant_id",
+    "runs_sampled",
+    "agents"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "assistant_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runs_sampled": {
+      "type": "integer"
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "node",
+          "times_blamed",
+          "runs_seen",
+          "avg_duration_ms",
+          "last_blamed_at",
+          "flaky"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "times_blamed": {
+            "type": "integer"
+          },
+          "runs_seen": {
+            "type": "integer"
+          },
+          "avg_duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_blamed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flaky": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

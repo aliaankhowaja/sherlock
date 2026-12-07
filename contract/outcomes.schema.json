@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/outcomes.schema.json",
+  "title": "Output of `sherlock-rec outcomes`",
+  "description": "Stdout: a JSON array, one row per run of the team (newest first), judged by the check. Read by crates/api/src/summary.rs. `no_output` means the run left no value under `output_key`; `error` means the run crashed.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "thread_id",
+      "outcome",
+      "output_key",
+      "failed"
+    ],
+    "properties": {
+      "thread_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "created_at": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "output_key": {
+        "type": "string"
+      },
+      "outcome": {
+        "enum": [
+          "pass",
+          "fail",
+          "error",
+          "no_output"
+        ]
+      },
+      "failed": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "why the check failed, one sentence each; empty unless outcome is fail"
+      }
+    }
+  }
+}

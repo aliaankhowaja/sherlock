@@ -33,7 +33,7 @@ from sherlock.search import Budget  # noqa: E402
 
 TESTS = Path(__file__).parent
 REPO = TESTS.parents[2]
-HARNESS = REPO / "harness"
+HARNESS = REPO / "eval" / "harness"
 LAUNCHER = "from langgraph_cli.cli import cli; cli()"
 QUESTION = "what is the vendor status"
 LLM_CHECK = Checks([{"type": "contains", "value": f"ANSWER: echo: {QUESTION}"}], "final_output", TESTS, TESTS / "x.yaml")
@@ -54,13 +54,13 @@ def http(base, method, path, body=None):
 
 
 class Server:
-    def __init__(self, work, *, replay, cassette, stub_port, log):
+    def __init__(self, work, *, replay, cassette, stub_port, log, run_args=()):
         self.port, self.work = free_port(), work
         self.url = f"http://127.0.0.1:{self.port}"
         inner = [sys.executable, "-c", LAUNCHER, "dev", "--no-browser", "--no-reload", "--port", str(self.port)]
         if replay:  # the socket trap sits inside the replay process: it must never reach the network
             inner = [sys.executable, str(TESTS / "no_net.py"), str(stub_port), str(work / "launcher.py"), *inner[3:]]
-        cmd = [sys.executable, "-m", "sherlock", "run", *(["--replay"] if replay else []),
+        cmd = [sys.executable, "-m", "sherlock", "run", *(["--replay"] if replay else []), *run_args,
                "--cassette", str(cassette), "--", *inner]
         env = {**os.environ, "LANGGRAPH_CLI_NO_ANALYTICS": "1", "STUB_URL": f"http://127.0.0.1:{stub_port}",
                "NO_NET_MARKER": str(work / "net_attempts.txt"), "PYTHONPATH": str(TESTS.parent / "src")}
@@ -377,3 +377,12 @@ def test_phase4_cli_mark_wrong_then_diagnose_from_a_prior_success(team1, tmp_pat
     assert none.returncode == 75 and json.loads(none.stdout)["reason_code"] == "no_known_good"
     bad = run(*common, "--suspect", "planner", "--good-run", good, "-c", str(HARNESS / "sherlock.yaml"))
     assert bad.returncode == 75 and json.loads(bad.stdout)["reason_code"] == "path_check_failed"
+
+
+def test_output_operator_on_a_chained_two_cause_run_finds_the_pair_but_not_minimal(team1, z1):
+    """Behaviour swap on a chain: the extractor cannot be swapped alone (its input still lacks the retriever's
+    document), so the pair passes but stays unverified. Swapping blindly would blame the extractor alone."""
+    r = dxg(team1, "two", z1, ["good"], operator="output")
+    assert r["status"] == "abstain" and r["unverified_sets"] == [["retriever", "extractor"]], r["reason"]
+    alone = next(t for t in r["trials"] if t["restored"] == ["extractor"])
+    assert alone["label"] == "cannot_say" and "different state" in alone["reason"]

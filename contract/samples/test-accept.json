@@ -1,0 +1,17 @@
+{
+  "session": "3f9a1c7e5b20",
+  "inputs": "tests/inputs.jsonl",
+  "accepted": [
+    {
+      "id": "ayesha-ai-db-net",
+      "thread_id": "01b0e1c4-0c1e-7a52-9d0c-1d6b5a7c2e10",
+      "expected": "PLAN: ... AUDIT over_limit=no; clashes=0; blocked=0;"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "hina-se-web",
+      "reason": "the run has no output"
+    }
+  ]
+}

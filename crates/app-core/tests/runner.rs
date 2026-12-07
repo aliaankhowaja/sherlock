@@ -91,7 +91,7 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
     std::fs::write(d.join("checks/order_desk.node-map.json"), "{}").unwrap();
     let p = project(&d);
     let pick = validate_pick(&teams(), &runs(), "a-1", "f-1", "g-1").unwrap();
-    let argv = p.diagnose_argv(&pick).unwrap();
+    let argv = p.diagnose_argv(&pick, None).unwrap();
     assert_eq!(
         argv[..5],
         [
@@ -103,18 +103,77 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
         ]
     );
     assert_eq!(argv[5..7], ["--good-run", "g-1"]);
+    let found = p
+        .diagnose_argv_discovering("order_desk", "f-1", None)
+        .unwrap();
+    assert_eq!(found[5], "--discover-good");
+    assert!(!found.contains(&"--good-run".to_string()));
+    assert_eq!(found.len(), argv.len() - 1);
     let at = |flag: &str| argv[argv.iter().position(|a| a == flag).unwrap() + 1].clone();
     assert_eq!(at("--url"), "http://127.0.0.1:2024");
     assert!(at("-c").ends_with("order_desk.yaml"));
     assert!(at("--node-map").ends_with("order_desk.node-map.json"));
     assert!(at("--cassette").ends_with("cassette.db"));
     assert_eq!(at("--out"), "out");
-    let o = p.outcomes_argv("order_desk").unwrap();
+    assert!(!argv.contains(&"--operator".to_string())); // absent: the engine's default stays
+    let swap = p.diagnose_argv(&pick, Some("output")).unwrap();
+    assert_eq!(swap[swap.len() - 2..], ["--operator", "output"]);
+    assert!(p.diagnose_argv(&pick, Some("magic")).is_err());
+    let o = p.outcomes_argv("order_desk", 200, None).unwrap();
     assert_eq!(
         o[..4],
         ["sherlock-rec", "outcomes", "--graph-id", "order_desk"]
     );
-    assert!(p.outcomes_argv("../x").is_err());
+    assert_eq!(o[o.len() - 2..], ["--limit", "200"]);
+    let one = p.outcomes_argv("order_desk", 200, Some("t-1")).unwrap();
+    assert_eq!(one[one.len() - 2..], ["--thread-id", "t-1"]);
+    assert!(p.outcomes_argv("../x", 200, None).is_err());
+}
+
+#[test]
+fn the_calls_argv_names_the_run_the_cassette_and_the_run_to_compare_with() {
+    let p = project(&temp("calls"));
+    let c = p.calls_argv("t-1", None).unwrap();
+    assert_eq!(
+        c[..5],
+        ["sherlock-rec", "calls", "--thread-id", "t-1", "--cassette"]
+    );
+    assert!(c[5].ends_with("cassette.db") && c.len() == 6);
+    let d = p.calls_argv("t-1", Some("g-1")).unwrap();
+    assert_eq!(d[d.len() - 2..], ["--against", "g-1"]);
+    assert!(p.calls_argv("../x", None).is_err());
+    assert!(p.calls_argv("t-1", Some("a b")).is_err());
+}
+
+#[test]
+fn the_rules_argv_reads_the_project_check_or_the_graphs_own() {
+    let d = temp("rules");
+    std::fs::create_dir_all(d.join("checks")).unwrap();
+    std::fs::write(d.join("checks/order_desk.yaml"), "output_key: a\n").unwrap();
+    let p = project(&d);
+    let all = p.rules_argv(None).unwrap();
+    assert_eq!(all[..3], ["sherlock-rec", "rules", "--project"]);
+    assert_eq!(all.len(), 4);
+    let one = p.rules_argv(Some("order_desk")).unwrap();
+    assert_eq!(one[one.len() - 2], "-c");
+    assert!(one[one.len() - 1].ends_with("checks/order_desk.yaml"));
+    assert!(p.rules_argv(Some("../x")).is_err());
+    assert!(p.rules_argv(Some("nope")).unwrap_err().contains("no check"));
+}
+
+#[test]
+fn the_prune_argv_names_the_age_the_project_and_a_dry_run() {
+    let p = project(&temp("prune"));
+    let real = p.prune_argv(30, false, false);
+    assert_eq!(
+        real[..4],
+        ["sherlock-rec", "prune", "--older-than-days", "30"]
+    );
+    assert_eq!(real[4], "--project");
+    assert_eq!(real.len(), 6);
+    assert_eq!(p.prune_argv(7, true, false).last().unwrap(), "--dry-run");
+    assert!(!real.contains(&"--force".to_string()));
+    assert_eq!(p.prune_argv(30, false, true).last().unwrap(), "--force");
 }
 
 #[test]
@@ -135,6 +194,42 @@ fn a_shared_sherlock_yaml_is_the_fallback_and_missing_files_are_named() {
             .ends_with("sherlock.yaml")
     );
     assert_eq!(p.node_map_file("order_desk"), None);
+    std::fs::write(d.join("checks/sherlock.yaml"), "assert: []").unwrap();
+    assert!(
+        p.check_file("order_desk")
+            .unwrap()
+            .ends_with("checks/sherlock.yaml")
+    );
+}
+
+#[test]
+fn the_node_map_is_the_teams_own_else_a_shared_one_in_checks_else_the_project() {
+    let d = temp("nodemap");
+    let p = project(&d);
+    assert_eq!(p.node_map_file("order_desk"), None);
+    std::fs::write(d.join("node-map.json"), "{}").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("node-map.json")
+    );
+    std::fs::write(d.join("checks/node-map.yaml"), "a: b").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("checks/node-map.yaml")
+    );
+    std::fs::write(d.join("checks/order_desk.node-map.yml"), "a: b").unwrap();
+    assert!(
+        p.node_map_file("order_desk")
+            .unwrap()
+            .ends_with("order_desk.node-map.yml")
+    );
+    assert!(
+        p.node_map_file("other")
+            .unwrap()
+            .ends_with("checks/node-map.yaml")
+    );
 }
 
 #[test]
@@ -200,4 +295,39 @@ fn the_intake_argv_is_fixed_and_carries_free_text_as_single_arguments() {
     assert_eq!(p.intake_argv("f-1", None, None).unwrap().len(), 6);
     assert!(p.intake_argv("../x", None, None).is_err());
     assert!(p.intake_argv("f-1", Some(&"x".repeat(5000)), None).is_err());
+}
+
+#[test]
+fn the_test_and_accept_argv_are_fixed_and_checked() {
+    let dir = std::env::temp_dir().join(format!("sherlock-runner-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let inputs = dir.join("inputs.jsonl");
+    let project = Project {
+        dir: dir.clone(),
+        program: "rec".into(),
+        langgraph_url: "http://x".into(),
+        sherlock_dir: dir.join(".sherlock"),
+    };
+    assert!(
+        project
+            .test_argv(&inputs, None)
+            .unwrap_err()
+            .contains("no tests file")
+    );
+    std::fs::write(&inputs, "").unwrap();
+    let argv = project.test_argv(&inputs, Some("g")).unwrap();
+    assert_eq!(argv[..3], ["rec", "test", "--inputs"]);
+    assert_eq!(argv[argv.len() - 3..], ["--progress", "--graph", "g"]);
+    assert!(project.test_argv(&inputs, Some("a b")).is_err());
+
+    let argv = project
+        .accept_argv("s-1", &["a".into(), "b".into()], &inputs)
+        .unwrap();
+    assert_eq!(argv[..4], ["rec", "accept", "--session", "s-1"]);
+    assert_eq!(argv[argv.len() - 2..], ["--ids", "a,b"]);
+    assert!(
+        project
+            .accept_argv("s-1", &["a,b".into()], &inputs)
+            .is_err()
+    );
 }

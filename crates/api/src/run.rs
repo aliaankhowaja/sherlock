@@ -30,6 +30,8 @@ pub struct RunState {
     /// The port `serve` bound; when known, Host and Origin must use it.
     pub(crate) port: Option<u16>,
     pub(crate) board: Arc<Mutex<Board>>,
+    /// Held while the tests file is rewritten, so two imports cannot lose each other's lines.
+    pub(crate) file_lock: Mutex<()>,
 }
 
 impl RunState {
@@ -39,6 +41,7 @@ impl RunState {
             token: random_token(),
             port,
             board: Arc::new(Mutex::new(Board::default())),
+            file_lock: Mutex::new(()),
         }
     }
 }
@@ -135,9 +138,12 @@ pub(crate) struct DiagnoseRequest {
     assistant_id: String,
     failed_thread_id: String,
     good_thread_id: String,
+    /// `context` or `output`; absent leaves the engine's default (`context`).
+    #[serde(default)]
+    operator: Option<String>,
 }
 
-fn status(code: StatusCode, message: impl Into<String>) -> ApiError {
+pub(crate) fn status(code: StatusCode, message: impl Into<String>) -> ApiError {
     ApiError {
         status: code,
         message: message.into(),
@@ -185,7 +191,7 @@ pub(crate) async fn start(
         ));
     }
     let argv = project
-        .diagnose_argv(&pick)
+        .diagnose_argv(&pick, req.operator.as_deref())
         .map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
     let command = app_core::runner::display_command(&argv);
     let id = state
@@ -195,7 +201,7 @@ pub(crate) async fn start(
         .expect("job board lock")
         .start(&pick, command.clone(), now_ms())
         .map_err(|e| status(StatusCode::CONFLICT, e))?;
-    crate::spawn::run_job(state.run.board.clone(), id, argv);
+    crate::spawn::run_job(state.run.board.clone(), id, argv, None);
     Ok((
         StatusCode::ACCEPTED,
         Json(serde_json::json!({ "job_id": id, "command": command })),
@@ -240,21 +246,7 @@ pub(crate) async fn intake(
         }
         Some(_) => {}
     }
-    let (program, args) = argv.split_first().expect("argv has a program");
-    let run = tokio::process::Command::new(program)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    let out = tokio::time::timeout(std::time::Duration::from_secs(30), run)
-        .await
-        .map_err(|_| status(StatusCode::BAD_GATEWAY, "`sherlock-rec intake` timed out"))?
-        .map_err(|e| {
-            status(
-                StatusCode::BAD_GATEWAY,
-                format!("could not start `{program}`: {e} (pass --sherlock-rec PATH to serve)"),
-            )
-        })?;
+    let out = run_engine(&argv, "intake").await?;
     let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_string();
     if !out.status.success() {
         return Err(status(
@@ -266,6 +258,63 @@ pub(crate) async fn intake(
         "command": app_core::runner::display_command(&argv),
         "output": text(&out.stdout),
     })))
+}
+
+/// Run one fixed engine argv to the end (30 s cap) and return what it printed.
+pub(crate) async fn run_engine(
+    argv: &[String],
+    verb: &str,
+) -> Result<std::process::Output, ApiError> {
+    let (program, args) = argv.split_first().expect("argv has a program");
+    let run = tokio::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    tokio::time::timeout(std::time::Duration::from_secs(30), run)
+        .await
+        .map_err(|_| {
+            status(
+                StatusCode::BAD_GATEWAY,
+                format!("`sherlock-rec {verb}` timed out"),
+            )
+        })?
+        .map_err(|e| {
+            status(
+                StatusCode::BAD_GATEWAY,
+                format!("could not start `{program}`: {e} (pass --sherlock-rec PATH to serve)"),
+            )
+        })
+}
+
+/// Run one fixed engine argv and parse the JSON it printed. A failing engine is a 502 with its last
+/// stderr line, except exit codes in `own` (code, status): the engine's own answer, said in its words.
+pub(crate) async fn engine_json(
+    argv: &[String],
+    verb: &str,
+    own: &[(i32, StatusCode)],
+) -> Result<serde_json::Value, ApiError> {
+    let out = run_engine(argv, verb).await?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let last = err.lines().last().unwrap_or("it failed").trim();
+        let last = last.trim_start_matches("sherlock-rec: ");
+        let code = out.status.code();
+        let known = own.iter().find(|(c, _)| Some(*c) == code);
+        return Err(match known {
+            Some((_, http)) => status(*http, last),
+            None => status(
+                StatusCode::BAD_GATEWAY,
+                format!("`sherlock-rec {verb}`: {last}"),
+            ),
+        });
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| {
+        status(
+            StatusCode::BAD_GATEWAY,
+            format!("`sherlock-rec {verb}` printed invalid JSON: {e}"),
+        )
+    })
 }
 
 /// `GET /api/jobs/{id}`: the job so far (poll it).

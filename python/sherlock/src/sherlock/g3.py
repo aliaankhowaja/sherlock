@@ -14,7 +14,10 @@ Safety by construction:
   * Before scoring, the prefix and the restore are verified (FR-G3.7). If they do not hold
     the answer is "replay went off track", never a verdict.
 
-Only the context path (spec 4.4, secondary) is implemented; interceptor-level restoration is not.
+Two restore operators. `context` (the default, spec 4.4 secondary path) patches the run context and re-runs the
+restored nodes. `output` (behaviour swap) skips each restored node and writes its output from the passing run in its
+place (same node, same run number), so it also covers behaviour that the context does not carry: an external API,
+code or a provider that changed. Interceptor-level restoration is not implemented.
 """
 
 import copy
@@ -82,6 +85,27 @@ class Client:
             raise G3Error(f"cannot reach the LangGraph server at {self.base}: {exc}") from exc
         return json.loads(raw) if raw else None
 
+    def stream(self, path, body):
+        """POST and yield (event, data) for each server-sent event as it arrives. Raises OSError (HTTPError too)."""
+        headers = {"Content-Type": "application/json", **({"x-api-key": self.api_key} if self.api_key else {})}
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), method="POST", headers=headers)
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            yield from parse_sse(resp)
+
+
+def parse_sse(lines):
+    """(event, data) for each event in an SSE byte-line stream; data lines are joined with newlines."""
+    event, data = None, []
+    for raw in [*lines, b""]:
+        line = raw.decode("utf-8").rstrip("\r\n")
+        if line.startswith("event:"):
+            event = line[6:].strip()
+        elif line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+        elif not line and (event or data):
+            yield event or "message", "\n".join(data)
+            event, data = None, []
+
 
 # --- planning (pure) -------------------------------------------------------------------------
 
@@ -106,6 +130,45 @@ class ForkPlan:
     fork_snapshot: dict  # original checkpoint whose `next` holds the earliest restored node
     fork_node: str
     supersteps: list[dict]
+
+
+def node_runs(history: list[dict]) -> dict[str, list[dict]]:
+    """Every run of every node, oldest first: the state it started from and what it wrote (the `output` operator's
+    known-good, taken from the passing run; run k of a node in the failed run maps to run k here)."""
+    runs: dict[str, list[dict]] = {}
+    for snap in reversed(history):
+        for t in snap.get("tasks") or []:
+            if not t["name"].startswith("__") and t.get("result") is not None:
+                runs.setdefault(t["name"], []).append({"input": snap.get("values"), "output": t["result"]})
+    return runs
+
+
+def swap_step(snapshot: dict, restore: list[str], good: dict, used: dict, recorded: bool) -> tuple[list, str | None]:
+    """The updates that stand for the superstep about to run from `snapshot`: a restored task writes its output from
+    the passing run, any other task what it wrote in the failed run (`recorded`, only at the fork point, whose state
+    is the failed run's). LangGraph writes a step whole (fork-recipe.md), so a step mixing restored and unrestored
+    nodes after the fork point cannot be written. Returns (updates, None) or ([], why it cannot say)."""
+    updates = []
+    for t in snapshot.get("tasks") or []:
+        name = t["name"]
+        if name not in restore:
+            if not recorded:
+                return [], (f"{name} runs in the same step as a restored node but is not restored itself; "
+                            "LangGraph writes a step whole, so it cannot run beside a swapped node")
+            if t.get("result") is None:
+                return [], f"{name} has no recorded output at the fork point"
+            updates.append({"values": t["result"], "as_node": name})
+            continue
+        k, runs = used.get(name, 0), good.get(name) or []
+        if k >= len(runs):
+            return [], (f"{name} never ran in the passing run, so it has no output to swap in" if not runs else
+                        f"{name} runs more often here than in the passing run ({len(runs)} time(s))")
+        if runs[k]["input"] != snapshot.get("values"):
+            return [], (f"{name} starts from a different state than in the passing run, so its passing output "
+                        "does not say what it would do here")
+        used[name] = k + 1
+        updates.append({"values": runs[k]["output"], "as_node": name})
+    return updates, None
 
 
 def plan_fork(history: list[dict], restore: list[str]) -> ForkPlan:
@@ -211,8 +274,12 @@ def _output(values, key):
 
 
 def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks: Checks,
-           cassette_path: Path | str | None, context: dict | None = None, progress=None) -> Verdict:
+           cassette_path: Path | str | None, context: dict | None = None, progress=None,
+           operator: str = "context") -> Verdict:
     """One trial: restore the set `restore`, resume from the cassette, apply Z.
+
+    `operator` "context": `known_good` is {node: context patch}. "output": `known_good` is `node_runs` of the
+    passing run, and each restored node's output is swapped in (see `_swap_trial`).
 
     `progress(event)` (optional) hears `fork` once the fork thread exists, `resume` before the replay and
     `rerun` (each re-run node with its input and output) after it."""
@@ -254,8 +321,11 @@ def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks:
         run_id = (plan.fork_snapshot.get("metadata") or {}).get("run_id")
         run = client.request("GET", f"/threads/{thread_id}/runs/{run_id}") if run_id else None
         context = ((run or {}).get("kwargs") or {}).get("context")
-    trial_context = apply_restore(context, known_good, restore)
     base = dict(restored=restore, fork_node=plan.fork_node)
+    if operator == "output":
+        return _swap_trial(client, thread_id, graph_id, plan, restore, known_good, checks, cassette, context or {},
+                           before_ids, base, emit)
+    trial_context = apply_restore(context, known_good, restore)
 
     # FR-G3.1: an isolated fork thread; spec 4.3 as corrected by the Phase 0 spike.
     created = client.request("POST", "/threads", {
@@ -292,6 +362,11 @@ def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks:
           "steps": rerun_steps(after, restore)})
     if evidence["problem"]:
         return off_track(evidence["problem"], **base, evidence=evidence)
+    return _judge(client, thread_id, before_ids, result, checks, restore, base, evidence)
+
+
+def _judge(client, thread_id, before_ids, result, checks, restore, base, evidence) -> Verdict:
+    """Score the trial's final state with Z, once the original thread is shown untouched."""
     if _ids(client.request("POST", f"/threads/{thread_id}/history", {"limit": 1000})) != before_ids:
         return off_track("the original thread changed during the trial", **base, evidence=evidence)
 
@@ -309,6 +384,73 @@ def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks:
     why = "; ".join(r.reason for r in report.results if not r.pass_)
     return Verdict("fail", f"restoring {names} does not fix the check: {why}", check=report.to_dict(),
                    evidence=evidence, **base)
+
+
+def _swap_trial(client, thread_id, graph_id, plan, restore, good, checks, cassette, context, before_ids, base,
+                emit) -> Verdict:
+    """The `output` operator: fork, then write each restored node's passing-run output in its place, step by step.
+
+    Verified live (fork-recipe.md): an update `as_node=X` is a whole superstep and drops X's parallel siblings, so
+    every written step holds all its tasks and is written at thread creation (`supersteps`); the server has no bulk
+    update for an existing thread, so the thread is rebuilt from its writes at each later step. The resumed run
+    stops before a step holding a restored node (`interrupt_before`), which never fires on the first step of a
+    resumed run, so a restored node that is already next is written before resuming. Downstream nodes run again,
+    served from the cassette as in the `context` operator; the run context is the original run's."""
+    steps, snapshot, used, recorded, fork_point = list(plan.supersteps), plan.fork_snapshot, {}, True, None
+    seen = 0
+    if cassette is not None:
+        cassette.start_trial()
+        seen = len(cassette.abstains())
+    while True:
+        updates, why = swap_step(snapshot, restore, good, used, recorded)
+        if why:
+            return abstain(f"cannot swap: {why}", **base)
+        steps.append({"updates": updates})
+        created = client.request("POST", "/threads", {
+            "metadata": {"graph_id": graph_id, "sherlock_fork_of": thread_id}, "supersteps": steps})
+        fork_id = (created or {}).get("thread_id")
+        if not fork_id:
+            return off_track(f"the server could not build the fork thread: {created}", **base)
+        base["fork_thread"] = fork_id
+        chrono = list(reversed(client.request("POST", f"/threads/{fork_id}/history", {"limit": 1000})))
+        if fork_point is None:  # one checkpoint per written superstep: the prefix's last one is the fork point
+            fork_point = chrono[len(plan.supersteps) - 1]
+            mismatch = prefix_mismatch(plan.fork_snapshot, fork_point)
+            if mismatch:
+                return off_track(mismatch, **base)
+            emit({"event": "fork", "restored": restore, "fork_node": plan.fork_node, "fork_thread": fork_id})
+        recorded = False
+        if chrono[-1].get("next") and not set(chrono[-1]["next"]) & set(restore):
+            emit({"event": "resume", "fork_thread": fork_id})
+            result = client.request("POST", f"/threads/{fork_id}/runs/wait", {
+                "assistant_id": graph_id, "input": None, "context": context, "interrupt_before": restore,
+                "durability": "sync"})
+            fresh = cassette.abstains()[seen:] if cassette is not None else []
+            if fresh:
+                return abstain(fresh[0], **base, evidence={"cassette_miss": True})
+            if isinstance(result, dict) and "__error__" in result:
+                error = result["__error__"]
+                return abstain(f"the trial run failed: {error.get('error')}: {error.get('message')}", **base)
+            made = len(steps)
+            chrono = list(reversed(client.request("POST", f"/threads/{fork_id}/history", {"limit": 1000})))
+            steps += [{"updates": u} for u in (writes_of(s) for s in chrono[made - 1:-1]) if u]
+        snapshot = chrono[-1]
+        if not snapshot.get("next"):
+            break
+        if not set(snapshot["next"]) & set(restore):
+            return off_track(f"the resumed run stopped early at {snapshot['next']}", **base)
+
+    after = chrono[len(plan.supersteps) - 1:]
+    missing = [n for n in restore if not used.get(n)]
+    evidence = {"context": context, "swapped": used, "problem": None if not missing else
+                f"restored node(s) {missing} never came up, so their output was never swapped in",
+                "nodes_rerun": sorted({t["name"] for s in after for t in s.get("tasks") or []
+                                       if t.get("result") is not None})}
+    emit({"event": "rerun", "restored": restore, "fork_node": plan.fork_node, "fork_thread": fork_id,
+          "steps": rerun_steps(after, restore)})
+    if evidence["problem"]:
+        return off_track(evidence["problem"], **base, evidence=evidence)
+    return _judge(client, thread_id, before_ids, snapshot.get("values"), checks, restore, base, evidence)
 
 
 def _verify_applied(client, fork_id, fork_point, restore, trial_context) -> tuple[dict, list]:

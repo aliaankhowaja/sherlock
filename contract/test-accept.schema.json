@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/test-accept.schema.json",
+  "title": "Output of `sherlock-rec accept`",
+  "description": "Stdout: what was written into the inputs file as `expected` (each run's recorded output), and what was skipped and why. Exit 1 when the session does not exist, 2 when the inputs file is unusable.",
+  "type": "object",
+  "required": [
+    "session",
+    "inputs",
+    "accepted",
+    "skipped"
+  ],
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "string"
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "expected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": "string"
+          },
+          "expected": {}
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

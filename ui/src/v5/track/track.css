@@ -1,0 +1,65 @@
+/* Track screens: only what the shared app.css does not already have. */
+.page .rl { text-decoration: none; color: inherit; }
+.page .sub { color: var(--text-3); font-size: 12px; }
+.page .cell-mono { font-family: var(--f-mono); }
+.page .rate-empty { margin: 0; color: var(--text-2); }
+.page .chart-wrap { min-width: 0; }
+.page .rl.static { cursor: default; }
+.page .rl .why { color: var(--text-3); font-size: 12px; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page .cmdbox { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.page .cmdbox code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 12.5px; }
+.page .cmdbox { align-items: flex-start; }
+.page .cmdbox pre { margin: 0; flex: 1; min-width: 0; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: break-word; }
+.page .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 12.5px; }
+.page .kv dt { color: var(--text-3); } .page .kv dd { margin: 0; font-family: var(--f-mono); word-break: break-all; }
+.page .rules-grid .card h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.page .rule .rc { overflow-x: auto; white-space: nowrap; }
+.page .rule { cursor: default; }
+.page .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.page .err { color: var(--cause); }
+.page .tcol { display: grid; gap: 4px; min-width: 0; }
+.dbox .dsum { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+.dbox .dsum ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); }
+.dbox .warn { color: var(--cause); font-weight: 600; margin: 12px 0 0; }
+.dbox .seg { margin-bottom: 4px; }
+.dbox .dact { margin-top: 18px; }
+.status-line { position: fixed; z-index: 80; right: 16px; bottom: 36px; }
+
+/* report */
+.report-doc .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }
+.report-doc h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; font-weight: 650; }
+.report-doc h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.report-doc .lede { margin: 6px 0 0; color: var(--text-2); }
+.report-doc .banner .txt { flex-direction: column; gap: 2px; }
+.report-doc .trial { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.report-doc .trial:first-of-type { border-top: 0; }
+.report-doc .trial .n { color: var(--text-3); font: 500 12px var(--f-mono); }
+.report-doc .trial .r { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.report-doc .res-fixes { color: var(--ok); font-weight: 600; } .report-doc .res-partly_helps { color: var(--changed); font-weight: 600; }
+.report-doc .res-does_not_help { color: var(--text-2); } .report-doc .res-cannot_say { color: var(--unknown); }
+.report-doc .chg { display: grid; grid-template-columns: minmax(0, 14rem) 1fr; gap: 4px 14px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.report-doc .chg:first-of-type { border-top: 0; }
+.report-doc .chg .k { font-family: var(--f-mono); color: var(--text-2); }
+.report-doc .rule-fail { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; }
+.report-doc .rule-fail svg { color: var(--cause); flex: none; translate: 0 2px; }
+.report-doc .rule-ok svg { color: var(--ok); }
+.report-doc { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; display: flex; flex-direction: column; gap: 16px; }
+
+@media print {
+  .rail, .ws-head, .noprint { display: none !important; }
+  html, body, #root { height: auto !important; overflow: visible !important; }
+  #app { display: block !important; height: auto !important; }
+  #main, .ws, .ws > div { display: block !important; height: auto !important; overflow: visible !important; }
+  :root, :root[data-theme='dark'] { --bg: #fff; --panel: #fff; --panel-2: #f7f8fa; --panel-3: #f1f2f4; --text: #111; --text-2: #444; --text-3: #666; --line: #ddd; --line-2: #ccc; }
+  .report-doc { padding: 0; width: 100%; }
+  .report-doc .card, .report-doc .banner, .report-doc .trial { break-inside: avoid; box-shadow: none; }
+}
+
+/* links inside tables and lists read as text; the arrow and hover say they open */
+.page a:not(.btn):not(.link):not(.icon-btn) { color: inherit; text-decoration: none; }
+.page .dt td a:hover, .page .tn a:hover { text-decoration: underline; }
+.crumb-back { text-decoration: none; }
+
+/* the shared .scrim has its own z-index; keep the dialog box above it */
+.dialog .scrim { z-index: 0; }
+.dialog .dbox { z-index: 1; }

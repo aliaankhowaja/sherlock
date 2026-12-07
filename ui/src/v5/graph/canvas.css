@@ -1,0 +1,8 @@
+/* Additions to the prototype canvas styles (styles/app.css). */
+.n.pass .bg { fill: color-mix(in srgb, var(--node) 92%, var(--ok)); stroke: color-mix(in srgb, var(--ok) 40%, var(--node-line)); }
+.n:focus-visible .ring { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 4 3; }
+.n.start .bg { rx: 17px; }
+.stage .ocards { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.stage .ocard .was { text-decoration: line-through; }
+.stage .banner-area { z-index: 5; }
+.stage { height: 100%; }

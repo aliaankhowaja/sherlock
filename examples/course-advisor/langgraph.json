@@ -1,0 +1,4 @@
+{
+  "dependencies": ["."],
+  "graphs": {"course_advisor": "./course_advisor/graph.py:graph"}
+}

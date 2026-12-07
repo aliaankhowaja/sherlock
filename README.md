@@ -23,6 +23,21 @@ The demo records several example agent teams with injected faults, then opens th
 3. **Diagnose**: press the button; Sherlock re-runs the team with one agent at a time restored to known-good behaviour.
 4. **Verdict**: the smallest set of agents that fixes the run (for example, "retriever and extractor together; neither alone"), with the evidence.
 
+## Commands
+
+One command, `sherlock`:
+
+```sh
+sherlock rec python app.py        # record any command (add --replay to serve it from the recording)
+sherlock test                     # record pytest
+sherlock why <run-id>             # which agents broke this run? (--good-run ID, --project DIR, --json)
+sherlock check -c sherlock.yaml   # score an output against your check
+sherlock ui                       # the web app
+sherlock list                     # diagnoses so far; `sherlock show <id>` for one
+```
+
+`rec`, `test`, `why` and `check` run the Python engine `sherlock-rec` for you. If it is not on `PATH`, set `SHERLOCK_REC` or pass `--sherlock-rec`.
+
 ## Tests
 
 ```sh
@@ -44,8 +59,8 @@ Off by default. `sherlock-rec diagnose --g1 laya --g1-allow-remote` asks the Lay
 
 ## Where things are
 
-`AGENTS.md` has the layout, commands and team rules. `docs/README.md` explains the docs; `docs/notes/status.md` is the working tracker (orientation only).
-In short: `crates/` (Rust engine, CLI, web server), `ui/` (React app), `python/sherlock/` (recorder, replay, diagnose), `harness/` (demo teams).
+`AGENTS.md` has the layout, commands and team rules. `docs/README.md` explains the docs; `docs/internal/notes/status.md` is the working tracker (orientation only).
+In short: `crates/` (Rust engine, CLI, web server), `ui/` (React app), `python/sherlock/` (recorder, replay, diagnose), `eval/` (evaluation scripts, with the demo teams in `eval/harness/`).
 
 ## Troubleshooting
 

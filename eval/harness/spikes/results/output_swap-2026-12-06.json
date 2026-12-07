@@ -1,0 +1,172 @@
+{
+  "versions": {
+    "langgraph": "1.2.15",
+    "langgraph-api": "0.16.0",
+    "langgraph-runtime-inmem": "0.36.0"
+  },
+  "results": [
+    {
+      "check": "fork point: fx runs with three parallel siblings",
+      "expected": [
+        "carrier_a",
+        "carrier_b",
+        "fx",
+        "vat"
+      ],
+      "observed": [
+        "carrier_a",
+        "carrier_b",
+        "fx",
+        "vat"
+      ],
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "the failed and passing runs reach fx with the same state",
+      "expected": true,
+      "observed": true,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "single update as_node=fx: next afterwards",
+      "expected": [
+        "quote"
+      ],
+      "observed": [
+        "quote"
+      ],
+      "ok": true,
+      "note": "the siblings' triggers are cleared: they never run (see apply_writes, bump_step)"
+    },
+    {
+      "check": "single update: checkpoint metadata source",
+      "expected": "update",
+      "observed": "update",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "single update: fx's task at the old checkpoint carries the written values",
+      "expected": {
+        "fx": 1.1
+      },
+      "observed": {
+        "fx": 1.1
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "single update: the dropped siblings' keys are missing downstream",
+      "expected": true,
+      "observed": true,
+      "ok": true,
+      "note": "r=200; final={'__error__': {'error': 'KeyError', 'message': \"'vat'\"}}"
+    },
+    {
+      "check": "bulk superstep: next afterwards",
+      "expected": [
+        "quote"
+      ],
+      "observed": [
+        "quote"
+      ],
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "bulk superstep: one checkpoint per superstep",
+      "expected": 3,
+      "observed": 3,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "bulk superstep: the fork point is the prefix's last checkpoint",
+      "expected": true,
+      "observed": true,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "bulk superstep: each task of the step carries its written values",
+      "expected": {
+        "fx": {
+          "fx": 1.1
+        },
+        "vat": {
+          "vat": 0.2
+        },
+        "carrier_a": {
+          "eta_a": 3
+        },
+        "carrier_b": {
+          "eta_b": 5
+        }
+      },
+      "observed": {
+        "fx": {
+          "fx": 1.1
+        },
+        "vat": {
+          "vat": 0.2
+        },
+        "carrier_a": {
+          "eta_a": 3
+        },
+        "carrier_b": {
+          "eta_b": 5
+        }
+      },
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "interrupt_before=[quote] when quote is already next: quote runs anyway",
+      "expected": [
+        4,
+        []
+      ],
+      "observed": [
+        4,
+        []
+      ],
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "interrupt_before=[quote] one step earlier: the run stops with quote next",
+      "expected": [
+        "quote"
+      ],
+      "observed": [
+        "quote"
+      ],
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "update as_node=quote at the interrupt: nothing is left to run",
+      "expected": [],
+      "observed": [],
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "swapping the final writer alone passes the check although fx is still wrong",
+      "expected": true,
+      "observed": true,
+      "ok": true,
+      "note": "why the operator refuses to swap a node whose input differs from the passing run's"
+    },
+    {
+      "check": "swapping only fx (siblings recorded) and running quote passes the check",
+      "expected": true,
+      "observed": true,
+      "ok": true,
+      "note": ""
+    }
+  ]
+}

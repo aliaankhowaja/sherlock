@@ -10,7 +10,7 @@ from test_g3_unit import HISTORY
 
 from sherlock.clues import Clue, extractive_tokens, history_clues, order_candidates, path_check, tool_call_clues
 
-HARNESS = Path(__file__).parents[3] / "harness"
+HARNESS = Path(__file__).parents[3] / "eval" / "harness"
 
 
 def with_result(node, **result):

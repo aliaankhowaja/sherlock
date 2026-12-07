@@ -43,18 +43,22 @@ def read_intake(sherlock_dir: Path | str, thread_id: str) -> dict | None:
 
 
 def checks_for(record: dict | None, config: str | None, output_key: str = "final_output") -> Checks | None:
-    """The check Z for a diagnosis: `-c` wins, then the intake record, then an auto-discovered sherlock.yaml.
+    """The check Z for a diagnosis: the intake record's own check or expected output, then `-c`, then an
+    auto-discovered sherlock.yaml.
 
-    None only when the run was marked wrong and nothing supplies a check. With no intake record and no
-    check file anywhere, this raises like `check` does.
+    What the engineer said about this one run wins over the team's `-c`: otherwise a run that passes the team
+    check could never be diagnosed after it was marked wrong with an expected output. An expected output reads the
+    `-c` file's output key. None only when the run was marked wrong and nothing supplies a check. With no intake
+    record and no check file anywhere, this raises like `check` does.
     """
-    if config:
-        return load_checks(config)
+    base = load_checks(config) if config else None
     if record and record["kind"] == "check":
         return load_checks(record["check_file"])
     if record and record["kind"] == "expected":
-        return Checks([{"type": "equals", "value": record["expected"]}], output_key, Path.cwd(),
-                      intake_path(".sherlock", record["thread_id"]))
+        return Checks([{"type": "equals", "value": record["expected"]}], base.output_key if base else output_key,
+                      Path.cwd(), intake_path(".sherlock", record["thread_id"]))
+    if base:
+        return base
     try:
         return load_checks()
     except CheckError:

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/sessions.schema.json",
+  "title": "One line of <sherlock_dir>/sessions.jsonl",
+  "description": "Appended by `sherlock test` and `sherlock rec` (Rust, crates/cli/src/forward.rs) when the command ends. A run belongs to the session whose [started_at, finished_at] holds the run's created_at. Read by crates/app-core/src/sessions.rs.",
+  "type": "object",
+  "required": ["id", "command", "started_at", "finished_at", "exit_code", "cwd", "git_sha"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "s-<start epoch ms>"},
+    "command": {"type": "string", "description": "What the user ran after `sherlock`: `test -k slow`, `rec python app.py`"},
+    "started_at": {"type": "string", "description": "RFC 3339, UTC"},
+    "finished_at": {"type": "string", "description": "RFC 3339, UTC"},
+    "exit_code": {"type": "integer"},
+    "cwd": {"type": "string"},
+    "git_sha": {"oneOf": [{"type": "string"}, {"type": "null"}], "description": "git rev-parse HEAD in cwd; null outside a git checkout"}
+  }
+}

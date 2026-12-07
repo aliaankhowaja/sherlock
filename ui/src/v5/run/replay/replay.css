@@ -1,0 +1,4 @@
+/* Replay: floating inspector inside the canvas area (the player itself is styled in styles/app.css). */
+.replay-insp { position: absolute; z-index: 8; top: 12px; right: 12px; bottom: 150px; width: min(392px, 42%); display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow-pop); overflow: hidden; outline: none; }
+.stage.replaying .n[data-id] { cursor: pointer; }
+.player .cap.err { color: var(--cause); }

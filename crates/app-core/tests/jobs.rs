@@ -100,3 +100,62 @@ fn the_board_runs_one_job_at_a_time_and_numbers_them() {
     assert!(board.get(first).is_some() && board.get(99).is_none());
     assert_eq!(board.running(), Some(2));
 }
+
+#[test]
+fn a_test_job_is_done_when_the_engine_printed_its_result_even_if_some_tests_failed() {
+    let mut board = Board::default();
+    let id = board.start_test("sherlock-rec test ...".into(), 0).unwrap();
+    assert!(
+        board
+            .start_test("again".into(), 1)
+            .unwrap_err()
+            .contains("already running")
+    );
+    let j = board.get_mut(id).unwrap();
+    assert_eq!(j.kind, "test");
+    j.on_line(r#"{"event": "test", "id": "a", "outcome": "fail"}"#, 5);
+    j.finish_test(
+        Some(100),
+        9,
+        r#"{"session": "s1", "results": [{"id": "a"}]}"#,
+    );
+    assert_eq!((j.state, j.exit_code), (JobState::Done, Some(100)));
+    assert_eq!(j.result.as_ref().unwrap()["session"], "s1");
+    assert_eq!(j.events[0]["id"], "a");
+
+    let id = board
+        .start_test("sherlock-rec test ...".into(), 10)
+        .unwrap();
+    let j = board.get_mut(id).unwrap();
+    j.on_line("sherlock-rec: no such graph", 11);
+    j.finish_test(Some(1), 12, "");
+    assert_eq!(j.state, JobState::Failed);
+    assert_eq!(j.error.as_deref(), Some("no such graph"));
+    assert!(j.result.is_none());
+}
+
+#[test]
+fn a_test_jobs_node_events_are_kept_whole_with_their_fields() {
+    let mut j = Job::new_test(1, "sherlock-rec test ...".into(), 1000);
+    j.on_line(
+        r#"{"event":"node","index":2,"total":5,"id":"a","thread_id":"t","node":"router"}"#,
+        1050,
+    );
+    j.on_line(
+        r#"{"event":"test","index":2,"total":5,"id":"a","outcome":"pass"}"#,
+        1100,
+    );
+    let kinds: Vec<_> = j
+        .events
+        .iter()
+        .map(|e| e["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["node", "test"]);
+    assert_eq!(j.events[0]["node"], "router");
+    assert_eq!(
+        (&j.events[0]["index"], &j.events[0]["total"]),
+        (&2.into(), &5.into())
+    );
+    assert_eq!(j.events[0]["at_ms"], 50);
+    assert!(j.log.is_empty());
+}

@@ -4,10 +4,13 @@ import argparse
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
+from sherlock import snapshot
 from sherlock.cassette import Cassette
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -40,6 +43,7 @@ def child_env(mode: str, cassette: Path, match: str, base: dict | None = None, a
 # 75 cannot say, 2 usage (argparse).
 EXIT_FAIL = 100
 EXIT_ERROR = 1
+EXIT_USAGE = 2
 
 
 def _check(args) -> int:
@@ -162,6 +166,47 @@ def _g1_check(args) -> int:
     return 0
 
 
+def _g1_api_check(args) -> int:
+    """Smoke test of the G1 API scorer: the sample card, `--passes` calls, every reply parsed.
+
+    Reads the provider configuration from the environment / .env (envfile), so a reviewer can point it
+    at their own key. Prints one JSON block: config, per-call usage, scores, across-call agreement."""
+    import time as _time
+
+    from sherlock import envfile, g1_api
+    from sherlock.g1 import SAMPLE_CARD
+
+    envfile.load()
+    given = {k: v for k, v in (("provider", args.provider), ("model", args.model),
+                               ("base_url", args.base_url), ("api_key", args.api_key)) if v}
+    try:
+        cfg = {**g1_api.env_config(), **given}
+        cfg["passes"] = max(1, args.passes)
+    except g1_api.ConfigError as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print(f"sherlock-rec: G1 API smoke: provider={cfg['provider']} model={cfg['model']} "
+          f"endpoint={g1_api.endpoint_of(cfg)}", file=sys.stderr)
+    calls, failed = [], []
+    for p in range(cfg["passes"]):
+        started = _time.monotonic()
+        res = g1_api._stable_call(cfg, SAMPLE_CARD, p)
+        ms = round(1000 * (_time.monotonic() - started))
+        if res["score"] is None:
+            failed.append(res.get("error"))
+        calls.append({"pass": p, "score": res["score"], "usage": res.get("usage"), "cached": res.get("cached"),
+                      "ms": ms, "error": res.get("error")})
+    scores = [c["score"] for c in calls if c["score"] is not None]
+    out = {"provider": cfg["provider"], "model": cfg["model"], "endpoint": g1_api.endpoint_of(cfg),
+           "prompt_version": g1_api.PROMPT_VERSION, "config_hash": g1_api.config_hash(cfg),
+           "scores": scores, "agree": len(set(scores)) <= 1 if scores else None, "calls": calls}
+    if failed and not scores:
+        print(f"sherlock-rec: every call failed: {failed[0]}", file=sys.stderr)
+        return EXIT_ERROR
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def _diagnose(args) -> int:
     from sherlock.checks import CheckError
     from sherlock.diagnose import diagnose, write_artifact
@@ -174,6 +219,9 @@ def _diagnose(args) -> int:
         record = read_intake(sherlock_dir, args.thread_id)
         checks = checks_for(record, args.config)
         context = json.loads(args.context) if args.context else None
+        if args.operator == "output" and (args.known_good or args.known_good_output):
+            raise ValueError("--operator output swaps in the passing run's outputs: name it with --good-run or "
+                             "--discover-good; --known-good and --known-good-output are context patches")
         known_good = load_known_good(args.known_good) if args.known_good else None
         pasted = parse_pasted(args.known_good_output)
         known_good = {**(known_good or {}), **pasted} if pasted else known_good
@@ -189,32 +237,51 @@ def _diagnose(args) -> int:
                           good_runs=args.good_run or [], discover_good=args.discover_good,
                           suspects=args.suspect or [], intake=record, node_map=node_map,
                           progress=jsonl_progress(sys.stderr) if args.progress else None, g1=g1,
-                          pasted_nodes=list(pasted))
+                          pasted_nodes=list(pasted), operator=args.operator)
         path = write_artifact(result, sherlock_dir)
     except (G3Error, CheckError, ValueError, OSError) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
     print(json.dumps(result, indent=2))
-    c = result["counts"]
+    c = result["counts"] or dict.fromkeys(("fixes", "partly_helps", "does_not_help", "cannot_say", "total"), 0)  # {}: abstained before any trial
     print(f"sherlock-rec: {result['reason']} ({c['fixes']} fix, {c['partly_helps']} partly, "
           f"{c['does_not_help']} no help, {c['cannot_say']} cannot say of {c['total']} trials; "
           f"{len(result['clues'])} clue(s)) -> {path}", file=sys.stderr)
     return 0 if result["status"] == "found" else EXIT_ABSTAIN
 
 
+def _team_threads(client, graph_id: str, limit: int) -> list[dict]:
+    """The newest `limit` runs of the team. Trial forks are skipped while paging, so they cannot push real runs out."""
+    runs: list[dict] = []
+    offset = 0
+    while len(runs) < limit:
+        page = client.request("POST", "/threads/search",
+                              {"metadata": {"graph_id": graph_id}, "limit": limit, "offset": offset}) or []
+        runs += [t for t in page if "sherlock_fork_of" not in (t.get("metadata") or {})]
+        if len(page) < limit:
+            break
+        offset += limit
+    return runs[:limit]
+
+
 def _outcomes(args) -> int:
     from sherlock.checks import CheckError, load_checks
     from sherlock.g3 import Client, G3Error
+    from sherlock.intake import read_intake
     from sherlock.outcomes import outcomes
 
     try:
         checks = load_checks(args.config)
-        threads = Client(args.url, args.api_key).request(
-            "POST", "/threads/search", {"metadata": {"graph_id": args.graph_id}, "limit": args.limit})
+        client = Client(args.url, args.api_key)
+        if args.thread_id:
+            threads = [client.request("GET", f"/threads/{args.thread_id}")]
+        else:
+            threads = _team_threads(client, args.graph_id, args.limit)
     except (G3Error, CheckError, ValueError, OSError) as exc:
         print(f"sherlock-rec: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    print(json.dumps(outcomes(threads or [], checks), indent=2))
+    sherlock_dir = args.sherlock_dir or os.environ.get("SHERLOCK_DIR") or ".sherlock"
+    print(json.dumps(outcomes(threads or [], checks, lambda tid: read_intake(sherlock_dir, tid)), indent=2))
     return 0
 
 
@@ -230,6 +297,82 @@ def _intake(args) -> int:
         return EXIT_ERROR
     print(json.dumps(record, indent=2))
     return 0
+
+
+def _calls(args) -> int:
+    from sherlock.callview import run_calls
+
+    if not Path(args.cassette).is_file():
+        print(f"sherlock-rec: no recording at {args.cassette}", file=sys.stderr)
+        return EXIT_ERROR
+    print(json.dumps(run_calls(Cassette(args.cassette), args.thread_id, args.against), indent=2))
+    return 0
+
+
+def _rules(args) -> int:
+    from sherlock.checks import CheckError, discover, load_checks, rules
+
+    project = Path(args.project).resolve()
+    found = Path(args.config) if args.config else discover(project)
+    if found is None:
+        print(f"sherlock-rec: no sherlock.yaml at or above {project}; pass -c CHECK", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        checks = load_checks(found)
+        listed = rules(checks)
+    except (CheckError, OSError) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    inside = checks.path.is_relative_to(project)
+    print(json.dumps({"file": checks.path.relative_to(project).as_posix() if inside else str(checks.path),
+                      "output_key": checks.output_key, "rules": listed}, indent=2))
+    return 0
+
+
+def _prune(args) -> int:
+    from sherlock.prune import PruneError, PruneRefused, prune
+
+    if args.older_than_days < 0:
+        print("sherlock-rec: --older-than-days must be 0 or more", file=sys.stderr)
+        return EXIT_USAGE
+    project = Path(args.project).resolve()
+    path = project / ".sherlock" / "cassette.db"
+    if not path.is_file():
+        print(f"sherlock-rec: no recording at {path}", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        print(json.dumps(prune(Cassette(path), project / ".sherlock", args.older_than_days, args.dry_run,
+                           force=args.force), indent=2))
+    except PruneRefused as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except (PruneError, OSError, sqlite3.Error) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    return 0
+
+
+def _tests(args) -> int:
+    from sherlock.inputs import InputsError
+    from sherlock.testrun import RunnerError, accept_session, run_tests
+
+    project = Path(args.project).resolve()
+    try:
+        if args.verb == "accept":
+            inputs = Path(args.inputs) if args.inputs else project / "tests" / "inputs.jsonl"
+            ids = [i for i in args.ids.split(",") if i] if args.ids else None
+            result, code = accept_session(project, args.session, inputs, ids), 0
+        else:
+            result, code = run_tests(project, Path(args.inputs), args.graph, args.config,
+                                     jsonl_progress(sys.stderr) if args.progress else None)
+    except InputsError as exc:
+        print("\n".join(f"sherlock-rec: {e}" for e in exc.errors), file=sys.stderr)
+        return EXIT_USAGE
+    except (RunnerError, OSError) as exc:
+        print(f"sherlock-rec: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print(json.dumps(result, indent=2))
+    return code
 
 
 def _laya_args(p) -> None:
@@ -281,6 +424,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="also look for passing same-input runs of the same graph on the server (unconfirmed)")
     dg.add_argument("--suspect", action="append", metavar="NODE[->NODE]",
                     help="shortlist a node; the path check discards it unless it names a recorded arrow (repeatable)")
+    dg.add_argument("--operator", choices=["context", "output"], default="context",
+                    help="how a node is restored: `context` patches its run-context behaviour (default); `output` "
+                         "skips it and swaps in its output from the passing run, for behaviour the context does not "
+                         "carry (an external API, code or provider that changed)")
     dg.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from cwd)")
     dg.add_argument("--url", default="http://127.0.0.1:2024", help="a server started with `sherlock-rec run --replay`")
     dg.add_argument("--api-key")
@@ -310,7 +457,9 @@ def main(argv: list[str] | None = None) -> int:
     oc.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from cwd)")
     oc.add_argument("--url", default="http://127.0.0.1:2024", help="the LangGraph server holding the runs")
     oc.add_argument("--api-key")
-    oc.add_argument("--limit", type=int, default=100)
+    oc.add_argument("--limit", type=int, default=100, help="how many of the newest runs to check")
+    oc.add_argument("--sherlock-dir", help="where the intake records are (default $SHERLOCK_DIR, else .sherlock)")
+    oc.add_argument("--thread-id", help="check only this run (any age), not the newest ones")
     it = sub.add_parser("intake", help="mark a run wrong (no node named), or give the output it should have had, "
                                        "or a check file; `diagnose` picks the record up")
     it.add_argument("--thread-id", required=True, help="the failed run")
@@ -319,11 +468,54 @@ def main(argv: list[str] | None = None) -> int:
     it.add_argument("--check", help="a check file Z (sherlock.yaml)")
     it.add_argument("--note")
     it.add_argument("--dir", default=".sherlock", help="Sherlock directory (default .sherlock)")
+    cl = sub.add_parser("calls", help="print one run's recorded calls per node, with each node's code and git commit "
+                                      "(JSON; --against adds what changed versus another run)")
+    cl.add_argument("--thread-id", required=True)
+    cl.add_argument("--against", metavar="THREAD_ID", help="a known-good run to compare each step with")
+    cl.add_argument("--cassette", default=".sherlock/cassette.db")
+    ts = sub.add_parser("test", help="run a project's tests/inputs.jsonl (or .csv) against its app under the recorder and "
+                                     "score each answer (JSON summary; exit 0 all pass, 100 some fail, 1 error, 2 bad inputs file)")
+    ts.add_argument("--inputs", required=True, help="the inputs file: one {id, graph?, input, expected?} per line, or a CSV")
+    ts.add_argument("--graph", help="run only this graph's tests; a case with no `graph` belongs to it")
+    ts.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
+    ts.add_argument("--project", default=".", help="the project directory (langgraph.json, sherlock.yaml, .sherlock)")
+    ts.add_argument("--progress", action="store_true",
+                    help="write JSON lines to stderr: {\"event\": \"node\", ...} as each agent finishes, "
+                         "{\"event\": \"test\", ...} when a test finishes")
+    ru = sub.add_parser("rules", help="list the rules of the project's check file with their comments (JSON; "
+                                      "exit 2 when there is no check file)")
+    ru.add_argument("-c", "--config", help="check file (default: sherlock.yaml found upward from the project)")
+    ru.add_argument("--project", default=".")
+    pr = sub.add_parser("prune", help="delete recordings older than N days from the cassette, keeping each test's newest "
+                                      "passing run and every run a saved diagnosis names (JSON; never touches the "
+                                      "LangGraph server's threads); refuses runs it cannot classify unless --force")
+    pr.add_argument("--older-than-days", type=int, required=True, metavar="N")
+    pr.add_argument("--dry-run", action="store_true", help="report what would be removed; delete nothing")
+    pr.add_argument("--force", action="store_true", help="delete even runs whose baseline status is unknown (no saved "
+                                                         "`sherlock test --inputs` summary for their session)")
+    pr.add_argument("--project", default=".", help="the project directory (holds .sherlock)")
+    ac = sub.add_parser("accept", help="write a test session's recorded outputs into the inputs file as `expected` "
+                                       "(the baseline: today's answers are right)")
+    ac.add_argument("--session", required=True, help="the `session` of a `test` run")
+    ac.add_argument("--ids", help="comma-separated test ids (default: every test of the session)")
+    ac.add_argument("--inputs", help="the inputs file (default: <project>/tests/inputs.jsonl)")
+    ac.add_argument("--project", default=".")
     gc = sub.add_parser("g1-check", help="smoke-test G1 Laya with the sample card (local or endpoint; runs it twice)")
     _laya_args(gc)
+    ga = sub.add_parser("g1-api-check", help="smoke-test the G1 API scorer with the sample card "
+                                             "(provider/model from the environment or .env)")
+    ga.add_argument("--provider", help="vertex | gemini_api | openai_compat (default: SHERLOCK_G1_PROVIDER)")
+    ga.add_argument("--model", help="default: SHERLOCK_G1_MODEL")
+    ga.add_argument("--base-url", help="openai_compat only (default: SHERLOCK_G1_BASE_URL)")
+    ga.add_argument("--api-key", help="default: SHERLOCK_G1_API_KEY")
+    ga.add_argument("--passes", type=int, default=2, help="calls to make (default 2: smoke = repeatability)")
     run = sub.add_parser("run", help="run a command under the recorder")
     run.add_argument("--replay", action="store_true", help="serve calls from the cassette; never go live")
     run.add_argument("--cassette", default=".sherlock/cassette.db")
+    run.add_argument("--append", action="store_true",
+                     help="record: keep the calls already in the cassette (a new session is added) instead of "
+                          "starting a fresh recording")
+    run.add_argument("--session", help=argparse.SUPPRESS)  # `test` names its recording session up front
     run.add_argument("--match", choices=["hash", "sequence"], default="hash")
     run.add_argument("--allow-tool", action="append", metavar="NAME",
                      help="replay: serve only these read-safe tools; any other tool aborts (repeatable)")
@@ -342,26 +534,50 @@ def main(argv: list[str] | None = None) -> int:
         return _outcomes(args)
     if args.verb == "intake":
         return _intake(args)
+    if args.verb == "calls":
+        return _calls(args)
+    if args.verb in ("test", "accept"):
+        return _tests(args)
+    if args.verb == "rules":
+        return _rules(args)
+    if args.verb == "prune":
+        return _prune(args)
     if args.verb == "g1-check":
         return _g1_check(args)
+    if args.verb == "g1-api-check":
+        return _g1_api_check(args)
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not cmd:
         ap.error("run: missing command")
     cassette = Path(args.cassette).resolve()
     mode = "replay" if args.replay else "record"
+    session = None
     if mode == "record":
-        for suffix in ("", "-wal", "-shm"):  # a fresh recording replaces the old one
-            Path(f"{cassette}{suffix}").unlink(missing_ok=True)
+        if not args.append:
+            for suffix in ("", "-wal", "-shm"):  # a fresh recording replaces the old one
+                Path(f"{cassette}{suffix}").unlink(missing_ok=True)
+        session = args.session or uuid.uuid4().hex[:12]
+        sha, dirty = snapshot.git_state(Path.cwd())
+        Cassette(cassette).add_session(session, sha, dirty, str(Path.cwd()))
     elif not cassette.exists():
         print(f"sherlock: cannot say: no recording at {cassette}", file=sys.stderr)
         return EXIT_ABSTAIN
     env = child_env(mode, cassette, args.match, allow_tools=args.allow_tool, max_cassette_mb=args.max_cassette_mb)
+    if session:
+        env["SHERLOCK_SESSION"] = session
     # subprocess, not os.execl: execl on Windows detaches the child from the parent. Popen, not call: call
     # kills the child on Ctrl-C, so a server never gets to flush what it recorded.
     proc = subprocess.Popen(cmd, env=env, start_new_session=os.name != "nt",
                             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+    if os.name == "nt":  # CTRL_BREAK kills Python outright (no KeyboardInterrupt) and misses the child's own group
+        signal.signal(signal.SIGBREAK, lambda *_: proc.send_signal(signal.CTRL_BREAK_EVENT))
     try:
-        code = proc.wait()
+        while True:  # wake every second on Windows: a signal handler only runs between bytecodes, not inside wait()
+            try:
+                code = proc.wait(timeout=1 if os.name == "nt" else None)
+                break
+            except subprocess.TimeoutExpired:
+                pass
     except KeyboardInterrupt:
         proc.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
         code = proc.wait()

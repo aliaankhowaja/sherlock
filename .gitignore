@@ -5,8 +5,8 @@
 __pycache__/
 .venv/
 .pytest_cache/
-harness/.langgraph_api/
-harness/langgraph-dev.log
+eval/harness/.langgraph_api/
+eval/harness/langgraph-dev.log
 
 # Sherlock local state (tapes, cassettes, diagnoses)
 .sherlock/
@@ -16,7 +16,8 @@ harness/langgraph-dev.log
 
 # Browser-tool scratch output (console logs, page snapshots)
 .playwright-cli/
-python/sherlock/eval/.g1/
+eval/.g1/
+eval/.replay_corpus/
 
 # Uncompressed public-trace corpus (about 411 MB). The gzip beside it is tracked.
 docs/eval/public_traces/cases.jsonl

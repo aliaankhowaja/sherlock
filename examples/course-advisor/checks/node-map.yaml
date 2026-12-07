@@ -1,0 +1,3 @@
+# Settings whose name does not start with the name of the agent they configure.
+transcript_api_version: student_records
+fees_api_version: fee_calculator

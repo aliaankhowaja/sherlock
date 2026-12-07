@@ -1,0 +1,39 @@
+{
+  "graph": "exam_grader",
+  "good_config": {
+    "rubric_reader_weights_version": "2026.2",
+    "code_runner_timeout_s": 5,
+    "test_scorer_partial_credit": "proportional",
+    "answer_grader_strictness": "fair",
+    "plagiarism_checker_threshold": 0.8,
+    "late_penalty_policy": "5pct_per_day_cap_25",
+    "mark_aggregator_rounding": "half_up",
+    "feedback_writer_style": "detailed"
+  },
+  "bugs": [
+    {"id": "a_rounding", "submission": "amir",
+     "story": "Someone switched the total from round-half-up to round-down: every student with a fraction of .5 or more loses a mark.",
+     "config": {"mark_aggregator_rounding": "floor"},
+     "expect": {"status": "found", "culprits": [["mark_aggregator"]]}},
+    {"id": "b_weights_and_late", "submission": "bilal",
+     "story": "The rubric API serves last year's weights AND the late policy lost its 25% cap and doubled its rate. Fixing only one still leaves the total wrong.",
+     "config": {"rubric_reader_weights_version": "2025.1", "late_penalty_policy": "10pct_per_day_no_cap"},
+     "expect": {"status": "found", "culprits": [["late_penalty", "rubric_reader"]]}},
+    {"id": "c_timeout_or_partial_credit", "submission": "carol",
+     "story": "The sandbox timeout dropped to 1 s AND partial credit was switched off, so a correct but slow Fibonacci gets 0. Either fix alone gives her back at least 60%.",
+     "config": {"code_runner_timeout_s": 1, "test_scorer_partial_credit": "all_or_nothing"},
+     "expect": {"status": "found", "culprits": [["code_runner"], ["test_scorer"]]}},
+    {"id": "d_cannot_tell", "submission": "dana",
+     "story": "The plagiarism threshold is too low AND the feedback prompt asks for one terse sentence. Both change what the feedback model is asked, so one fix alone needs a model call nobody recorded: Sherlock must say it cannot tell.",
+     "config": {"plagiarism_checker_threshold": 0.3, "feedback_writer_style": "terse"},
+     "expect": {"status": "abstain", "culprits": []}},
+    {"id": "e_strict_grader", "submission": "eli",
+     "story": "The written-answer grader was told to be strict (a concrete example for every criterion), so correct answers without one score 0.",
+     "config": {"answer_grader_strictness": "strict"},
+     "expect": {"status": "found", "culprits": [["answer_grader"]]}},
+    {"id": "f_plagiarism_threshold", "submission": "dana",
+     "story": "The similarity threshold dropped from 0.80 to 0.30, so an honest student is flagged and her marks are held.",
+     "config": {"plagiarism_checker_threshold": 0.3},
+     "expect": {"status": "found", "culprits": [["plagiarism_checker"]]}}
+  ]
+}

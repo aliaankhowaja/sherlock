@@ -1,5 +1,8 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod forward;
+mod init;
+
 #[derive(Parser, Debug)]
 #[command(name = "sherlock", about = "Multi-agent team debugger")]
 struct Cli {
@@ -9,12 +12,168 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Start the API server and serve the embedded React UI
+    /// Set up this LangGraph project: a tests file, a check file, and what to run next
+    Init,
+    /// Record any command so Sherlock can replay it offline: `sherlock rec python app.py`
+    Rec(RecArgs),
+    /// Run your tests (tests/inputs.jsonl, or `--inputs FILE`), or pytest and record it: `sherlock test -k my_test`
+    Test(TestArgs),
+    /// Keep the answers of the latest test run as the expected ones: `sherlock accept --ids a,b`
+    Accept(AcceptArgs),
+    /// Explain one failed run: which agents to blame, or "cannot say"
+    Why(WhyCliArgs),
+    /// Score an output against your check file
+    Check(PassArgs),
+    /// Open the web app
+    Ui(ServeArgs),
+    /// List diagnoses, newest first
+    List(ReadArgs),
+    /// Show one diagnosis: verdict, per-node status, trial log
+    Show(ShowArgs),
+    /// Start the API server and serve the embedded React UI (same as `ui`)
+    #[command(hide = true)]
     Serve(ServeArgs),
     /// Ingest data from a LangGraph API server
+    #[command(hide = true)]
     Ingest(IngestArgs),
     /// Read diagnoses written by `sherlock-rec diagnose`
+    #[command(hide = true)]
     Diagnoses(DiagnosesArgs),
+}
+
+#[derive(Args, Debug)]
+struct RecArgs {
+    /// Serve calls from the recording instead of going live
+    #[arg(long)]
+    replay: bool,
+
+    /// Keep the calls already recorded and add this session's (default: start a fresh recording)
+    #[arg(long, conflicts_with = "replay")]
+    append: bool,
+
+    /// Recording file (default `.sherlock/cassette.db`)
+    #[arg(long)]
+    cassette: Option<std::path::PathBuf>,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Where this session is logged for the web app (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
+    /// The command to record, as you would type it: `python app.py`, `langgraph dev`
+    #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+    command: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+struct TestArgs {
+    /// Where this session is logged for the web app (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
+    /// Run the tests in this file through the engine instead of pytest (default: `tests/inputs.jsonl`
+    /// when it exists and there are no pytest arguments)
+    #[arg(long)]
+    inputs: Option<std::path::PathBuf>,
+
+    /// With the tests file: run only the tests of this graph
+    #[arg(long)]
+    graph: Option<String>,
+
+    /// The project folder (default: this folder)
+    #[arg(long)]
+    project: Option<std::path::PathBuf>,
+
+    #[command(flatten)]
+    pass: PassArgs,
+}
+
+#[derive(Args, Debug)]
+struct AcceptArgs {
+    /// Only these tests (comma separated ids); default: all of the latest run
+    #[arg(long, value_delimiter = ',')]
+    ids: Vec<String>,
+
+    /// The tests file to write `expected` into (default: the engine's)
+    #[arg(long)]
+    inputs: Option<std::path::PathBuf>,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Where test runs are logged (`<dir>/sessions.jsonl`)
+    #[arg(long, env = "SHERLOCK_DIR", default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+}
+
+#[derive(Args, Debug)]
+struct PassArgs {
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// Passed on unchanged
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    args: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+struct WhyCliArgs {
+    /// The failed run (its thread id)
+    run_id: String,
+
+    /// A run that passed; default: the newest passing run of the same team
+    #[arg(long)]
+    good_run: Option<String>,
+
+    /// Recorded project (`.sherlock/cassette.db`, `checks/<graph_id>.yaml`); default: this folder
+    #[arg(long)]
+    project: Option<std::path::PathBuf>,
+
+    /// Where the diagnosis is written (default `<project>/.sherlock`)
+    #[arg(long)]
+    out: Option<std::path::PathBuf>,
+
+    /// Base URL of the LangGraph server started with `sherlock rec --replay`
+    #[arg(long, default_value = "http://127.0.0.1:2024")]
+    langgraph_url: String,
+
+    /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
+    #[arg(long)]
+    sherlock_rec: Option<String>,
+
+    /// How a node is restored: `context` (default) patches its run-context behaviour; `output` swaps in its
+    /// output from the passing run (for an external API, code or provider that changed)
+    #[arg(long, value_parser = app_core::runner::OPERATORS)]
+    operator: Option<String>,
+
+    /// Print JSON instead of text
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args, Debug)]
+struct ReadArgs {
+    /// Sherlock state directory; diagnoses are read from `<dir>/diagnoses/`
+    #[arg(long, default_value = ".sherlock")]
+    sherlock_dir: std::path::PathBuf,
+
+    /// Print JSON instead of text
+    #[arg(long, default_value_t = false)]
+    json: bool,
+}
+
+#[derive(Args, Debug)]
+struct ShowArgs {
+    /// Thread id of the diagnosed run
+    thread_id: String,
+
+    #[command(flatten)]
+    read: ReadArgs,
 }
 
 #[derive(Args, Debug)]
@@ -89,6 +248,12 @@ struct ServeArgs {
     /// The `sherlock-rec` program the run button starts (fixed argv, no shell)
     #[arg(long, default_value = "sherlock-rec")]
     sherlock_rec: String,
+
+    /// What "Start app server" in the web app runs, split on spaces (no shell), in the project folder.
+    /// Default: `langgraph dev --no-browser --port <port of --langgraph-url>`, with `uv run` in front
+    /// when the project has a pyproject.toml.
+    #[arg(long)]
+    app_command: Option<String>,
 }
 
 #[derive(Clone, Debug, ValueEnum)]
@@ -105,7 +270,7 @@ enum IngestSource {
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Serve(args) => {
+        Commands::Serve(args) | Commands::Ui(args) => {
             let url = format!("http://{}:{}", args.host, args.port);
             if !args.no_open
                 && let Err(e) = webbrowser::open(&url)
@@ -137,27 +302,127 @@ async fn main() -> anyhow::Result<()> {
                 sherlock_dir: args.sherlock_dir,
                 project: args.project,
                 sherlock_rec: args.sherlock_rec,
+                app_command: args.app_command,
             })
             .await?;
         }
-        Commands::Diagnoses(args) => {
-            let store = app_core::diagnosis::DiagnosisStore::new(&args.sherlock_dir);
-            match args.command {
-                DiagnosesCommands::List => {
-                    let list = store.list();
-                    if args.json {
-                        println!("{}", render_json(&list)?);
-                    } else {
-                        print!("{}", render_diagnosis_list(&list));
-                    }
+        Commands::Diagnoses(args) => match args.command {
+            DiagnosesCommands::List => list(&args.sherlock_dir, args.json)?,
+            DiagnosesCommands::Show { thread_id } => {
+                show(&args.sherlock_dir, args.json, &thread_id)?
+            }
+        },
+        Commands::List(args) => list(&args.sherlock_dir, args.json)?,
+        Commands::Show(args) => show(&args.read.sherlock_dir, args.read.json, &args.thread_id)?,
+        Commands::Rec(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            let argv = forward::rec_argv(
+                &program,
+                args.replay,
+                args.append,
+                args.cassette.as_deref(),
+                &args.command,
+            );
+            let label = [&["rec".to_string()][..], &args.command].concat().join(" ");
+            std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
+        }
+        Commands::Init => {
+            let cwd = std::env::current_dir()?;
+            match init::run(&cwd) {
+                Ok(text) => print!("{text}"),
+                Err(message) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(1);
                 }
-                DiagnosesCommands::Show { thread_id } => {
-                    let diagnosis = store.get(&thread_id)?;
-                    if args.json {
+            }
+        }
+        Commands::Accept(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            match forward::accept(
+                &program,
+                &args.ids,
+                args.inputs.as_deref(),
+                &args.sherlock_dir,
+            ) {
+                Ok(code) => std::process::exit(code),
+                Err(message) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Commands::Test(args) => {
+            let program = forward::resolve_program(args.pass.sherlock_rec);
+            let project_dir = args.project.clone().unwrap_or_else(|| ".".into());
+            let default_inputs = project_dir.join(app_core::setup::INPUTS_PATH);
+            let inputs = match args.inputs {
+                Some(file) => Some(file),
+                None if args.pass.args.is_empty() && default_inputs.is_file() => {
+                    Some(default_inputs)
+                }
+                None => None,
+            };
+            match inputs {
+                Some(file) if args.pass.args.is_empty() => {
+                    let argv = forward::inputs_test_argv(
+                        &program,
+                        &file,
+                        args.graph.as_deref(),
+                        args.project.as_deref(),
+                    );
+                    std::process::exit(forward::run_inputs_test(&argv, "test", &args.sherlock_dir));
+                }
+                Some(_) => {
+                    eprintln!(
+                        "error: --inputs runs your tests file; it cannot be combined with pytest arguments."
+                    );
+                    std::process::exit(2);
+                }
+                None if args.graph.is_some() => {
+                    eprintln!(
+                        "error: --graph needs a tests file: pass --inputs FILE or run `sherlock init`."
+                    );
+                    std::process::exit(2);
+                }
+                None => {
+                    let argv = forward::test_argv(&program, &args.pass.args);
+                    let label = [&["test".to_string()][..], &args.pass.args]
+                        .concat()
+                        .join(" ");
+                    std::process::exit(forward::run_as_session(&argv, &label, &args.sherlock_dir));
+                }
+            }
+        }
+        Commands::Check(args) => {
+            let program = forward::resolve_program(args.sherlock_rec);
+            std::process::exit(forward::run_attached(&forward::check_argv(
+                &program, &args.args,
+            )));
+        }
+        Commands::Why(args) => {
+            let json = args.json;
+            let transport = HttpTransport::new(args.langgraph_url.clone(), None);
+            let why = forward::WhyArgs {
+                run_id: args.run_id,
+                good_run: args.good_run,
+                project: args.project,
+                out: args.out,
+                langgraph_url: args.langgraph_url,
+                program: forward::resolve_program(args.sherlock_rec),
+                operator: args.operator,
+            };
+            match forward::why(&why, &transport) {
+                Ok((code, diagnosis)) => {
+                    if json {
                         println!("{}", render_json(&diagnosis)?);
                     } else {
                         print!("{}", render_diagnosis(&diagnosis));
                     }
+                    std::process::exit(code);
+                }
+                Err((code, message)) => {
+                    eprintln!("error: {message}");
+                    std::process::exit(code);
                 }
             }
         }
@@ -235,6 +500,26 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+fn list(dir: &std::path::Path, json: bool) -> anyhow::Result<()> {
+    let list = app_core::diagnosis::DiagnosisStore::new(dir).list();
+    if json {
+        println!("{}", render_json(&list)?);
+    } else {
+        print!("{}", render_diagnosis_list(&list));
+    }
+    Ok(())
+}
+
+fn show(dir: &std::path::Path, json: bool, thread_id: &str) -> anyhow::Result<()> {
+    let diagnosis = app_core::diagnosis::DiagnosisStore::new(dir).get(thread_id)?;
+    if json {
+        println!("{}", render_json(&diagnosis)?);
+    } else {
+        print!("{}", render_diagnosis(&diagnosis));
     }
     Ok(())
 }
@@ -394,6 +679,21 @@ impl app_core::langsmith::LangSmithTransport for LangSmithHttp {
 }
 
 impl app_core::ingestion::LangGraphTransport for HttpTransport {
+    fn get_json(&self, path: &str) -> anyhow::Result<serde_json::Value> {
+        let url = format!("{}{}", self.base_url, path);
+        let mut request = ureq::get(&url);
+        if let Some(key) = &self.api_key {
+            request = request.header("X-Api-Key", key);
+        }
+        let mut response = request
+            .call()
+            .map_err(|e| anyhow::anyhow!("GET {url} failed: {e}"))?;
+        response
+            .body_mut()
+            .read_json()
+            .map_err(|e| anyhow::anyhow!("invalid JSON from {url}: {e}"))
+    }
+
     fn post_json(&self, path: &str, body: serde_json::Value) -> anyhow::Result<serde_json::Value> {
         let url = format!("{}{}", self.base_url, path);
         let mut request = ureq::post(&url);
@@ -415,14 +715,63 @@ fn render_json(value: &impl serde::Serialize) -> anyhow::Result<String> {
     Ok(serde_json::to_string_pretty(value)?)
 }
 
+/// Sets are alternatives ("or"); nodes inside one set are needed together ("+").
 fn set_text(sets: &[Vec<String>]) -> String {
     sets.iter()
-        .map(|s| format!("{{{}}}", s.join(", ")))
+        .map(|s| s.join(" + "))
         .collect::<Vec<_>>()
-        .join(" and ")
+        .join(" or ")
 }
 
-/// One line per diagnosis: the verdict in words, not a bare status.
+/// Drop internal spec references like `(FR-K1)`, as `plain()` does in ui/src/terms.ts.
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find('(') {
+        let inner = &rest[i + 1..];
+        let spec = inner.find(')').filter(|&j| {
+            let body = &inner[..j];
+            body.strip_prefix("FR-").is_some_and(|t| {
+                t.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || " ,-".contains(c))
+            }) || body
+                .strip_prefix("spec ")
+                .is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit() || c == '.'))
+        });
+        match spec {
+            Some(j) => {
+                out.push_str(rest[..i].trim_end());
+                rest = &inner[j + 1..];
+            }
+            None => {
+                out.push_str(&rest[..=i]);
+                rest = inner;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.replace("to known-good", "to the passing run")
+        .replace("known-good", "passing-run")
+}
+
+/// Short phrases for the engine's internal reason codes; unknown codes pass through.
+fn reason_phrase(code: &str) -> &str {
+    match code {
+        "unrecorded_call" => "a call was not recorded",
+        "no_known_good" => "no passing run to compare with",
+        "no_history" => "no saved history for this run",
+        "no_check" => "no pass/fail check",
+        "already_passes" => "this run already passes",
+        "path_check_failed" => "no suspect matches the recorded path",
+        "interrupt_unsupported" => "the run was interrupted",
+        "sources_disagree" => "the passing runs disagree",
+        "budget_exhausted" => "the replay budget ran out first",
+        "no_candidates" => "no agent could be given different behaviour",
+        other => other,
+    }
+}
+
+/// One line per diagnosis: the cause in words, not a bare status.
 fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     let mut out = String::new();
     if list.diagnoses.is_empty() {
@@ -433,11 +782,11 @@ fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     }
     for d in &list.diagnoses {
         let verdict = if d.status == "found" {
-            format!("culprit set {}", set_text(&d.minimal_sets))
+            format!("cause: {}", set_text(&d.minimal_sets))
         } else {
             format!(
                 "cannot say ({})",
-                d.reason_code.as_deref().unwrap_or("abstain")
+                reason_phrase(d.reason_code.as_deref().unwrap_or("abstain"))
             )
         };
         out.push_str(&format!(
@@ -453,56 +802,112 @@ fn render_diagnosis_list(list: &app_core::diagnosis::DiagnosisList) -> String {
     out
 }
 
+fn cause_sentence(s: &app_core::diagnosis::Summary) -> String {
+    let mut text = match s.minimal_sets.as_slice() {
+        sets if s.status != "found" || sets.is_empty() => {
+            format!("Cannot say: {}", plain(&s.reason))
+        }
+        [set] if set.len() == 1 => format!(
+            "{} caused the failure. Restoring its behaviour from the passing run makes this run pass.",
+            set[0]
+        ),
+        [set] if set.len() == 2 => format!(
+            "{} and {} both caused the failure. If both of them had behaved as in the passing run, this run would pass; either one alone is not enough.",
+            set[0], set[1]
+        ),
+        [set] => format!(
+            "{} and {} all caused the failure. If all of them had behaved as in the passing run, this run would pass; any one alone is not enough.",
+            set[..set.len() - 1].join(", "),
+            set[set.len() - 1]
+        ),
+        sets => format!(
+            "There are {} separate fixes; any one of them makes this run pass: {}.",
+            sets.len(),
+            sets.iter()
+                .map(|s| format!("restore {}", s.join(" + ")))
+                .collect::<Vec<_>>()
+                .join("; or ")
+        ),
+    };
+    if s.status == "found" && !s.complete {
+        text.push_str(" The search was incomplete, so there may be more.");
+    }
+    text
+}
+
+/// Wording for a group of `n` untested nodes sharing one reason.
+fn group_line(n: usize, reason: &str) -> String {
+    let reason = reason.replace(", so it is not tested", "");
+    if n == 1 {
+        return format!("1 other node {reason}.");
+    }
+    let reason = reason
+        .replace("it wrote", "they wrote")
+        .replace("restoring it", "restoring them")
+        .replace("its passing-run behaviour", "their passing-run behaviour");
+    format!("{n} other nodes {reason}.")
+}
+
 fn render_diagnosis(d: &app_core::diagnosis::Diagnosis) -> String {
     use app_core::diagnosis::NodeStatus;
     let s = &d.summary;
-    let mut out = format!("Run {}\n", s.thread_id);
-    if s.status == "found" {
-        out.push_str(&format!(
-            "Verdict: restoring {} to known-good makes the run pass{}.\n",
-            set_text(&s.minimal_sets),
-            if s.complete {
-                ""
-            } else {
-                " (search incomplete)"
-            }
-        ));
-    } else {
-        out.push_str(&format!("Verdict: cannot say. {}\n", s.reason));
+    let trials = d.artifact["trials"].as_array();
+    let mut out = format!("{}\n\n", cause_sentence(s));
+    let replays = s
+        .trials_used
+        .unwrap_or_else(|| trials.map_or(0, |t| t.len() as u64));
+    out.push_str(&format!(
+        "{} {replays} {}",
+        if s.status == "found" {
+            "Proven by"
+        } else {
+            "Tried"
+        },
+        if replays == 1 { "replay" } else { "replays" }
+    ));
+    if let Some(id) = d.artifact["known_good_source"]["thread_id"].as_str() {
+        out.push_str(&format!(" · compared with passing run {id}"));
     }
-    if let (Some(used), Some(fewer)) = (s.trials_used, s.fewer_pct) {
-        out.push_str(&format!(
-            "Trials: {used} ({fewer}% fewer than trying every subset)\n"
-        ));
+    out.push('\n');
+    for n in d.nodes.iter().filter(|n| n.status == NodeStatus::Culprit) {
+        out.push_str(&format!("  {}  {}\n", n.node, plain(&n.reason)));
     }
-    out.push_str("\nNodes (verified status only):\n");
-    for n in &d.nodes {
-        let label = match n.status {
-            NodeStatus::Culprit => "CULPRIT   ",
-            NodeStatus::Cleared => "cleared   ",
-            NodeStatus::Unverified => "unverified",
-            NodeStatus::Abstained => "cannot say",
-        };
-        out.push_str(&format!("  {label}  {}  {}\n", n.node, n.reason));
-    }
-    if let Some(trials) = d.artifact["trials"].as_array() {
-        out.push_str("\nTrial log:\n");
+    if let Some(trials) = trials {
+        out.push_str("\nReplays:\n");
         for t in trials {
-            out.push_str(&format!(
-                "  #{} restore {{{}}} -> {}: {}\n",
-                t["n"],
-                t["restored"]
-                    .as_array()
-                    .map(|a| a
-                        .iter()
-                        .filter_map(|v| v.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", "))
-                    .unwrap_or_default(),
-                t["label"].as_str().unwrap_or("?"),
-                t["reason"].as_str().unwrap_or("")
-            ));
+            let restored = t["restored"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>())
+                .unwrap_or_default()
+                .join(" + ");
+            let label = match t["label"].as_str() {
+                Some("fixes") => "fixes the run",
+                Some("partly_helps") => "partly helps",
+                Some("does_not_help") => "does not help",
+                Some("cannot_say") => "cannot say",
+                Some(other) => other,
+                None => "?",
+            };
+            out.push_str(&format!("  #{} restored {restored} → {label}\n", t["n"]));
         }
+    }
+    let mut groups: Vec<(String, usize)> = Vec::new();
+    for n in d
+        .nodes
+        .iter()
+        .filter(|n| !matches!(n.status, NodeStatus::Culprit | NodeStatus::Abstained))
+    {
+        let reason = plain(&n.reason);
+        match groups.iter_mut().find(|(r, _)| *r == reason) {
+            Some(g) => g.1 += 1,
+            None => groups.push((reason, 1)),
+        }
+    }
+    if !groups.is_empty() {
+        out.push('\n');
+    }
+    for (reason, n) in groups {
+        out.push_str(&format!("{}\n", group_line(n, &reason)));
     }
     out
 }
@@ -511,7 +916,49 @@ fn render_diagnosis(d: &app_core::diagnosis::Diagnosis) -> String {
 mod tests {
     use super::*;
 
-    const DEMO: &str = "../../harness/fixtures/sherlock-demo";
+    const DEMO: &str = "../../eval/harness/fixtures/sherlock-demo";
+
+    fn summary(status: &str, sets: &[&[&str]]) -> app_core::diagnosis::Summary {
+        app_core::diagnosis::Summary {
+            thread_id: "t".into(),
+            graph_id: None,
+            created: None,
+            status: status.into(),
+            reason_code: None,
+            reason: "the search found nothing".into(),
+            minimal_sets: sets
+                .iter()
+                .map(|s| s.iter().map(|n| n.to_string()).collect())
+                .collect(),
+            complete: true,
+            trials_used: None,
+            fewer_pct: None,
+        }
+    }
+
+    #[test]
+    fn a_found_diagnosis_with_no_fix_sets_cannot_say() {
+        assert_eq!(
+            cause_sentence(&summary("found", &[])),
+            "Cannot say: the search found nothing"
+        );
+        assert!(
+            cause_sentence(&summary("found", &[&["a"], &["b"]]))
+                .starts_with("There are 2 separate fixes")
+        );
+    }
+
+    #[test]
+    fn budget_and_candidate_reason_codes_read_plainly() {
+        assert_eq!(
+            reason_phrase("budget_exhausted"),
+            "the replay budget ran out first"
+        );
+        assert_eq!(
+            reason_phrase("no_candidates"),
+            "no agent could be given different behaviour"
+        );
+    }
 
     #[test]
     fn diagnoses_commands_parse() {
@@ -530,6 +977,101 @@ mod tests {
         );
         assert_eq!(args.sherlock_dir, std::path::PathBuf::from("x"));
         assert!(Cli::try_parse_from(["sherlock", "diagnoses", "show"]).is_err());
+    }
+
+    #[test]
+    fn rec_takes_the_rest_of_the_line_as_the_command_with_no_dashes() {
+        let Commands::Rec(a) =
+            parse(&["sherlock", "rec", "python", "app.py", "--port", "5"]).command
+        else {
+            panic!("expected rec");
+        };
+        assert_eq!(a.command, ["python", "app.py", "--port", "5"]);
+        assert!(!a.replay && a.cassette.is_none());
+        let Commands::Rec(a) = parse(&[
+            "sherlock",
+            "rec",
+            "--replay",
+            "--cassette",
+            "c.db",
+            "langgraph",
+            "dev",
+            "--replay",
+        ])
+        .command
+        else {
+            panic!("expected rec");
+        };
+        assert!(a.replay);
+        assert_eq!(a.cassette, Some(std::path::PathBuf::from("c.db")));
+        assert_eq!(a.command, ["langgraph", "dev", "--replay"]);
+        assert!(Cli::try_parse_from(["sherlock", "rec"]).is_err());
+    }
+
+    #[test]
+    fn test_and_check_pass_their_arguments_on_untouched() {
+        let Commands::Test(a) = parse(&["sherlock", "test", "-k", "slow", "-x"]).command else {
+            panic!("expected test");
+        };
+        assert_eq!(a.pass.args, ["-k", "slow", "-x"]);
+        assert_eq!(a.sherlock_dir, std::path::PathBuf::from(".sherlock"));
+        let Commands::Test(a) = parse(&["sherlock", "test", "--sherlock-dir", "d", "-x"]).command
+        else {
+            panic!("expected test");
+        };
+        assert_eq!(
+            (a.sherlock_dir, a.pass.args),
+            ("d".into(), vec!["-x".to_string()])
+        );
+        let Commands::Check(a) =
+            parse(&["sherlock", "check", "-c", "z.yaml", "--output", "hi"]).command
+        else {
+            panic!("expected check");
+        };
+        assert_eq!(a.args, ["-c", "z.yaml", "--output", "hi"]);
+    }
+
+    #[test]
+    fn why_ui_list_and_show_parse() {
+        let Commands::Why(a) =
+            parse(&["sherlock", "why", "r1", "--good-run", "g1", "--json"]).command
+        else {
+            panic!("expected why");
+        };
+        assert_eq!(
+            (a.run_id.as_str(), a.good_run.as_deref(), a.json),
+            ("r1", Some("g1"), true)
+        );
+        assert!(Cli::try_parse_from(["sherlock", "why"]).is_err());
+        assert!(matches!(
+            parse(&["sherlock", "ui", "--no-open"]).command,
+            Commands::Ui(a) if a.no_open
+        ));
+        let Commands::Show(a) =
+            parse(&["sherlock", "show", "t1", "--sherlock-dir", "x", "--json"]).command
+        else {
+            panic!("expected show");
+        };
+        assert_eq!(a.thread_id, "t1");
+        assert!(a.read.json && a.read.sherlock_dir.as_os_str() == "x");
+        assert!(matches!(
+            parse(&["sherlock", "list"]).command,
+            Commands::List(_)
+        ));
+    }
+
+    #[test]
+    fn serve_takes_an_app_command_for_the_start_button() {
+        let cli = Cli::parse_from(["sherlock", "ui"]);
+        let Commands::Ui(args) = cli.command else {
+            panic!("expected ui");
+        };
+        assert_eq!(args.app_command, None);
+        let cli = Cli::parse_from(["sherlock", "serve", "--app-command", "make dev"]);
+        let Commands::Serve(args) = cli.command else {
+            panic!("expected serve");
+        };
+        assert_eq!(args.app_command.as_deref(), Some("make dev"));
     }
 
     #[test]
@@ -570,47 +1112,82 @@ mod tests {
     fn list_text_says_the_verdict_and_the_empty_state_says_what_to_run() {
         let list = app_core::diagnosis::DiagnosisStore::new(DEMO).list();
         let text = render_diagnosis_list(&list);
+        assert!(text.contains("cause: retriever + extractor"), "{text}");
+        assert!(text.contains("cause: writer"), "{text}");
+        assert!(!text.contains(" and {"), "{text}");
         assert!(
-            text.contains("culprit set {retriever, extractor}"),
+            text.contains("cannot say (no passing run to compare with)"),
             "{text}"
         );
-        assert!(text.contains("culprit set {writer}"), "{text}");
-        assert!(text.contains("cannot say (no_known_good)"), "{text}");
         let empty = app_core::diagnosis::DiagnosisStore::new("nowhere").list();
         let text = render_diagnosis_list(&empty);
         assert!(text.contains("No diagnoses") && text.contains("sherlock-rec diagnose"));
     }
 
+    fn show(pred: impl Fn(&app_core::diagnosis::Summary) -> bool) -> String {
+        let store = app_core::diagnosis::DiagnosisStore::new(DEMO);
+        let list = store.list();
+        let id = &list.diagnoses.iter().find(|d| pred(d)).unwrap().thread_id;
+        render_diagnosis(&store.get(id).unwrap())
+    }
+
     #[test]
-    fn show_text_has_verdict_verified_nodes_and_trial_log() {
-        let list = app_core::diagnosis::DiagnosisStore::new(DEMO).list();
-        let id = &list
-            .diagnoses
-            .iter()
-            .find(|d| d.minimal_sets.iter().any(|s| s.len() == 2))
-            .unwrap()
-            .thread_id;
-        let d = app_core::diagnosis::DiagnosisStore::new(DEMO)
-            .get(id)
-            .unwrap();
-        let text = render_diagnosis(&d);
-        assert!(text.contains("restoring {retriever, extractor} to known-good makes the run pass"));
-        assert!(text.contains("CULPRIT") && text.contains("unverified"));
-        assert!(text.contains("Trial log:") && text.contains("#3"));
+    fn show_text_joint_cause_first_then_replays() {
+        let text = show(|d| d.minimal_sets.iter().any(|s| s.len() == 2));
         assert!(
-            !text.contains("cleared"),
-            "pruned nodes must not be cleared: {text}"
+            text.starts_with("retriever and extractor both caused the failure."),
+            "{text}"
         );
-        let abstain = list
-            .diagnoses
-            .iter()
-            .find(|d| d.status == "abstain")
-            .unwrap();
-        let d = app_core::diagnosis::DiagnosisStore::new(DEMO)
-            .get(&abstain.thread_id)
-            .unwrap();
-        let text = render_diagnosis(&d);
-        assert!(text.contains("Verdict: cannot say.") && !text.contains("CULPRIT"));
+        assert!(text.contains("either one alone is not enough"), "{text}");
+        assert!(text.contains("Proven by 3 replays"), "{text}");
+        assert!(
+            text.contains("Replays:") && text.contains("#3 restored"),
+            "{text}"
+        );
+        assert!(text.contains(" + ") && text.contains("→"), "{text}");
+        assert!(
+            !text.contains("fewer than") && !text.contains("FR-"),
+            "{text}"
+        );
+        assert!(!text.contains("known-good"), "{text}");
+    }
+
+    #[test]
+    fn show_text_single_and_alternatives() {
+        let text = show(|d| d.minimal_sets.len() == 1 && d.minimal_sets[0].len() == 1);
+        assert!(
+            text.contains(" caused the failure. Restoring its behaviour from the passing run makes this run pass."),
+            "{text}"
+        );
+        let raw = r#"{"schema":1,"thread_id":"t","status":"found","complete":true,
+            "minimal_sets":[["a"],["b","c"]],"trials":[]}"#;
+        let text = render_diagnosis(&app_core::diagnosis::parse_artifact(raw).unwrap());
+        assert!(text.starts_with("There are 2 separate fixes; any one of them makes this run pass: restore a; or restore b + c."), "{text}");
+    }
+
+    #[test]
+    fn show_text_cannot_say() {
+        let text = show(|d| d.status == "abstain");
+        assert!(text.starts_with("Cannot say: "), "{text}");
+        assert!(
+            text.contains("Tried ") && !text.contains("caused the failure"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn plain_strips_spec_references_and_groups_read_naturally() {
+        assert_eq!(
+            plain("not tested: same output (FR-K1) ok (spec 4.2 x) (keep)"),
+            "not tested: same output ok (keep)"
+        );
+        assert_eq!(
+            group_line(
+                28,
+                "not tested: it wrote the same output as the passing run, so it is not tested"
+            ),
+            "28 other nodes not tested: they wrote the same output as the passing run."
+        );
     }
 
     fn parse(args: &[&str]) -> Cli {
@@ -912,5 +1489,31 @@ mod tests {
             .post_json("/threads/search", serde_json::json!({}))
             .expect_err("should fail on 500");
         assert!(format!("{err:?}").contains("500"), "got: {err:?}");
+    }
+
+    #[test]
+    fn test_and_accept_take_the_setup_flags() {
+        let cli = Cli::try_parse_from(["sherlock", "test", "--inputs", "t.jsonl", "--graph", "g"])
+            .unwrap();
+        let Commands::Test(t) = cli.command else {
+            panic!("not test")
+        };
+        assert_eq!(
+            (t.inputs.unwrap().to_str(), t.graph.as_deref()),
+            (Some("t.jsonl"), Some("g"))
+        );
+        let cli = Cli::try_parse_from(["sherlock", "test", "-k", "slow"]).unwrap();
+        let Commands::Test(t) = cli.command else {
+            panic!("not test")
+        };
+        assert_eq!(
+            (t.inputs, t.pass.args),
+            (None, vec!["-k".to_string(), "slow".into()])
+        );
+        let cli = Cli::try_parse_from(["sherlock", "accept", "--ids", "a,b"]).unwrap();
+        let Commands::Accept(a) = cli.command else {
+            panic!("not accept")
+        };
+        assert_eq!(a.ids, ["a", "b"]);
     }
 }

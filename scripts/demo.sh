@@ -56,7 +56,7 @@ cp -f "$SHERLOCK_BIN" "$DEMO/bin/sherlock$EXE"
 # 1. Demo teams: records runs, replays them offline, writes diagnoses. Takes a minute or two.
 rm -rf "$DEMO/diagnoses" "$DEMO/lab"; rm -f "$DEMO/lab.url"
 say "Starting the demo lab (records four+ teams and diagnoses them; about 1-3 minutes)..."
-(cd "$ROOT/python/sherlock" && PYTHONUNBUFFERED=1 nohup uv run python eval/live_demo.py "$(native "$DEMO")" >"$DEMO/lab.log" 2>&1 &
+(cd "$ROOT" && PYTHONUNBUFFERED=1 nohup uv run --project python/sherlock python eval/live_demo.py "$(native "$DEMO")" >"$DEMO/lab.log" 2>&1 &
  echo $! >"$DEMO/lab.sh.pid")
 lab_sh="$(cat "$DEMO/lab.sh.pid")"; rm -f "$DEMO/lab.sh.pid"
 echo "$lab_sh" >"$DEMO/lab.pid"

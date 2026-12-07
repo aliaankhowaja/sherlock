@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "calls.schema.json",
+  "title": "sherlock-rec calls: one run's recorded calls per node run, with each node's setup",
+  "description": "Written to stdout by `sherlock-rec calls --thread-id T [--against GOOD]`. Rust serves it unchanged at GET /api/runs/{thread_id}/calls. Additive: new optional fields may appear; `schema` is 1.",
+  "type": "object",
+  "required": ["schema", "thread_id", "steps", "nodes"],
+  "properties": {
+    "schema": {"const": 1},
+    "thread_id": {"type": "string"},
+    "graph_id": {"type": ["string", "null"]},
+    "session": {"type": ["string", "null"], "description": "the `sherlock-rec run` recording session that made the first call"},
+    "against": {"type": "string", "description": "present when --against was given"},
+    "nodes": {
+      "type": "object",
+      "description": "setup of every node of the graph the run used (also nodes that made no call), by node name",
+      "additionalProperties": {"$ref": "#/$defs/setup"}
+    },
+    "node_diff": {
+      "type": "object",
+      "description": "with --against: per node, did its code or the project's commit change versus the other run (null = unknown)",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {"code_changed": {"type": ["boolean", "null"]}, "git_changed": {"type": ["boolean", "null"]}}
+      }
+    },
+    "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}}
+  },
+  "$defs": {
+    "setup": {
+      "type": "object",
+      "required": ["code", "git_sha", "git_dirty"],
+      "properties": {
+        "code": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["file", "lines", "source_hash"],
+              "properties": {
+                "file": {"type": ["string", "null"]},
+                "lines": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+                "source_hash": {"type": "string"},
+                "source": {"type": ["string", "null"]}
+              }
+            }
+          ]
+        },
+        "git_sha": {"type": ["string", "null"]},
+        "git_dirty": {"type": ["boolean", "null"]}
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["step", "node", "occurrence", "setup", "calls"],
+      "properties": {
+        "step": {"type": ["integer", "null"], "description": "LangGraph superstep; parallel nodes share one"},
+        "node": {"type": ["string", "null"]},
+        "checkpoint_step": {"type": ["integer", "null"], "description": "`step` - 1: the `step` this node has in GET /api/runs/{id}/steps (the checkpoint it ran from)"},
+        "occurrence": {"type": "integer", "description": "0 for the first run of this node in the thread, 1 for the second..."},
+        "task_id": {"type": ["string", "null"]},
+        "checkpoint_ns": {"type": ["string", "null"]},
+        "setup": {"$ref": "#/$defs/setup"},
+        "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}},
+        "diff": {"$ref": "#/$defs/diff"}
+      }
+    },
+    "call": {
+      "type": "object",
+      "required": ["id", "kind", "name", "status", "ok", "headers", "llm", "tool"],
+      "properties": {
+        "id": {"type": "integer"},
+        "kind": {"enum": ["http", "tool"]},
+        "name": {"type": "string", "description": "`POST <url>`, or the tool name"},
+        "status": {"type": ["integer", "null"], "description": "HTTP status; for tools 0 = returned, 1 = raised"},
+        "ok": {"type": "boolean"},
+        "duration_ms": {"type": ["number", "null"]},
+        "headers": {"type": "object", "description": "key response headers, lower-case names", "additionalProperties": {"type": "string"}},
+        "llm": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["model", "messages", "reply"],
+              "properties": {
+                "model": {"type": ["string", "null"]},
+                "settings": {"type": "object"},
+                "tools": {"type": "array", "items": {"type": ["string", "null"]}},
+                "messages": {
+                  "type": "array",
+                  "items": {"type": "object", "properties": {"role": {"type": ["string", "null"]}, "content": {"type": "string"}}}
+                },
+                "reply": {"type": "string"},
+                "tokens": {
+                  "type": "object",
+                  "properties": {"prompt": {"type": ["integer", "null"]}, "completion": {"type": ["integer", "null"]}, "total": {"type": ["integer", "null"]}}
+                }
+              }
+            }
+          ]
+        },
+        "tool": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "required": ["name", "result"], "properties": {"name": {"type": "string"}, "args": {}, "result": {"type": "string"}}}
+          ]
+        }
+      }
+    },
+    "diff": {
+      "type": "object",
+      "required": ["matched"],
+      "description": "this step against the same node's run (same occurrence) in the --against thread; null = not recorded on one side",
+      "properties": {
+        "matched": {"type": "boolean"},
+        "code_changed": {"type": ["boolean", "null"]},
+        "git_changed": {"type": ["boolean", "null"]},
+        "prompt_changed": {"type": ["boolean", "null"]},
+        "model_changed": {"type": ["boolean", "null"]},
+        "settings_changed": {"type": ["boolean", "null"]},
+        "headers_changed": {"type": ["boolean", "null"]},
+        "tools_changed": {"type": ["boolean", "null"]},
+        "reply_changed": {"type": ["boolean", "null"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"id": "ayesha-ai-db-net", "graph": "course_advisor", "input": {"student_id": "S1001", "request": "Hi, I'd like AI, databases and networks this term."}}
+{"id": "bilal-db-os", "input": {"student_id": "S1002", "request": "I want to take databases and operating systems."}, "expected": "PLAN: CS-310, CS-330 ... AUDIT blocked=0;"}

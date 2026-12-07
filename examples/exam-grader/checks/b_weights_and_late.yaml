@@ -1,0 +1,4 @@
+output_key: final_output
+assert:
+  - {type: contains, value: "Total: 69/100"}
+  - {type: contains, value: "Q3 (written): 20.0/30"}

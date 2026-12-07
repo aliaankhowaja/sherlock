@@ -1,0 +1,6 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "exam_grader": "./exam_grader/graph.py:graph"
+  }
+}

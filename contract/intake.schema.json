@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sherlock-contract/intake.schema.json",
+  "title": "Output of `sherlock-rec intake`",
+  "description": "Stdout, and the file <sherlock-dir>/intake/<thread_id>.json: the engineer marking a run wrong. Rust reads only `kind` (crates/api/src/summary.rs).",
+  "type": "object",
+  "required": [
+    "schema",
+    "thread_id",
+    "kind",
+    "marked_at"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "thread_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "wrong",
+        "expected",
+        "check"
+      ]
+    },
+    "note": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "expected": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "check_file": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "marked_at": {
+      "type": "string"
+    }
+  }
+}

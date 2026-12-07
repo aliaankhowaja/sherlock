@@ -8,7 +8,7 @@ section() { echo; echo "=== $1 ==="; }
 section "ui"
 (cd ui && npm run lint && npm run build)
 section "harness (python)"
-(cd harness && uv run pytest -q)
+(cd eval/harness && uv run pytest -q)
 section "recorder (python/sherlock, offline tests only: no live langgraph dev)"
 (cd python/sherlock && uv run pytest -q --ignore=tests/test_g3_live.py --ignore=tests/test_eval_results.py)
 section "app-core / api / cli"

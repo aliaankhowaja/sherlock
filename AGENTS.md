@@ -9,9 +9,12 @@ Sherlock finds which agent in a multi-agent LangGraph team broke a run. Given a 
 - `crates/cli/` — the `sherlock` CLI, a thin controller over `app-core`.
 - `crates/api/` — the HTTP server for the web app (`sherlock serve`), a thin controller over `app-core`.
 - `ui/` — the web app (vanilla React + Vite + TS).
-- `harness/` — demo LangGraph teams with injected faults.
+- `eval/` — evaluation scripts (`run_eval.py`, `live_demo.py`, the G1 evaluations, the replay corpus); run from the repo root with `uv run --project python/sherlock python eval/<script>.py`.
+- `eval/harness/` — demo LangGraph teams with injected faults. Evaluation equipment, not user examples.
 - `scripts/` — what `make` wraps (`setup`, `demo`, `test`, `doctor`).
 - `docs/` — evaluation evidence (`docs/eval`) and working notes. Start at `docs/README.md`.
+
+**Split:** Python owns what runs in or next to the user's app (record, replay, checks, diagnosis); Rust owns the `sherlock` command, the server and GUI, and reading saved results. The only link is Rust running `sherlock-rec <verb>` and reading JSON. Rules, argv and exit codes: `docs/internal/notes/python-rust-contract.md`.
 
 ## Commands
 
@@ -23,8 +26,11 @@ make test        # full gate (adds the ~5 minute evaluation); = ./scripts/test.s
 make doctor      # missing tools, versions, ports, with fixes
 ```
 
+The user-facing command is `sherlock` (`cargo run -p cli -- <command>`): `rec <cmd>`, `test`, `why <run-id>`, `check`, `ui`, `list`, `show <id>`.
+`rec`, `test`, `why` and `check` run `sherlock-rec` (flag `--sherlock-rec`, env `SHERLOCK_REC`, then `PATH`). `serve`, `diagnoses` and `ingest` still work but are hidden from `--help`.
+
 No `make`: run `bash scripts/<name>.sh`. Per language:
-`cd python/sherlock && uv run pytest -q` · `cd harness && uv run pytest -q` ·
+`cd python/sherlock && uv run pytest -q` · `cd eval/harness && uv run pytest -q` ·
 `cargo test -p app-core|api|cli` · `cargo clippy --all-targets -- -D warnings` · `cargo fmt --check` · `cd ui && npm run lint && npm run build`.
 `cd ui && npm run dev` proxies `/api` to `127.0.0.1:3000`. Start `sherlock serve` first. A production page still needs `npm run build` before `sherlock serve`.
 
@@ -37,7 +43,7 @@ No `make`: run `bash scripts/<name>.sh`. Per language:
   `Co-authored-by: Wajih-Ur-Raza Asif <152525473+wajih-rathore@users.noreply.github.com>`
   `Co-authored-by: Ibraheem Farooq <ibraheemfrq@gmail.com>`
   `Co-authored-by: Ali Aan Khowaja <aliaankhowaja@gmail.com>`
-- Update `docs/notes/status.md` before stopping a work session.
+- Update `docs/internal/notes/status.md` before stopping a work session.
 
 ## Windows
 
@@ -52,10 +58,10 @@ Details: `docs/README.md`.
 
 ## Current work
 
-The active build plan is `docs/notes/g1-laya-spec.md`: the G1 Laya API ranker (v0, six build steps), default off behind `--g1`.
+The active build plan is `docs/internal/notes/g1-laya-spec.md`: the G1 Laya API ranker (v0, six build steps), default off behind `--g1`.
 
 ## More
 
 - `docs/README.md` — doc tiers and index
-- `docs/notes/architecture.md` — module layout, rules, CLI
-- `docs/notes/ui-api-contract.md` — web API contract for the UI
+- `docs/internal/notes/architecture.md` — module layout, rules, CLI
+- `docs/internal/notes/ui-api-contract.md` — web API contract for the UI

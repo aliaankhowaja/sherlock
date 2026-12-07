@@ -1,0 +1,4 @@
+output_key: final_output
+assert:
+  # Carol's Fibonacci is correct but slow on the two big inputs: she must get at least 15 of 25 (60%).
+  - {type: regex, value: 'Q2 \(code\): (1[5-9]|2[0-5])\.\d/25'}

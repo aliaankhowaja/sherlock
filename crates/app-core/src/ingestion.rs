@@ -15,7 +15,7 @@
 //!
 //! The module does no I/O itself: callers inject a [`LangGraphTransport`]
 //! (real HTTP lives outside `app-core`; tests use a fake). This keeps
-//! `app-core` free of CLI/HTTP/UI dependencies per `AGENTS.md` and `docs/notes/architecture.md`.
+//! `app-core` free of CLI/HTTP/UI dependencies per `AGENTS.md` and `docs/internal/notes/architecture.md`.
 
 /// LangGraph API paths used by this module.
 pub const ASSISTANTS_SEARCH_PATH: &str = "/assistants/search";
@@ -136,6 +136,17 @@ pub fn fetch_team_runs(
     }
     let raw = transport.post_json(THREADS_SEARCH_PATH, body)?;
     parse_team_runs(&raw)
+}
+
+/// Fetch one team run (thread) by id, whatever its age.
+pub fn fetch_team_run(
+    transport: &dyn LangGraphTransport,
+    thread_id: &str,
+) -> anyhow::Result<TeamRun> {
+    let raw = transport.get_json(&format!("/threads/{thread_id}"))?;
+    parse_team_runs(&serde_json::json!([raw]))?
+        .pop()
+        .ok_or_else(|| anyhow::anyhow!("no thread {thread_id}"))
 }
 
 /// Fetch run logs (checkpoint history) for one team run.
@@ -482,9 +493,9 @@ mod tests {
 
     #[test]
     fn fetch_run_logs_reads_a_real_langgraph_history() {
-        // Captured from langgraph-api 0.16.0 by harness/spikes/fork_recipe.py.
+        // Captured from langgraph-api 0.16.0 by eval/harness/spikes/fork_recipe.py.
         let raw: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../harness/fixtures/vendor_brief_two_cause_history.json"
+            "../../../eval/harness/fixtures/vendor_brief_two_cause_history.json"
         ))
         .expect("fixture is JSON");
         let logs = fetch_run_logs(&Fake::ok(raw), "t1", &RunLogsQuery::new(100)).expect("parse");
