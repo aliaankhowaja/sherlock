@@ -68,3 +68,17 @@ works out the refund in PKR and writes a reply. Ports 7301 and up.
 | `new-policy` | two settings at once: a shorter return window and a stricter fraud threshold | `fraud_check` + `policy_checker` (Omar, Hamza); `fraud_check` (Hina) |
 | `cant-tell` | a reply tone setting and a prompt edit | cannot say |
 | `code` (optional) | a code change across two agents | named, not proven minimal |
+
+### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
+
+A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out
+the monthly instalment, applies the bank's policy and writes a decision letter. Ports 7401 and up.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the interest rate went from 18% to 24% | `affordability_calculator` |
+| `joint` | two settings at once: a new lending policy (rate and debt limit) | `affordability_calculator` + `policy_checker` |
+| `outside` | an outside service answers differently: the credit bureau switched score scales | `credit_score_lookup` |
+| `either` | two settings that only fail together | `affordability_calculator` or `policy_checker` |
+| `cannot-tell` | a shared house-style prompt both letter agents read | cannot say |
+| `code-refactor` (optional) | a code change across two agents | declines to blame; see `DEMO.md` |

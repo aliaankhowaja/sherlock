@@ -1,0 +1,10 @@
+# What a good pre-approval looks like. Every run is scored against this, the same way.
+# The last agent (formatter) ends each answer with an AUDIT line that recomputes these properties from the facts
+# in the answer and the bank's written credit policy (loan_assistant/policy.py), so a check can be plain text.
+assert:
+  - {type: contains, value: "decision_ok=yes;"}  # the decision is the one the written credit policy gives for these facts
+  - {type: contains, value: "debt_ok=yes;"}      # the existing debt counted is the debt the credit bureau reports
+  - {type: contains, value: "score_valid=yes;"}  # the credit score is on the 300-850 scale
+  - {type: contains, value: "letter_ok=yes;"}    # the letter says the right decision and names the loan amount
+output_key: final_output
+context_file: config.yaml

@@ -1,0 +1,8 @@
+# Which agent each setting in config.yaml belongs to (a setting named after its agent needs no line).
+interest_rate_percent: affordability_calculator
+max_debt_to_income: policy_checker
+min_credit_score: policy_checker
+max_amount_months_of_income: policy_checker
+payroll_api_version: income_verifier
+credit_bureau_api_version: credit_score_lookup
+letter_tone: letter_writer
