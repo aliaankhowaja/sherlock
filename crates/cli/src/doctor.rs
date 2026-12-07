@@ -54,9 +54,11 @@ pub fn checks(program: &str, ui_embedded: bool, cwd: &Path) -> Vec<Check> {
             name: "langgraph.json",
             detail: match project {
                 Some(p) => format!("found {}", p.display()),
-                None => "none here or in a parent folder. Fine for this check; to debug an app, `cd` \
+                None => {
+                    "none here or in a parent folder. Fine for this check; to debug an app, `cd` \
                          into its folder first (for example examples/course-advisor)"
-                    .into(),
+                        .into()
+                }
             },
         },
     ]
