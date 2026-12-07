@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Demo smoke test for an installed Sherlock (standard library only; `sherlock` and `sherlock-rec` on PATH).
 
-If an example ships `examples/*/e2e.py`, the first one runs and its exit code is ours. Otherwise this drives the
-course-advisor example through `sherlock` commands: doctor, init, check (a good and a bad advisor answer) and the web
+It drives the course-advisor example through `sherlock` commands: doctor, init, check (a good and a bad advisor answer) and the web
 app. It starts no model and no LangGraph server, so it runs the same on Windows, macOS and Linux.
 """
 
@@ -29,11 +28,6 @@ def sherlock(*args, cwd, ok=(0,)):
 
 
 def main():
-    e2e = sorted((ROOT / "examples").glob("*/e2e.py"))
-    if e2e:
-        print(f"running {e2e[0].relative_to(ROOT)}", flush=True)
-        sys.exit(subprocess.run([sys.executable, str(e2e[0])], cwd=e2e[0].parent).returncode)
-
     with tempfile.TemporaryDirectory() as tmp:
         app = Path(tmp) / "course-advisor"
         shutil.copytree(ROOT / "examples" / "course-advisor", app,

@@ -40,7 +40,10 @@ def test_run(project):
     """One `sherlock test` over tests/inputs.jsonl: {test id: (outcome, thread id)} and the session id."""
     done = run([*SHERLOCK, "test", "--inputs", "tests/inputs.jsonl"], project, check=False)
     if done.returncode not in (0, 100):
-        sys.exit(f"FAILED: sherlock test (exit {done.returncode})\n{done.stderr[-2000:]}")
+        # the app's own log says why it would not start; the work folder is deleted on exit, so print it now
+        logs = "".join(f"\n--- {f.name}\n{f.read_text(encoding='utf-8', errors='replace')[-3000:]}"
+                       for f in sorted((Path(project) / ".sherlock" / "tests").glob("*.server.log")))
+        sys.exit(f"FAILED: sherlock test (exit {done.returncode})\n{done.stderr[-2000:]}{logs}")
     summary = json.loads(done.stdout)
     return summary["session"], {r["id"]: (r["outcome"], r["thread_id"]) for r in summary["results"]}
 
