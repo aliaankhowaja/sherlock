@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GOOD = "AUDIT over_limit=no; fee_per_credit=18000; clashes=0; avoided_day_hits=0; scholarship_ok=yes; blocked=0; unscheduled=0;"
+GOOD = "AUDIT over_limit=no; cap_shown=yes; fee_per_credit=18000; clashes=0; avoided_day_hits=0; scholarship_ok=yes; blocked=0; unscheduled=0;"
 BAD = GOOD.replace("fee_per_credit=18000", "fee_per_credit=1500")  # the course-advisor `fee` bug
 
 
