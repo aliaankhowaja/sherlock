@@ -10,7 +10,8 @@
     feedback_writer (LLM) -> formatter (code)                      the report the student gets
 
 Behaviour that a team could change by mistake is a run-context setting named after the agent that reads it
-(`mark_aggregator_rounding`, `code_runner_timeout_s`, ...). The defaults below are the approved settings.
+(`mark_aggregator_rounding`, `code_runner_timeout_s`, ...). The defaults below are the approved settings; config.yaml
+holds the same values, and Sherlock sends that file with every test run.
 """
 
 from dataclasses import dataclass
@@ -23,8 +24,11 @@ import json
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
+from exam_grader import stubs
 from exam_grader.llm import chat
 from exam_grader.tools import check_similarity, fetch_rubric, run_tests
+
+stubs.start()  # the stand-in services and model, in this process, so `langgraph dev` alone runs everything
 
 
 @dataclass

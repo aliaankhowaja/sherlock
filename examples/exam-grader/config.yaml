@@ -1,0 +1,27 @@
+# The settings of the exam grader, one line per agent setting. Every agent reads its own setting from here
+# (through the run context), so changing a line changes how that one agent behaves. Sherlock sends this file
+# with every test run, and it is how Sherlock knows which agent a changed setting belongs to.
+
+# rubric_reader: which version of the course rubric (question weights) to ask the rubric service for
+rubric_reader_weights_version: "2026.2"
+
+# code_runner: seconds a test may take in the sandbox before it counts as a timeout
+code_runner_timeout_s: 5
+
+# test_scorer: "proportional" gives credit for each passing test; "all_or_nothing" needs every test to pass
+test_scorer_partial_credit: proportional
+
+# answer_grader: "fair" awards a criterion the answer clearly states; "strict" also demands a concrete example
+answer_grader_strictness: fair
+
+# plagiarism_checker: similarity (0 to 1) at or above which a submission is flagged and its marks are held
+plagiarism_checker_threshold: 0.8
+
+# late_penalty: "5pct_per_day_cap_25" is 5% a day up to 25%; "10pct_per_day_no_cap" is 10% a day with no limit
+late_penalty_policy: 5pct_per_day_cap_25
+
+# mark_aggregator: how the total is rounded ("half_up" or "floor")
+mark_aggregator_rounding: half_up
+
+# feedback_writer: "detailed" asks for a strong/revise pair of sentences; "terse" for one short sentence
+feedback_writer_style: detailed
