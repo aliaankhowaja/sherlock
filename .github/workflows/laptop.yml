@@ -82,3 +82,41 @@ jobs:
 
       - name: Demo smoke test
         run: python scripts/smoke.py
+
+  # Every demo story of every example, end to end, on each laptop OS: record a baseline, make the story's edit, and check
+  # that Sherlock names the expected agents. Runs the engine the way the examples do, from one venv per example.
+  demo:
+    name: demo ${{ matrix.example }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        example: [course-advisor, exam-grader, refund-assistant, loan-assistant]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            python/sherlock/pyproject.toml
+            examples/${{ matrix.example }}/pyproject.toml
+
+      - name: Install the engine and the example in one venv
+        run: |
+          uv venv --python 3.12 .demo-venv
+          uv pip install --python .demo-venv ./python/sherlock ./examples/${{ matrix.example }}
+
+      - name: Run every story
+        shell: bash
+        working-directory: examples/${{ matrix.example }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then venv="$GITHUB_WORKSPACE/.demo-venv/Scripts"; else venv="$GITHUB_WORKSPACE/.demo-venv/bin"; fi
+          export PATH="$venv:$PATH"
+          python e2e.py

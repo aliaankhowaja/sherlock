@@ -5,7 +5,8 @@ description = "A LangGraph online-store refund assistant, used as an example of 
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "langgraph>=1.2.5,<2",
-    "langgraph-cli[inmem]",
+    "langgraph-cli[inmem]>=0.4.33,<0.5",
+    "langgraph-api>=0.16,<0.17",  # Sherlock records the in-memory server; the newer Go-core server does not start under it
     "httpx",
     "pyyaml",
     "pytest",
