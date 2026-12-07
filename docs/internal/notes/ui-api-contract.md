@@ -94,7 +94,7 @@ The run button (live diagnosis):
 
 - `POST /api/diagnose`, headers `Content-Type: application/json` + `X-Sherlock-Token: <token>`, body
   `{assistant_id (alias team), failed_thread_id, good_thread_id, operator?}` -> 202 `{job_id, command}`. `operator` is
-  `context` or `output` (passed as `--operator`; absent keeps the engine default, `context`; anything else is 422). 400 when an id is
+  `auto`, `context` or `output` (passed as `--operator`; absent keeps the engine default, `auto`; anything else is 422). In auto mode (below) the server starts the replay app first when it is down, so the request can take a few seconds. 400 when an id is
   malformed, the team or a run is not on the server's lists, a run is Sherlock's own trial, or failed == good;
   409 while another job runs; 422 when the project lacks the recording or the team's check; 503 when the button is off.
 - `GET /api/jobs/{id}` (poll about once a second) -> `{id, graph_id, failed, good, command,
@@ -201,5 +201,10 @@ Same guard as the run button: needs `serve --project DIR`; the `POST`s need the 
   - `POST /api/app/stop` (guarded; no body) -> 200 with the body above once the process is gone. Only a server Sherlock started
     (409 otherwise). Ctrl-C goes to its whole process group first so it flushes its recording and runs; after 30 s it is killed.
     The request waits for that, so it can take up to 30 s. When `serve` itself ends (Ctrl-C) it stops the server it started.
-  - Unix only for the stop signal; elsewhere the process is killed at once. A server started here is **not** under
-    `sherlock rec`, so it does not record.
+  - Unix: Ctrl-C to the process group. Windows: `CTRL_BREAK_EVENT` to its process group, then `taskkill /T /F`. A server
+    started from `--app-command` or the plain default is **not** under `sherlock rec`, so it does not record.
+  - **Auto mode** (`sherlock ui` from a folder with a `langgraph.json`, no `--langgraph-url`, no `--app-command`): the URL is a
+    free local port, the project is that folder, and start runs `sherlock-rec run --replay --cassette <project>/.sherlock/cassette.db
+    --app-port <port>` (422 "run the tests first" while nothing is recorded). Sherlock keeps it up whenever a recording exists, stops
+    it when a test run starts from the web app, restarts it after a test run finished, and leaves it stopped after `POST /api/app/stop`
+    until `POST /api/app/start`.
