@@ -29,6 +29,9 @@ def child_env(mode: str, cassette: Path, match: str, base: dict | None = None, a
     env["SHERLOCK_MODE"] = mode
     env["SHERLOCK_CASSETTE"] = str(cassette)
     env["SHERLOCK_MATCH"] = match
+    # langgraph-api colours its logs by default, and on Windows that needs colorama, which apps rarely install; the
+    # output goes to a log file anyway.
+    env.setdefault("LOG_COLOR", "false")
     if mode == "replay":
         # `langgraph dev` asks pypi.org for the latest version at startup, which is a live call.
         env.setdefault("LANGGRAPH_NO_VERSION_CHECK", "1")

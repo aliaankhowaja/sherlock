@@ -115,3 +115,9 @@ def test_app_port_says_what_is_missing_when_langgraph_is_not_installed(tmp_path,
     monkeypatch.setattr(testrun, "_langgraph_cmd", missing)
     assert cli.main(["run", "--cassette", str(tmp_path / "c.db"), "--app-port", "4711"]) == cli.EXIT_ERROR
     assert "langgraph-cli is not installed" in capsys.readouterr().err
+
+
+def test_child_env_turns_off_log_colours_unless_the_user_set_them(tmp_path):
+    # colour needs colorama on Windows; without it langgraph-api will not start
+    assert cli.child_env("record", tmp_path / "c.db", "hash", base={})["LOG_COLOR"] == "false"
+    assert cli.child_env("record", tmp_path / "c.db", "hash", base={"LOG_COLOR": "true"})["LOG_COLOR"] == "true"
