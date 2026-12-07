@@ -8,8 +8,10 @@ Loaded by `langgraph dev` (see langgraph.json). The agents run one after another
 
 from langgraph.graph import END, START, StateGraph
 
-from course_advisor import nodes
+from course_advisor import nodes, stubs
 from course_advisor.state import Context, State
+
+stubs.start()  # the stand-in university and model, in this process, so `langgraph dev` alone runs everything
 
 KINDS = {"request_reader": "llm", "advisor": "llm", "writer": "llm"}
 ORDER = [

@@ -1,7 +1,0 @@
-{
-  "student_id": "S1005",
-  "name": "Dana Khan",
-  "exam_id": "CS101-MIDTERM",
-  "submitted_at": "2026-03-10T23:20:00",
-  "text": "Student: Dana Khan (S1005)\nCS101 Midterm, answer booklet\n### Q1\ndef is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n### Q2\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n### Q3\nRecursion needs a base case so the calls stop and each call sits on the call stack, for example factorial.\n### Q4\nA hash map is quicker for lookup by key in constant time, though it costs memory, for example a phone book.\n"
-}

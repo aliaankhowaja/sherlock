@@ -1,3 +1,0 @@
-output_key: final_output
-assert:
-  - {type: contains, value: "Total: 72/100"}

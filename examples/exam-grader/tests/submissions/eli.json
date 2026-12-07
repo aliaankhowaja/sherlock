@@ -1,7 +1,0 @@
-{
-  "student_id": "S1006",
-  "name": "Eli Yousaf",
-  "exam_id": "CS101-MIDTERM",
-  "submitted_at": "2026-03-10T19:45:00",
-  "text": "Student: Eli Yousaf (S1006)\nCS101 Midterm, answer booklet\n### Q1\ndef is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n### Q2\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n### Q3\nRecursion solves a problem by calling the same function on a smaller input and it needs a base case to stop, with every pending call sitting on the call stack. Iteration uses a loop.\n### Q4\nA hash map finds an entry by its key in constant time, and it costs extra memory.\n"
-}

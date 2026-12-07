@@ -1,98 +1,113 @@
-# Exam grader: find which agent broke the marks
+# Exam grader: eleven agents that mark a programming exam
 
-A small team of eleven agents marks a student's programming-exam submission and returns total marks, marks per
-question and written feedback. It is a standalone LangGraph project, the kind a course team might write. Sherlock
-is pointed at it to answer one question when a mark is wrong: **which agent changed it?**
+A student hands in an exam: two coding questions and two written answers. A team of 11 agents marks it and returns the
+marks per question, a late penalty, a plagiarism check, a total out of 100 and two sentences of feedback for the student.
+Three of the agents are language-model calls, three call course services (the rubric, a code sandbox, a similarity
+checker), and the rest are plain code.
 
-## The story
+This is the kind of project an AI engineer maintains. When a student writes "my total is one mark lower than the
+spreadsheet says", eleven agents touched her submission and nothing crashed. **Sherlock tells you which agent changed
+her mark.** It replays the recorded runs offline (no model calls, no service calls), puts one agent's known-good
+behaviour back at a time, and names the smallest set of agents whose repair makes the report correct again. When the
+evidence is not enough it says "cannot say" instead of guessing.
 
-On Monday a student complains that her total is one mark lower than the spreadsheet says. Nothing crashed, and eleven
-agents touched the submission (some are language models, some call services, some are plain code). Reading the logs
-is slow. Instead you give Sherlock two recorded runs of the same submission, one correct and one wrong. It replays the
-wrong run offline, puts one agent's approved behaviour back at a time, and reports the smallest set of agents whose
-repair makes the report correct. When it cannot know, it says so.
+Everything runs on your machine. Small stand-ins for the course services and for the grading model start inside the app,
+so there is no account, key or network call.
 
-## The pipeline
+## The team
 
 | # | Agent | Kind | What it does |
 |---|---|---|---|
-| 1 | `submission_reader` | LLM | copies each answer out of the student's file |
-| 2 | `rubric_reader` | tool | asks the course rubric API for questions and weights |
+| 1 | `submission_reader` | language model | copies each answer out of the student's file |
+| 2 | `rubric_reader` | course service | asks the rubric service for the questions, weights and deadline |
 | 3 | `question_splitter` | code | sorts answers into code and written |
-| 4 | `code_runner` | tool | runs the test cases in a sandbox (stub) |
+| 4 | `code_runner` | course service | runs the test cases in a sandbox |
 | 5 | `test_scorer` | code | turns test results into points, with or without partial credit |
-| 6 | `answer_grader` | LLM | marks written answers against the rubric criteria |
-| 7 | `plagiarism_checker` | tool | asks the similarity API; a flag holds the marks |
+| 6 | `answer_grader` | language model | marks written answers against the rubric criteria |
+| 7 | `plagiarism_checker` | course service | asks the similarity service; a flag holds the marks |
 | 8 | `late_penalty` | code | days late to penalty percentage |
 | 9 | `mark_aggregator` | code | weights, penalty, rounding, caps |
-| 10 | `feedback_writer` | LLM | two sentences for the student |
+| 10 | `feedback_writer` | language model | two sentences for the student |
 | 11 | `formatter` | code | the final report |
 
-Every behaviour a team could change by mistake is a run-context setting named after its agent
-(`mark_aggregator_rounding`, `code_runner_timeout_s`, ...). The approved values are in `bugs.json` (`good_config`).
+Every setting an agent has (the sandbox timeout, how strict the grader is, the late-penalty policy, ...) is one
+plain-named line in `config.yaml`; the agent reads it from the run context, so Sherlock can put a setting back too.
+`sherlock.yaml` lists the rules a good report follows, each with a plain-English comment.
 
-## Five-minute quickstart
+## Run it
 
-You need `uv` (Python 3.12) and, only for the web app, the `sherlock` binary built in this repository (`make setup`).
+You need Python 3.12, git, [VS Code](https://code.visualstudio.com/), and Sherlock installed (follow the install step
+of the Sherlock repository; afterwards `sherlock --help` works in a new terminal).
 
-```sh
-cd examples/exam-grader
-uv venv --python 3.12 && source .venv/bin/activate
-uv pip install ../../python/sherlock        # stand-in until Sherlock is packaged; later: uv pip install sherlock
-uv pip install -e . pytest
-pytest -q                                   # 41 checks on 8 submissions, no network
-bash scripts/record.sh                      # ~30 s: one recording session, every run
-bash scripts/diagnose.sh                    # ~40 s: diagnose the 6 planted bugs, compare with the expected agents
+**Windows (PowerShell)**, from this folder:
+
+```powershell
+python demo.py init $HOME\sherlock-demo\exam-grader       # a git project with a believable history
+cd $HOME\sherlock-demo\exam-grader
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1                                 # if blocked: Set-ExecutionPolicy -Scope Process RemoteSigned
+pip install -e .
+code .                                                     # open it in VS Code; use its terminal from here on
 ```
 
-`bash e2e.sh` does all of that in a throwaway copy under `/tmp`, outside this repository, and deletes it.
-
-Look at the result in the web app:
+**macOS (Terminal)**, from this folder:
 
 ```sh
-bash scripts/ui.sh                          # stub model + `sherlock ui` on http://127.0.0.1:3204 (binary: SHERLOCK=...)
-# ports: LG_PORT (app, 2310), STUB_PORT (stub model, 5188), UI_PORT (web app, 3204); stop with Ctrl-C
+python3 demo.py init ~/sherlock-demo/exam-grader
+cd ~/sherlock-demo/exam-grader
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e .
+code .
 ```
 
-It exports the app's environment first, because `sherlock test` and the app button start the app themselves.
+Then, in the project folder with the environment active (the same on both systems):
 
-## The six planted bugs
+```
+sherlock test             # grade the 8 students: all pass (about half a minute)
+sherlock accept           # keep today's reports as the expected answers
+python demo.py stories    # the stories you can play, in plain words
+python demo.py break strict-grader
+sherlock test             # now a test fails
+sherlock ui               # open the failed test and choose "Find the cause"
+python demo.py reset      # back to the last good commit, ready for the next story
+```
 
-Each is a changed run-context setting, so Sherlock can put the approved value back and re-run offline.
+`demo.py break` makes a real edit and commits it like an engineer would (look at the commit in VS Code's Source Control
+panel). `DEMO.md` is the presenter script for each story.
 
-| Bug | Student | What changed | Sherlock reports |
-|---|---|---|---|
-| `a_rounding` | Amir | total rounds down instead of half-up | `mark_aggregator` |
-| `b_weights_and_late` | Bilal | last year's rubric weights **and** a harsher late policy; both needed | `rubric_reader` + `late_penalty` |
-| `c_timeout_or_partial_credit` | Carol | sandbox timeout 1 s **and** no partial credit; either fix alone is enough | `code_runner`, or `test_scorer` |
-| `d_cannot_tell` | Dana | plagiarism threshold too low **and** terse feedback prompt; both change what the feedback model is asked | cannot say (`unrecorded_call`) |
-| `e_strict_grader` | Eli | grader told to demand an example per criterion | `answer_grader` |
-| `f_plagiarism_threshold` | Dana | threshold 0.80 down to 0.30; an honest student is flagged | `plagiarism_checker` |
+`langgraph dev` alone also runs the whole app, stand-ins included, for example to try it in LangGraph Studio.
 
-In `d`, repairing one fault gives the feedback model a prompt that was never recorded, and Sherlock never calls a model
-live, so it abstains. It still notes that fixing both passes, without claiming that is minimal.
+## The stories
 
-## What the scripts do
+| Story | What an engineer or the outside world changes | What Sherlock says |
+|---|---|---|
+| `strict-grader` | a setting: the written-answer grader is told to be strict | `answer_grader` |
+| `weights-and-late` | two settings together: last year's weights and a harsher late policy | `late_penalty` and `rubric_reader` together |
+| `late-cap-removed` | a code change in one agent | `late_penalty` |
+| `rubric-weights-changed` | nothing in our code: the rubric service returns different weights | `rubric_reader` |
+| `slow-sandbox` | two settings changed, only one does harm | `code_runner` |
+| `feedback-and-plagiarism` | a lower plagiarism threshold and terse feedback | cannot say, and why |
 
-- `scripts/record.sh`: starts `langgraph dev` under `sherlock-rec run` (which wipes and fills `.sherlock/cassette.db`),
-  then runs the six good student runs and six failed runs in that one session.
-- `scripts/diagnose.sh`: restarts the server under `sherlock-rec run --replay` (nothing live), runs
-  `sherlock-rec diagnose --thread-id FAILED --good-run GOOD -c checks/<bug>.yaml` for each bug, prints the diagnosis
-  and exits non-zero if the answer differs from `bugs.json`.
-- `sherlock.yaml` (default check) and `checks/*.yaml` (one per bug): promptfoo-style `assert:` plus `output_key`.
-- Ports: `LG_PORT` (default 2310), `STUB_PORT` (default 5188). Use the same values for record and diagnose.
+`python e2e.py` plays every story in a throwaway folder and checks that Sherlock names the expected agent(s). It needs
+this example's dependencies and Sherlock importable in the active environment (`python -m sherlock`), and deletes
+everything it makes.
 
-## The models and services
+## Settings
 
-The three LLM agents call an OpenAI-compatible endpoint. By default that is a local, deterministic stub
-(`exam_grader/stub_llm.py`), so runs repeat exactly. The rubric API, sandbox and similarity API are stubs in
-`exam_grader/tools.py`. To try a real model, export `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` before both
-`record.sh` and `diagnose.sh` (the key is sent as a header and never printed). The checks are written for the stub's
-wording, so a real model may need them loosened.
+| Environment variable | Default | What |
+|---|---|---|
+| `EXAM_SERVICES_PORT` | 7201 | port of the stand-in rubric, sandbox and similarity services |
+| `LLM_STUB_PORT` | 7202 | port of the stand-in grading model |
+| `EXAM_SERVICES_URL` | unset | use real course services instead (the stand-in is then not started) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | unset | use a real OpenAI-compatible model instead (the key is sent as a header and never printed) |
+
+Keep the ports the same for recording and replay: the port is part of every recorded request.
 
 ## Limits
 
-- Sherlock is installed from the repo path above; it is not packaged yet.
-- Fan-in uses plain edges from the last branch rather than LangGraph's list-edge joins, which Sherlock cannot fork yet
-  (see the comment in `exam_grader/graph.py`).
-- The sandbox stub `exec`s student code in-process. Never do that with real submissions.
+- The stand-ins are deterministic and the data is made up. A real model may word things differently, so Sherlock
+  replays the recorded runs, never a fresh model answer.
+- The sandbox stand-in `exec`s student code in-process. Never do that with real submissions.
+- Fan-in uses plain edges from the branch that finishes last, not LangGraph's list-edge joins, which Sherlock cannot
+  fork yet (see the comment in `exam_grader/graph.py`).
+- A diagnosis needs a passing run of the same test recorded earlier, so run `sherlock test` before you break anything.

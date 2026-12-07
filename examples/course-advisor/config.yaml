@@ -1,0 +1,30 @@
+# The settings of the course advisor, one line per agent setting. Every agent reads its own setting from here
+# (through the run context), so changing a line changes how that one agent behaves. Sherlock sends this file
+# with every test run, and it is how Sherlock knows which agent a changed setting belongs to.
+
+# student_records: which version of the university's transcript service to call
+student_records_api_version: v2.1
+
+# catalog: which edition of the course catalog to read
+catalog_edition: "2025-08"
+
+# writer: the tone of the note that opens the plan (friendly or brief)
+writer_tone: friendly
+
+# credit_limit: which credit-limit table to apply ("2025" is the current policy)
+credit_limit_table: "2025"
+
+# plan_assembler: "trim" drops courses that would go over the credit limit; "allow" keeps them all
+plan_assembler_overload: trim
+
+# timetable: which timetable snapshot to read ("2025-08" is the published one, "2025-06" an early draft)
+timetable_snapshot: "2025-08"
+
+# section_picker: "avoid_days" honours "no Friday classes"-style requests; "first" takes the first section offered
+section_picker_rule: avoid_days
+
+# fee_calculator: which version of the university's fees service to call
+fee_calculator_api_version: v2.3
+
+# scholarship: which scholarship rule to apply ("2025": Dean's list needs GPA 3.5)
+scholarship_rule: "2025"

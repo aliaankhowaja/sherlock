@@ -1,8 +1,17 @@
-# Course advisor: find the broken agent
+# Course advisor: a registration assistant made of 14 agents
 
-A student writes what they want to study. A team of 14 agents (three of them language-model calls) returns a registration plan: courses, sections, credit limit, tuition and scholarship. In this example you break the team in seven ways, one at a time, and ask Sherlock which agent is to blame.
+A student writes, in plain words, what they want to study ("AI, databases and software engineering, no Friday classes").
+A team of 14 agents answers with a registration plan: which courses, which sections, how many credit hours, what it
+costs and whether a scholarship applies. Three of the agents are language-model calls; the rest read the university's
+systems or apply university policy in plain code.
 
-Everything runs on your machine. A small stand-in for the university and a small stand-in for the model are included, so there is no account, key or network call.
+This is the kind of project an AI engineer maintains. When a plan comes out wrong on Monday, fourteen agents touched it
+and nothing crashed. **Sherlock tells you which agent broke it.** It replays the recorded runs offline (no model calls,
+no university calls), puts one agent's known-good behaviour back at a time, and names the smallest set of agents whose
+repair fixes the plan. When the evidence is not enough it says "cannot say" instead of guessing.
+
+Everything runs on your machine. A small stand-in for the university and a small stand-in for the language model start
+inside the app, so there is no account, key or network call.
 
 ## The team
 
@@ -11,73 +20,86 @@ request_reader* -> student_records -> catalog -> advisor* -> writer* -> prereq_c
   -> plan_assembler -> timetable -> section_picker -> clash_checker -> fee_calculator -> scholarship -> formatter
 ```
 
-`*` calls a language model. `student_records`, `catalog`, `timetable` and `fee_calculator` call the university. The rest are plain code.
+`*` calls a language model. `student_records`, `catalog`, `timetable` and `fee_calculator` call the university. The rest
+are plain code. Every setting an agent has (which API version it calls, which credit table it applies, ...) is one
+plain-named line in `config.yaml`; the agent reads it from the run context, so Sherlock can put a setting back too.
 
-Each agent reads its own setting from the run context (`course_advisor/state.py`): the API version it calls, the catalog edition, the credit-limit table and so on. A wrong setting is a broken agent. Sherlock restores a setting through the same context.
-
-`formatter` ends every answer with one `AUDIT` line that recomputes the properties worth checking from the plan itself. `sherlock.yaml` is plain text assertions on that line.
-
-## The ten tests and the seven bugs
-
-`tests/cases.py` has ten students and what each asks for. With every setting right, all ten pass. Each file in `bugs/` changes settings on top of `bugs/good.json`:
-
-| Bug | What is wrong | Tests it breaks | What Sherlock should say |
-|---|---|---|---|
-| `fee` | Fees API v2.4 returns the price of one credit hour; the agent expects the whole course (plus a harmless change to the writer's tone) | all ten | `fee_calculator` |
-| `limits-single` | The 2019 credit-limit table lets a student on probation take 18 credits | Omar | `credit_limit` |
-| `limits-joint` | That table, and the assembler stops trimming to the cap | Omar | `credit_limit` and `plan_assembler` together; neither alone |
-| `clash` | A June draft timetable still lists a cancelled section | Ayesha, Omar, Sana | `timetable` |
-| `scholarship` | The old rule pays the scholarship from GPA 3.0 | five students | `scholarship` |
-| `friday` | The picker ignores "no Friday classes" | Hamza | `section_picker` |
-| `upstream` | The transcript API moved transfer credits, and an old catalog edition is used | five students | cannot say |
-
-The last one is on purpose. Both broken agents sit before the language model, so each one changes what the model is asked. Restoring only one gives a question that was never recorded, and Sherlock never calls a model to find out. It reports that restoring both fixes the run, and that it could not prove either alone is not enough.
+`formatter` ends every plan with one `AUDIT` line that recomputes the properties worth checking from the plan itself
+(not over the credit limit, no clashes, fees at the university rate, ...). `sherlock.yaml` lists those rules, each with
+a plain-English comment.
 
 ## Run it
 
-You need Python 3.12 and [uv](https://docs.astral.sh/uv/). From the Sherlock repository root:
+You need Python 3.12, git, [VS Code](https://code.visualstudio.com/), and Sherlock installed (follow the install step
+of the Sherlock repository; afterwards `sherlock --help` works in a new terminal).
 
-```sh
-uv build --wheel python/sherlock -o /tmp/sherlock-wheel      # 1. build the Sherlock package
-cd examples/course-advisor
-uv venv --python 3.12 .venv && . .venv/bin/activate
-uv pip install /tmp/sherlock-wheel/sherlock-*.whl -e .     #    installs langgraph, pytest and `sherlock-rec`
+**Windows (PowerShell)**, from this folder:
 
-bash scripts/record-good.sh              # 2. start the advisor under the recorder, run the ten tests: all pass
-bash scripts/break-it.sh fee             # 3. plant a bug, run the same tests: some fail
-bash scripts/diagnose.sh fee             # 4. ask which agent broke the run
-bash scripts/stop.sh                     #    stop everything
+```powershell
+python demo.py init $HOME\sherlock-demo\course-advisor    # a git project with a believable history
+cd $HOME\sherlock-demo\course-advisor
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1                                 # if blocked: Set-ExecutionPolicy -Scope Process RemoteSigned
+pip install -e .
+code .                                                     # open it in VS Code; use its terminal from here on
 ```
 
-Run `break-it.sh` for as many bugs as you like before step 4: every run lands on the same recording. `diagnose.sh` then restarts the app in replay mode and stops the stand-ins, so the diagnosis cannot reach a model or the university even by accident.
-
-## The web app
-
-`bash scripts/ui.sh` starts the stand-ins and `sherlock ui` for this folder (`sherlock` on your `PATH`, or `SHERLOCK=/path/to/sherlock`); open http://127.0.0.1:3200 and choose "Connect my app". Setup finds the app, the ten tests and the rules, runs the tests, and opens the pipeline. Ctrl-C stops everything.
-To plant a bug while it is open, run `bash scripts/break-it.sh good` once (a passing run with the settings written out, which a diagnosis compares with), then `bash scripts/break-it.sh fee` or any other bug, from a second terminal. Each is a session in the web app; open a failed test and choose "Find the cause".
-Ports: `SHERLOCK_PORT` (default 3200) and the three above. It listens on 127.0.0.1 only: the run buttons refuse other interfaces, so use `ssh -L` from another machine.
-
-`bash scripts/e2e.sh` does all of it in a temporary folder outside the repository, checks the table above, and deletes what it made.
-
-Ports 3201, 3211 and 3212 are used by default. If one is taken, the scripts say so; set `APP_PORT`, `LLM_STUB_PORT` or `UNIVERSITY_API_PORT`.
-
-## What `diagnose.sh` runs
+**macOS (Terminal)**, from this folder:
 
 ```sh
-sherlock-rec diagnose --thread-id <the failed run> --good-run <the passing run of the same test> \
-  -c sherlock.yaml --node-map checks/node-map.yaml --url http://127.0.0.1:3201
+python3 demo.py init ~/sherlock-demo/course-advisor
+cd ~/sherlock-demo/course-advisor
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e .
+code .
 ```
 
-- `--good-run` names the passing run of the same test. `tests/harness.py` writes every run's thread id to `.sherlock/runs.jsonl`, and `scripts/pick_runs.py` looks them up. The alternative, `--discover-good`, only looks at the ten newest runs of the graph, and the passing run of a test is often older than that.
-- `checks/node-map.yaml` says which agent two settings belong to. The other seven are named after their agent (`credit_limit_table` belongs to `credit_limit`).
-- The result is written to `.sherlock/diagnoses/<thread>.json`.
+Then, in the project folder with the environment active (the same on both systems):
 
-## To use your own model
+```
+sherlock test             # run the 10 student tests: all pass (about half a minute)
+sherlock accept           # keep today's plans as the expected answers
+python demo.py stories    # the stories you can play, in plain words
+python demo.py break fees-v2-4
+sherlock test             # now the tests fail
+sherlock ui               # open the failed test and choose "Find the cause"
+python demo.py reset      # back to the last good commit, ready for the next story
+```
 
-Set `ADVISOR_LLM_BASE_URL` to any OpenAI-compatible URL (ending in `/v1`) before step 2; the scripts then do not start the stand-in. A real model may word things differently, so the recorded runs, not the stub's answers, are what the diagnosis replays.
+`demo.py break` makes a real edit and commits it like an engineer would (look at the commit in VS Code's Source Control
+panel). `DEMO.md` is the presenter script for each story.
+
+`langgraph dev` alone also runs the whole app, stand-ins included, for example to try it in LangGraph Studio.
+
+## The stories
+
+| Story | What an engineer or the outside world changes | What Sherlock says |
+|---|---|---|
+| `fees-v2-4` | a setting: the university's fees service moved to API v2.4 | `fee_calculator` |
+| `limits-joint` | two settings together: the old credit table and no trimming | `credit_limit` and `plan_assembler` together |
+| `scholarship-cutoff` | a code change in one agent | `scholarship` |
+| `timetable-cancelled` | nothing in our code: the timetable service lists a cancelled section | `timetable` |
+| `friday-either` | two settings that only fail together | either `section_picker` or `timetable` |
+| `upstream-moved` | a reworded prompt and a new transcript API in one release | cannot say, and why |
+
+`python e2e.py` plays every story in a throwaway folder and checks that Sherlock names the expected agent(s). It needs
+this example's dependencies and Sherlock importable in the active environment (`python -m sherlock`), and deletes
+everything it makes.
+
+## Settings
+
+| Environment variable | Default | What |
+|---|---|---|
+| `UNIVERSITY_API_PORT` | 7101 | port of the stand-in university |
+| `LLM_STUB_PORT` | 7102 | port of the stand-in language model |
+| `UNIVERSITY_API_URL`, `ADVISOR_LLM_BASE_URL` | unset | use a real university service or an OpenAI-compatible model instead (the stand-in is then not started) |
+
+Keep the ports the same for recording and replay: the port is part of every recorded request.
 
 ## Limits
 
-- Restoration works through the run context only. A bug that is not a setting (a wrong line of code) cannot be put right this way.
-- The stand-ins are deterministic and the data is made up.
-- The tests call the advisor over HTTP with `durability: sync`, so each run keeps the checkpoints Sherlock needs.
+- The stand-ins are deterministic and the data is made up. A real model may word things differently, so Sherlock
+  replays the recorded runs, never a fresh model answer.
+- Putting a setting back works through `config.yaml`. A wrong line of code is found by putting back that agent's
+  answer from a passing run (Sherlock's behaviour swap) instead.
+- A diagnosis needs a passing run of the same test recorded earlier, so run `sherlock test` before you break anything.
