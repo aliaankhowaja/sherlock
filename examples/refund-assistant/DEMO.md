@@ -64,12 +64,12 @@ This is the one story where Sherlock is not fully sure, and that is the point to
 | Say | "Nothing in our settings differed between the good and the bad run, so there was nothing to put back. Sherlock swapped in what the orders system had said in the good run, and everything became right. The first helper that touched the outside world is the one to blame." |
 | Fallback | If it takes long, say that the recording is being replayed offline, and show `sherlock list`. |
 
-## Story 4: two changes, either one is enough to break it (`either`)
+## Story 4: a new policy changes two things at once (`new-policy`)
 
 | | |
 |---|---|
 | Say | "Two teams each tighten one thing: support shortens returns to 21 days, risk lowers the fraud limit to 15. Either change alone is enough to ruin Omar's refund." |
-| Type | `python demo.py break either`, then `sherlock test` |
+| Type | `python demo.py break new-policy`, then `sherlock test` |
 | Panel sees | Three red: Hina, Omar, Hamza. |
 | Type | `sherlock why` on Hina, then on Omar |
 | Panel sees | Hina: `fraud_check` only. Omar: `fraud_check` and `policy_checker` together. |

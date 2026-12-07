@@ -46,7 +46,7 @@ STORIES = {
         "Simulate: the orders service reports prices in paisa",
         "The orders team shipped a new release; our app has not changed.",
         [("refund_assistant/stubs.py", 'PRICE_UNIT = "pkr"', 'PRICE_UNIT = "paisa"')]),
-    "either": (
+    "new-policy": (
         "Two teams each tightened one setting: returns now close after 21 days, and refunds go to a person from a fraud score of 15.",
         "policy_checker and fraud_check together, proven: either change alone breaks Omar's test, so both must be put back",
         "Tighten returns and fraud checks",

@@ -2,7 +2,7 @@
 macOS and Linux. For CI and for rehearsing before a demo.
 
     python e2e.py                  all five stories
-    python e2e.py settings either  only these
+    python e2e.py settings new-policy  only these
 
 Needs `sherlock-rec` and `langgraph` (pip install sherlock, then pip install -e . here) on the same Python. It copies the example
 with `demo.py init`, records the ten tests, accepts them, then for each story: break, test again, diagnose, undo. The folder is deleted at
@@ -44,7 +44,7 @@ EXPECT = {
               "hamza-wrong-airfryer": Unproven({"policy_checker", CHANGE})}),
     "outside": ("output", ALL_TESTS, {t: {"order_lookup"} for t in ("ayesha-broken-blender", "sana-laptop-too-late",
                                                                     "daniyal-bicycle-parts")}),
-    "either": ("context", {"hina-headphones-died", "omar-jacket-changed-mind", "hamza-wrong-airfryer"},
+    "new-policy": ("context", {"hina-headphones-died", "omar-jacket-changed-mind", "hamza-wrong-airfryer"},
                {"hina-headphones-died": {"fraud_check"}, "omar-jacket-changed-mind": {"policy_checker", "fraud_check"}}),
     "cant-tell": ("context", ALL_TESTS, {"ayesha-broken-blender": None, "omar-jacket-changed-mind": None}),
 }

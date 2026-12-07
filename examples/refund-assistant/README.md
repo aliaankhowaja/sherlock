@@ -35,7 +35,7 @@ Everything runs on your machine. The orders service, the fraud service and the l
 | `settings` | Finance raised the restocking fee from 10% to 25% (`config.yaml`) | Bilal, Omar, Usman | `refund_calculator` |
 | `code` (optional extra) | A code change shortens the return window and cuts the refund after a week | Bilal, Hina, Omar, Hamza | `refund_calculator` for Bilal; `policy_checker` and `refund_calculator` together for the others (named as a pair; Sherlock cannot test each alone, so it does not call the pair proven) |
 | `outside` | The orders service starts reporting prices in paisa (`refund_assistant/stubs.py`) | all ten | `order_lookup` |
-| `either` | Two settings tightened in one commit: 21-day window and fraud threshold 15. Either one alone breaks Omar and Hamza | Hina, Omar, Hamza | `fraud_check` for Hina; `policy_checker` and `fraud_check` together, proven, for Omar and Hamza |
+| `new-policy` | Two settings tightened in one commit: 21-day window and fraud threshold 15. Either one alone breaks Omar and Hamza | Hina, Omar, Hamza | `fraud_check` for Hina; `policy_checker` and `fraud_check` together, proven, for Omar and Hamza |
 | `cant-tell` | Reply tone and instructions changed | all ten | cannot say |
 
 `DEMO.md` is the presenter script. `python e2e.py` runs all five and checks these answers.
