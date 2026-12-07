@@ -259,3 +259,13 @@ def test_every_run_carries_the_settings_with_the_tests_own_merged_over_them():
     spy = Spy()
     _run_case(spy, CASE)
     assert "context" not in spy.bodies[0]  # no settings, no context: runs are as they were
+
+
+def test_two_overlapping_runs_never_get_the_same_port(tmp_path, monkeypatch):
+    import sherlock.testrun as testrun
+    monkeypatch.setattr(testrun, "CLAIMS", tmp_path / "claims")
+    ports = {testrun._free_port() for _ in range(30)}  # none released: every one must be new
+    assert len(ports) == 30
+    one = ports.pop()
+    testrun._release_port(f"http://127.0.0.1:{one}")
+    assert not (tmp_path / "claims" / str(one)).exists()

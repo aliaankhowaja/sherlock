@@ -13,6 +13,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -46,10 +47,34 @@ def _langgraph_cmd(port: int) -> list[str]:
     return [*base, "dev", "--no-browser", "--no-reload", "--host", "127.0.0.1", "--port", str(port)]
 
 
+CLAIMS = Path(tempfile.gettempdir()) / "sherlock-ports"
+CLAIM_HOURS = 1  # a run that died without releasing its port blocks only that port, for this long
+
+
 def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A free port that no other Sherlock run is about to take.
+
+    Binding to port 0 and closing leaves a gap before the app binds, and two overlapping runs can land in the same
+    one (the second then talks to the first's server). A claim file, created exclusively, closes the gap."""
+    CLAIMS.mkdir(exist_ok=True)
+    for _ in range(100):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        claim = CLAIMS / str(port)
+        if claim.exists() and time.time() - claim.stat().st_mtime < CLAIM_HOURS * 3600:
+            continue
+        claim.unlink(missing_ok=True)
+        try:
+            os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:  # another run claimed it a moment ago
+            continue
+        return port
+    raise RunnerError("no free port to start the app on")
+
+
+def _release_port(url: str) -> None:
+    (CLAIMS / url.rsplit(":", 1)[1]).unlink(missing_ok=True)
 
 
 def _start(project: Path, session: str, log: Path):
@@ -68,9 +93,11 @@ def _start(project: Path, session: str, log: Path):
             return proc, url
         except OSError:
             if proc.poll() is not None:
+                _release_port(url)
                 raise RunnerError(f"the app exited while starting (exit {proc.returncode}); see {log}")
             time.sleep(1)
     _stop(proc)
+    _release_port(url)
     raise RunnerError(f"the app did not answer on {url} within 120 s; see {log}")
 
 
@@ -189,6 +216,7 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
                           "thread_id": row["thread_id"], "outcome": row["outcome"]})
     finally:
         _stop(proc)
+        _release_port(url)
         marker.unlink(missing_ok=True)
     counts = {o: sum(r["outcome"] == o for r in results) for o in ("pass", "fail", "error", "unchecked")}
     summary = {"session": session, "output_key": key, "counts": counts, "results": results}
