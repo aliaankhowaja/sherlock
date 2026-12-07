@@ -1,12 +1,14 @@
-# What a good registration plan looks like. Every run is scored against this, the same way.
-# The advisor's last agent (formatter) ends each answer with an AUDIT line that recomputes these properties
-# from the plan itself, so a check can be plain text.
-assert:
-  - {type: contains, value: "over_limit=no;"}        # credits are within the cap for the student's standing
-  - {type: contains, value: "fee_per_credit=18000;"} # tuition divided by credit hours is the university's rate
-  - {type: contains, value: "clashes=0;"}            # no two chosen sections overlap
-  - {type: contains, value: "avoided_day_hits=0;"}   # nothing on a day the student asked to avoid
-  - {type: contains, value: "scholarship_ok=yes;"}   # a scholarship if and only if Dean's list
-  - {type: contains, value: "blocked=0;"}            # no requested course lost to a missing prerequisite
-  - {type: contains, value: "unscheduled=0;"}        # every course has a section
+# What a good registration plan looks like. Every test run is scored against these rules.
+# The advisor's last agent (formatter) ends each answer with an AUDIT line that recomputes each property from the
+# plan itself, so a rule can be plain text.
 output_key: final_output
+context_file: config.yaml   # the settings sent with every test run (see config.yaml)
+assert:
+  - {type: contains, value: "over_limit=no;"}        # the student is not registered for more credits than their standing allows
+  - {type: contains, value: "cap_shown=yes;"}        # the credit limit shown is the university's limit for that standing
+  - {type: contains, value: "fee_per_credit=18000;"} # tuition divided by credit hours is the university's rate
+  - {type: contains, value: "clashes=0;"}            # no two chosen sections overlap in time
+  - {type: contains, value: "avoided_day_hits=0;"}   # nothing is scheduled on a day the student asked to avoid
+  - {type: contains, value: "scholarship_ok=yes;"}   # a scholarship if and only if the student is on the Dean's list
+  - {type: contains, value: "blocked=0;"}            # no requested course is lost to a missing prerequisite
+  - {type: contains, value: "unscheduled=0;"}        # every registered course has a section

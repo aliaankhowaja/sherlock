@@ -8,19 +8,19 @@ from typing import TypedDict
 class Context:
     """Settings of the team, given per run. The defaults are the known-good setting of every agent.
 
-    A name that starts with an agent's name belongs to that agent. The two that do not are listed in
-    checks/node-map.yaml, which tells Sherlock which agent they configure.
+    The values come from config.yaml (Sherlock sends that file with every test run). A name that starts with an
+    agent's name belongs to that agent, which is how Sherlock knows whom a changed setting is about.
     """
 
-    transcript_api_version: str = "v2.1"  # student_records
-    catalog_edition: str = "2025-08"  # catalog
-    writer_tone: str = "friendly"  # writer
-    credit_limit_table: str = "2025"  # credit_limit
-    plan_assembler_overload: str = "trim"  # plan_assembler: "trim" keeps the plan within the cap
-    timetable_snapshot: str = "2025-08"  # timetable
-    section_picker_rule: str = "avoid_days"  # section_picker
-    fees_api_version: str = "v2.3"  # fee_calculator
-    scholarship_rule: str = "2025"  # scholarship
+    student_records_api_version: str = "v2.1"
+    catalog_edition: str = "2025-08"
+    writer_tone: str = "friendly"
+    credit_limit_table: str = "2025"
+    plan_assembler_overload: str = "trim"
+    timetable_snapshot: str = "2025-08"
+    section_picker_rule: str = "avoid_days"
+    fee_calculator_api_version: str = "v2.3"
+    scholarship_rule: str = "2025"
 
 
 class State(TypedDict, total=False):

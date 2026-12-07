@@ -1,10 +1,10 @@
-{"id": "ayesha-ai-databases-networks", "input": {"student_id": "S1001", "request": "Hi, I'd like AI, databases and networks this term."}}
+{"id": "ayesha-ai-databases-se", "input": {"student_id": "S1001", "request": "Hi, I'd like AI, databases and software engineering this term."}}
 {"id": "bilal-databases-os", "input": {"student_id": "S1002", "request": "I want to take databases and operating systems."}}
-{"id": "hina-se-web", "input": {"student_id": "S1003", "request": "Software engineering and web engineering please, no Friday classes."}}
+{"id": "hina-se-web-no-friday", "input": {"student_id": "S1003", "request": "Software engineering and web engineering please, no Friday classes."}}
 {"id": "omar-five-courses", "input": {"student_id": "S1004", "request": "AI, databases, operating systems, compilers and software engineering, please."}}
 {"id": "sana-ai-databases", "input": {"student_id": "S1005", "request": "I would like to do AI and databases."}}
 {"id": "usman-ml-security", "input": {"student_id": "S1006", "request": "Machine learning and information security for me."}}
 {"id": "zainab-databases-security", "input": {"student_id": "S1007", "request": "Databases and information security, thanks."}}
-{"id": "hamza-networks-compilers-os", "input": {"student_id": "S1008", "request": "Networks, compilers and operating systems, but no Friday classes."}}
+{"id": "hamza-networks-no-friday", "input": {"student_id": "S1008", "request": "Networks, compilers and operating systems, but no Friday classes."}}
 {"id": "maryam-ml-web", "input": {"student_id": "S1009", "request": "Machine learning and web engineering."}}
 {"id": "daniyal-stats-web-se", "input": {"student_id": "S1010", "request": "Statistics, web engineering and software engineering."}}
