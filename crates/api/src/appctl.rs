@@ -98,7 +98,14 @@ async fn stop_child(mut child: Child, grace: Duration) {
     if let Some(pid) = child.id() {
         signal("-INT", pid);
     }
-    #[cfg(not(unix))]
+    // Windows has no process groups here: kill the whole tree (`uv` and the server under it), not just `uv`.
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .output();
+    }
+    #[cfg(not(any(unix, windows)))]
     let _ = child.start_kill();
     if tokio::time::timeout(grace, child.wait()).await.is_err() {
         #[cfg(unix)]
