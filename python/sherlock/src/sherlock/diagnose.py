@@ -178,7 +178,8 @@ def _unit(client, thread_id, history, context, checks, cassette_path, budget, cl
     else:
         result = search(candidates,
                         lambda restore: run_g3(client, thread_id, restore, kg, checks, cassette_path, context,
-                                               progress=emit, operator=operator),
+                                               progress=emit, operator=operator,
+                                               good_thread=source.thread_id if source else None),
                         score_of(original), budget, clock, pruning.untestable, progress=emit, tags=tags).to_dict()
         for t in result["trials"]:
             t["operator"] = operator

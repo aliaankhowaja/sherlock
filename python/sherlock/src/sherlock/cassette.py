@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS node_code (
 # Columns added after the first release: `ALTER TABLE` on open, so an old cassette still opens (nullable).
 _CALL_COLUMNS = {"thread_id": "TEXT", "node": "TEXT", "step": "INTEGER", "task_id": "TEXT",
                  "checkpoint_ns": "TEXT", "graph_id": "TEXT", "session": "TEXT"}
+# Columns of `trials` added later: which run a trial replays (see `start_trial`).
+_TRIAL_COLUMNS = {"failed_thread": "TEXT", "good_thread": "TEXT", "restore": "TEXT"}
 # calls.kind: 'http' | 'tool'.  calls.name: 'POST <url>' or the tool name.
 # calls.status: HTTP status; for tools 0 = returned, 1 = raised.
 # calls.headers: JSON list of [name, value].
@@ -126,6 +128,14 @@ class Cassette:
                     self._run(f"ALTER TABLE calls ADD COLUMN {col} {typ}", write=True)
                 except sqlite3.OperationalError:  # another process added it first
                     pass
+        for table, columns in (("trials", _TRIAL_COLUMNS),):
+            have = {r["name"] for r in self._run(f"PRAGMA table_info({table})")}
+            for col, typ in columns.items():
+                if col not in have:
+                    try:
+                        self._run(f"ALTER TABLE {table} ADD COLUMN {col} {typ}", write=True)
+                    except sqlite3.OperationalError:
+                        pass
         self._run_script("CREATE INDEX IF NOT EXISTS calls_thread ON calls(thread_id, step)")
 
     def _conn(self):
@@ -214,10 +224,12 @@ class Cassette:
     def _skip(consumed):
         return f" AND id NOT IN ({','.join(str(int(i)) for i in consumed)})" if consumed else ""
 
-    def find(self, kind, key, consumed):
+    def find(self, kind, key, consumed, thread=None):
+        """The oldest unused recording of this request; with `thread`, only one made in that run."""
         return self._row(self._run(
             "SELECT * FROM calls WHERE kind=? AND key=? AND complete=1" + self._skip(consumed)
-            + " ORDER BY id LIMIT 1", (kind, key), one=True))
+            + (" AND thread_id=?" if thread else "") + " ORDER BY id LIMIT 1",
+            (kind, key, thread) if thread else (kind, key), one=True))
 
     def next_by_name(self, kind, name, consumed):
         return self._row(self._run(
@@ -247,9 +259,22 @@ class Cassette:
     def add_abstain(self, reason):
         self._run("INSERT INTO abstains(reason, at) VALUES (?,?)", (reason, time.time()), write=True)
 
-    def start_trial(self) -> int:
-        """Begin a new trial: replay processes see the new id and hand recordings out afresh."""
-        return self._run("INSERT INTO trials(at) VALUES (?)", (time.time(),), write=True)
+    def start_trial(self, failed_thread=None, good_thread=None, restore=()) -> int:
+        """Begin a new trial: replay processes see the new id and hand recordings out afresh.
+
+        `failed_thread` is the recorded run the trial replays, `good_thread` the passing run whose behaviour the
+        `restore` nodes get back: replay then serves an identical request the answer recorded in that run (see
+        `Runtime.lookup`) instead of the oldest answer anyone recorded."""
+        return self._run("INSERT INTO trials(at, failed_thread, good_thread, restore) VALUES (?,?,?,?)",
+                         (time.time(), failed_thread, good_thread, json.dumps(list(restore))), write=True)
+
+    def trial(self) -> dict:
+        """The latest trial: {id, failed_thread, good_thread, restore}; id 0 when there is none."""
+        row = self._run("SELECT * FROM trials ORDER BY id DESC LIMIT 1", one=True)
+        if row is None:
+            return {"id": 0, "failed_thread": None, "good_thread": None, "restore": []}
+        return {"id": row["id"], "failed_thread": row["failed_thread"], "good_thread": row["good_thread"],
+                "restore": json.loads(row["restore"] or "[]")}
 
     def trial_id(self) -> int:
         row = self._run("SELECT MAX(id) AS m FROM trials", one=True)
