@@ -1,5 +1,6 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod app;
 mod forward;
 mod init;
 
@@ -138,16 +139,18 @@ struct WhyCliArgs {
     #[arg(long)]
     out: Option<std::path::PathBuf>,
 
-    /// Base URL of the LangGraph server started with `sherlock rec --replay`
-    #[arg(long, default_value = "http://127.0.0.1:2024")]
-    langgraph_url: String,
+    /// Base URL of a LangGraph server started with `sherlock rec --replay`. Left out, Sherlock starts your app
+    /// itself (replay mode, a free port) and stops it afterwards.
+    #[arg(long)]
+    langgraph_url: Option<String>,
 
     /// The `sherlock-rec` program (default: $SHERLOCK_REC, then PATH)
     #[arg(long)]
     sherlock_rec: Option<String>,
 
-    /// How a node is restored: `context` (default) patches its run-context behaviour; `output` swaps in its
-    /// output from the passing run (for an external API, code or provider that changed)
+    /// How a node is restored: `auto` (default) tries `context` and, when no run setting differs between the two
+    /// runs, `output`; `context` patches its run-context behaviour; `output` swaps in its output from the passing
+    /// run (for an external API, code or provider that changed)
     #[arg(long, value_parser = app_core::runner::OPERATORS)]
     operator: Option<String>,
 
@@ -215,9 +218,11 @@ struct ServeArgs {
     #[arg(long, alias = "no-browser", default_value_t = false)]
     no_open: bool,
 
-    /// Base URL of the LangGraph API server proxied by the dashboard
-    #[arg(long, default_value = "http://127.0.0.1:2024")]
-    langgraph_url: String,
+    /// Base URL of the LangGraph API server proxied by the dashboard. Left out, and run from a project folder
+    /// (one with a `langgraph.json`), Sherlock starts your app itself on a free port: in replay mode to find
+    /// causes, and it stops it when you quit. Otherwise `http://127.0.0.1:2024`.
+    #[arg(long)]
+    langgraph_url: Option<String>,
 
     /// API key for secured LangGraph servers, sent as X-Api-Key
     #[arg(long)]
@@ -292,17 +297,46 @@ async fn main() -> anyhow::Result<()> {
             } else {
                 None
             };
+            // From a project folder with no server named: Sherlock runs the app itself, on a free port.
+            let own_app =
+                if !use_langsmith && args.langgraph_url.is_none() && args.app_command.is_none() {
+                    app::locate(args.project.as_deref())
+                } else {
+                    None
+                };
+            let (langgraph_url, project, sherlock_dir) = match &own_app {
+                Some(dir) => {
+                    let port = app_core::appproc::free_port()?;
+                    let sherlock_dir = if args.sherlock_dir == std::path::Path::new(".sherlock") {
+                        dir.join(".sherlock")
+                    } else {
+                        args.sherlock_dir
+                    };
+                    (
+                        format!("http://127.0.0.1:{port}"),
+                        Some(dir.clone()),
+                        sherlock_dir,
+                    )
+                }
+                None => (
+                    args.langgraph_url
+                        .unwrap_or_else(|| "http://127.0.0.1:2024".into()),
+                    args.project,
+                    args.sherlock_dir,
+                ),
+            };
             api::serve(api::ServeOptions {
                 host: args.host,
                 port: args.port,
-                langgraph_url: args.langgraph_url,
+                langgraph_url,
                 langgraph_api_key: args.langgraph_api_key,
                 langsmith_api_key,
                 langsmith_url: args.langsmith_url,
-                sherlock_dir: args.sherlock_dir,
-                project: args.project,
+                sherlock_dir,
+                project,
                 sherlock_rec: args.sherlock_rec,
                 app_command: args.app_command,
+                auto_app: own_app.is_some(),
             })
             .await?;
         }
@@ -401,17 +435,41 @@ async fn main() -> anyhow::Result<()> {
         }
         Commands::Why(args) => {
             let json = args.json;
-            let transport = HttpTransport::new(args.langgraph_url.clone(), None);
+            let program = forward::resolve_program(args.sherlock_rec.clone());
+            let own_app = if args.langgraph_url.is_none() {
+                app::locate(args.project.as_deref())
+            } else {
+                None
+            };
             let why = forward::WhyArgs {
                 run_id: args.run_id,
                 good_run: args.good_run,
-                project: args.project,
+                project: own_app.clone().or(args.project),
                 out: args.out,
-                langgraph_url: args.langgraph_url,
-                program: forward::resolve_program(args.sherlock_rec),
+                langgraph_url: args
+                    .langgraph_url
+                    .unwrap_or_else(|| "http://127.0.0.1:2024".into()),
+                program: program.clone(),
                 operator: args.operator,
             };
-            match forward::why(&why, &transport) {
+            let run = move |url: Option<String>| {
+                let mut why = why;
+                if let Some(url) = url {
+                    why.langgraph_url = url;
+                }
+                let transport = HttpTransport::new(why.langgraph_url.clone(), None);
+                forward::why(&why, &transport)
+            };
+            let outcome = match own_app {
+                Some(dir) => {
+                    match app::with_replay_app(&dir, &program, move |url| run(Some(url))).await {
+                        Ok(outcome) => outcome,
+                        Err(message) => Err((1, message)),
+                    }
+                }
+                None => run(None),
+            };
+            match outcome {
                 Ok((code, diagnosis)) => {
                     if json {
                         println!("{}", render_json(&diagnosis)?);
@@ -852,7 +910,16 @@ fn render_diagnosis(d: &app_core::diagnosis::Diagnosis) -> String {
     use app_core::diagnosis::NodeStatus;
     let s = &d.summary;
     let trials = d.artifact["trials"].as_array();
-    let mut out = format!("{}\n\n", cause_sentence(s));
+    let mut out = format!("{}\n", cause_sentence(s));
+    if s.status == "found" {
+        out.push_str(match d.artifact["operator_used"].as_str() {
+            Some("output") => {
+                "Putting back what it returned in the passing run fixes the answer (output swap).\n"
+            }
+            _ => "Putting back its settings from the passing run fixes the answer.\n",
+        });
+    }
+    out.push('\n');
     let replays = s
         .trials_used
         .unwrap_or_else(|| trials.map_or(0, |t| t.len() as u64));
@@ -1029,6 +1096,18 @@ mod tests {
             panic!("expected check");
         };
         assert_eq!(a.args, ["-c", "z.yaml", "--output", "hi"]);
+    }
+
+    #[test]
+    fn why_takes_auto_context_or_output_and_no_url_means_start_the_app() {
+        for op in ["auto", "context", "output"] {
+            let Commands::Why(a) = parse(&["sherlock", "why", "r1", "--operator", op]).command
+            else {
+                panic!("expected why");
+            };
+            assert_eq!((a.operator.as_deref(), a.langgraph_url), (Some(op), None));
+        }
+        assert!(Cli::try_parse_from(["sherlock", "why", "r1", "--operator", "swap"]).is_err());
     }
 
     #[test]
@@ -1235,7 +1314,7 @@ mod tests {
         let Commands::Serve(args) = cli.command else {
             panic!("expected serve subcommand");
         };
-        assert_eq!(args.langgraph_url, "http://127.0.0.1:2024");
+        assert_eq!(args.langgraph_url, None);
         assert_eq!(args.langgraph_api_key, None);
     }
 
@@ -1252,7 +1331,7 @@ mod tests {
         let Commands::Serve(args) = cli.command else {
             panic!("expected serve subcommand");
         };
-        assert_eq!(args.langgraph_url, "http://prod:2024");
+        assert_eq!(args.langgraph_url.as_deref(), Some("http://prod:2024"));
         assert_eq!(args.langgraph_api_key.as_deref(), Some("secret"));
     }
 

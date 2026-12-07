@@ -47,6 +47,8 @@ pub struct ServeOptions {
     pub sherlock_rec: String,
     /// Replaces `langgraph dev --no-browser --port N` when the web app starts the app server.
     pub app_command: Option<String>,
+    /// `sherlock ui` from a project folder: Sherlock starts and keeps the project's app (replay mode) itself.
+    pub auto_app: bool,
 }
 
 impl ServeOptions {
@@ -163,6 +165,12 @@ impl AppState {
     /// `--app-command`: what `POST /api/app/start` runs instead of `langgraph dev`.
     pub fn with_app_command(mut self, command: Option<String>) -> Self {
         self.app = std::sync::Arc::new(appctl::App::new(command));
+        self
+    }
+
+    /// Sherlock starts the project's app itself and keeps it up (see `appctl`).
+    pub fn with_auto_app(self, on: bool) -> Self {
+        self.app.set_auto(on);
         self
     }
 
@@ -648,6 +656,32 @@ fn run_project(opts: &ServeOptions) -> Result<Option<Project>> {
     }))
 }
 
+/// Ctrl-C, and the other ways a terminal or an editor asks a program to end (SIGTERM; Ctrl-Break on Windows).
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    let other = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut term) => {
+                term.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(windows)]
+    let other = async {
+        match tokio::signal::windows::ctrl_break() {
+            Ok(mut brk) => {
+                brk.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        () = other => {}
+    }
+}
+
 pub async fn serve(opts: ServeOptions) -> Result<()> {
     if !ui_available() {
         return Err(missing_dist_error());
@@ -663,7 +697,8 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         AppState::new(opts.langgraph_url.clone(), opts.langgraph_api_key.clone())
     }
     .with_sherlock_dir(opts.sherlock_dir.clone())
-    .with_app_command(opts.app_command.clone());
+    .with_app_command(opts.app_command.clone())
+    .with_auto_app(opts.auto_app);
     println!(
         "Diagnoses: {}",
         opts.sherlock_dir.join("diagnoses").display()
@@ -679,12 +714,17 @@ pub async fn serve(opts: ServeOptions) -> Result<()> {
         ),
         None => println!("Run button: off (no recorded project; pass --project DIR)"),
     }
+    if opts.auto_app {
+        println!(
+            "App: Sherlock starts your app itself ({}) and stops it when you quit",
+            opts.langgraph_url
+        );
+    }
     let state = state.with_project(project, Some(opts.port));
     let app = state.app.clone();
+    tokio::spawn(appctl::keep_up(state.clone()));
     axum::serve(listener, build_router(state))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(shutdown_signal())
         .await?;
     app.stop_if_started().await;
     Ok(())
@@ -838,6 +878,7 @@ pub(crate) mod tests {
             project: None,
             sherlock_rec: "sherlock-rec".to_string(),
             app_command: None,
+            auto_app: false,
         };
         assert_eq!(opts.addr(), "127.0.0.1:3000");
         assert_eq!(opts.base_url(), "http://127.0.0.1:3000");
@@ -856,6 +897,7 @@ pub(crate) mod tests {
             project,
             sherlock_rec: "sherlock-rec".to_string(),
             app_command: None,
+            auto_app: false,
         };
         let lab = Some(PathBuf::from("lab"));
         let p = run_project(&opts("127.0.0.1", lab.clone(), None))

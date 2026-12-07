@@ -2,25 +2,79 @@
 //! (`langgraph dev --no-browser --port <port of --langgraph-url>`, or the operator's `--app-command`), never
 //! anything from a request; no shell. Only a server Sherlock started can be stopped, and only a local one is started.
 //! Output goes to `<sherlock-dir>/app.log`.
+//!
+//! `sherlock ui` from a project folder runs in `auto` mode: Sherlock itself keeps the project's app up in replay
+//! mode (what "Find the cause" needs) whenever a recording exists and no test run is going, on a free port. A test
+//! run (from the web app, or `sherlock test` in a terminal) starts its own recording server, and two servers in one
+//! folder overwrite each other's saved threads (the dev server flushes them every 10 s), so the replay app steps aside
+//! for it and comes back afterwards.
 
 use crate::run::status;
 use crate::setup::project_of;
 use crate::views::langgraph;
 use crate::{ApiError, AppState};
+use app_core::appproc;
 use axum::{Json, extract::State, http::StatusCode};
 use serde_json::{Value, json};
-use std::time::Duration;
-use tokio::process::{Child, Command};
+use std::process::Child;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime};
 
 /// How long a stopping server gets to flush its recording and runs after Ctrl-C, before it is killed.
 const GRACE: Duration = Duration::from_secs(30);
+/// How long a starting app gets to answer before a diagnosis gives up on it.
+const READY: Duration = Duration::from_secs(120);
+
+/// A server Sherlock started, and what the project's finished test runs looked like at that moment.
+struct Running {
+    child: Child,
+    tests: TestsSeen,
+}
+
+/// The finished test runs (`.sherlock/tests/*.json`): a replay app started before one does not hold its runs.
+type TestsSeen = (usize, Option<SystemTime>);
+
+fn tests_seen(sherlock_dir: &std::path::Path) -> TestsSeen {
+    let files = std::fs::read_dir(sherlock_dir.join("tests"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"));
+    files.fold((0, None), |(n, newest), e| {
+        let m = e.metadata().and_then(|m| m.modified()).ok();
+        (n + 1, newest.max(m))
+    })
+}
+
+/// Is a `sherlock test` going in this project (from a terminal)? The engine leaves `tests/<session>.running` while it
+/// does; a marker left behind by a crash stops counting after half an hour.
+fn terminal_test_running(sherlock_dir: &std::path::Path) -> bool {
+    let fresh = |e: std::fs::DirEntry| {
+        let age = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()?
+            .elapsed()
+            .ok()?;
+        (e.path().extension()? == "running" && age < Duration::from_secs(30 * 60)).then_some(())
+    };
+    std::fs::read_dir(sherlock_dir.join("tests"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| fresh(e).is_some())
+}
 
 pub struct App {
     /// `--app-command`: the whole command line, split on spaces (no quoting, no shell).
     command: Option<String>,
     pub(crate) grace: Duration,
     /// The server Sherlock started, while it lives.
-    child: tokio::sync::Mutex<Option<Child>>,
+    child: tokio::sync::Mutex<Option<Running>>,
+    /// `sherlock ui` from a project folder: Sherlock keeps the replay app up itself.
+    auto: AtomicBool,
+    /// The user pressed Stop: leave it stopped until they press Start.
+    suspended: AtomicBool,
 }
 
 impl App {
@@ -29,13 +83,23 @@ impl App {
             command,
             grace: GRACE,
             child: tokio::sync::Mutex::new(None),
+            auto: AtomicBool::new(false),
+            suspended: AtomicBool::new(false),
         }
+    }
+
+    pub(crate) fn set_auto(&self, on: bool) {
+        self.auto.store(on, Ordering::Relaxed);
+    }
+
+    fn is_auto(&self) -> bool {
+        self.auto.load(Ordering::Relaxed)
     }
 
     /// Stop the server Sherlock started, if any (when `serve` itself ends).
     pub async fn stop_if_started(&self) {
-        if let Some(child) = self.child.lock().await.take() {
-            stop_child(child, self.grace).await;
+        if let Some(running) = self.child.lock().await.take() {
+            stop_child(running.child, self.grace).await;
         }
     }
 }
@@ -71,42 +135,19 @@ pub(crate) fn argv(command: Option<&str>, project: &std::path::Path, port: u16) 
     argv
 }
 
-/// Does the server answer its health endpoint? (blocking client: run it off the async threads)
+/// Does the server answer its health endpoint? (a blocking probe: run it off the async threads)
 async fn healthy(base: &str) -> bool {
-    let url = format!("{}/ok", base.trim_end_matches('/'));
-    tokio::task::spawn_blocking(move || {
-        ureq::get(&url)
-            .config()
-            .timeout_global(Some(Duration::from_secs(2)))
-            .build()
-            .call()
-            .is_ok()
-    })
-    .await
-    .unwrap_or(false)
+    let Ok(port) = local_port(base) else {
+        return false;
+    };
+    tokio::task::spawn_blocking(move || appproc::healthy(port))
+        .await
+        .unwrap_or(false)
 }
 
 /// Ctrl-C the server's whole process group (`uv` and the server under it), then kill it after `grace`.
 async fn stop_child(mut child: Child, grace: Duration) {
-    #[cfg(unix)]
-    let signal = |name: &str, pid: u32| {
-        let _ = std::process::Command::new("kill")
-            .args([name, "--", &format!("-{pid}")])
-            .status();
-    };
-    #[cfg(unix)]
-    if let Some(pid) = child.id() {
-        signal("-INT", pid);
-    }
-    #[cfg(not(unix))]
-    let _ = child.start_kill();
-    if tokio::time::timeout(grace, child.wait()).await.is_err() {
-        #[cfg(unix)]
-        if let Some(pid) = child.id() {
-            signal("-KILL", pid);
-        }
-        let _ = child.kill().await;
-    }
+    let _ = tokio::task::spawn_blocking(move || appproc::stop(&mut child, grace)).await;
 }
 
 async fn describe(state: &AppState) -> Value {
@@ -117,7 +158,7 @@ async fn describe(state: &AppState) -> Value {
         Ok(mut slot) => {
             if slot
                 .as_mut()
-                .is_some_and(|c| c.try_wait().is_ok_and(|s| s.is_some()))
+                .is_some_and(|r| r.child.try_wait().is_ok_and(|s| s.is_some()))
             {
                 *slot = None;
             }
@@ -140,19 +181,57 @@ pub(crate) async fn get(State(state): State<AppState>) -> Result<Json<Value>, Ap
     Ok(Json(describe(&state).await))
 }
 
+/// Start the app in the project folder, logging to `<sherlock-dir>/app.log`, into the empty `slot`. In auto mode
+/// (and with no `--app-command`) that is the replay app, which needs a recording.
+fn launch(state: &AppState, slot: &mut Option<Running>) -> Result<(), ApiError> {
+    let project = project_of(state)?;
+    let port =
+        local_port(&state.source.1).map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    let own = state.app.command.is_none() && state.app.is_auto();
+    let argv = if own {
+        if !project.cassette().is_file() {
+            return Err(status(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!(
+                    "nothing is recorded yet ({} is missing): run the tests first",
+                    project.cassette().display()
+                ),
+            ));
+        }
+        appproc::replay_argv(&project.program, &project.cassette(), port)
+    } else {
+        argv(state.app.command.as_deref(), &project.dir, port)
+    };
+    let hint = if own {
+        "pass --sherlock-rec to change it"
+    } else {
+        "pass --app-command to change it"
+    };
+    let child = appproc::spawn(&argv, &project.dir, &project.sherlock_dir.join("app.log"))
+        .map_err(|e| {
+            status(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!("could not start `{}`: {e} ({hint})", argv[0]),
+            )
+        })?;
+    *slot = Some(Running {
+        child,
+        tests: tests_seen(&project.sherlock_dir),
+    });
+    Ok(())
+}
+
 /// `POST /api/app/start`: run `langgraph dev --no-browser --port <port>` in the project folder, logging to
 /// `<sherlock-dir>/app.log`. 202 with the same body as `GET /api/app`; 409 when a server already answers
 /// or Sherlock's own is still up; 422 when the URL is not local.
 pub(crate) async fn start(
     State(state): State<AppState>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let project = project_of(&state)?;
-    let port =
-        local_port(&state.source.1).map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    project_of(&state)?;
     let mut slot = state.app.child.lock().await;
     if slot
         .as_mut()
-        .is_some_and(|c| c.try_wait().is_ok_and(|s| s.is_none()))
+        .is_some_and(|r| r.child.try_wait().is_ok_and(|s| s.is_none()))
     {
         return Err(status(
             StatusCode::CONFLICT,
@@ -165,43 +244,8 @@ pub(crate) async fn start(
             "an app server already answers at that URL; Sherlock did not start it",
         ));
     }
-    let argv = argv(state.app.command.as_deref(), &project.dir, port);
-    let (program, args) = argv
-        .split_first()
-        .ok_or_else(|| status(StatusCode::UNPROCESSABLE_ENTITY, "the app command is empty"))?;
-    let log = project.sherlock_dir.join("app.log");
-    let opened = std::fs::create_dir_all(&project.sherlock_dir).and_then(|()| {
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&log)
-    });
-    let log_file = opened.map_err(|e| {
-        status(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("cannot write {}: {e}", log.display()),
-        )
-    })?;
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .current_dir(&project.dir)
-        .stdin(std::process::Stdio::null())
-        .stdout(
-            log_file
-                .try_clone()
-                .map_err(|e| status(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
-        )
-        .stderr(log_file);
-    #[cfg(unix)]
-    command.process_group(0); // its own group, so Ctrl-C reaches `uv` and the server together
-    let child = command.spawn().map_err(|e| {
-        status(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            format!("could not start `{program}`: {e} (pass --app-command to change it)"),
-        )
-    })?;
-    *slot = Some(child);
+    launch(&state, &mut slot)?;
+    state.app.suspended.store(false, Ordering::Relaxed);
     drop(slot);
     Ok((StatusCode::ACCEPTED, Json(describe(&state).await)))
 }
@@ -212,13 +256,110 @@ pub(crate) async fn stop(State(state): State<AppState>) -> Result<Json<Value>, A
     project_of(&state)?;
     // The lock stays held while it stops, so `GET /api/app` meanwhile still says it is ours.
     let mut slot = state.app.child.lock().await;
-    let Some(child) = slot.take() else {
+    let Some(running) = slot.take() else {
         return Err(status(
             StatusCode::CONFLICT,
             "Sherlock did not start the app server, so it will not stop it: stop it where you started it",
         ));
     };
-    stop_child(child, state.app.grace).await;
+    state.app.suspended.store(true, Ordering::Relaxed);
+    stop_child(running.child, state.app.grace).await;
     drop(slot);
     Ok(Json(describe(&state).await))
+}
+
+/// Make sure the app answers before a diagnosis reads from it (auto mode; otherwise the user's server is theirs).
+/// Starts the replay app when it is down and waits for it. 422/502 say why it cannot be had.
+pub(crate) async fn ensure(state: &AppState) -> Result<(), ApiError> {
+    if !state.app.is_auto() || healthy(&state.source.1).await {
+        return Ok(());
+    }
+    let port =
+        local_port(&state.source.1).map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    let mut slot = state.app.child.lock().await;
+    if slot.is_none() {
+        launch(state, &mut slot)?;
+        state.app.suspended.store(false, Ordering::Relaxed);
+    }
+    let end = std::time::Instant::now() + READY;
+    loop {
+        if healthy(&state.source.1).await {
+            return Ok(());
+        }
+        let running = slot.as_mut().expect("launched above");
+        if let Ok(Some(exit)) = running.child.try_wait() {
+            *slot = None;
+            return Err(status(
+                StatusCode::BAD_GATEWAY,
+                format!("the app exited while starting ({exit}); see .sherlock/app.log"),
+            ));
+        }
+        if std::time::Instant::now() >= end {
+            return Err(status(
+                StatusCode::BAD_GATEWAY,
+                format!(
+                    "the app did not answer on port {port} within {} s; see .sherlock/app.log",
+                    READY.as_secs()
+                ),
+            ));
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
+/// Before a test run: the replay app steps aside (a test run records through its own server and both write the
+/// project's saved threads), and the keeper does not bring it back until the run is over.
+pub(crate) async fn make_way_for_tests(state: &AppState) {
+    if !state.app.is_auto() {
+        return;
+    }
+    if let Some(running) = state.app.child.lock().await.take() {
+        stop_child(running.child, state.app.grace).await;
+    }
+}
+
+/// Auto mode: keep the replay app up while nothing is testing, and restart it when a finished test run has
+/// added runs it has not seen. Runs for as long as `serve` does.
+pub(crate) async fn keep_up(state: AppState) {
+    if !state.app.is_auto() {
+        return;
+    }
+    let mut last_error = String::new();
+    loop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        if state.app.suspended.load(Ordering::Relaxed) {
+            continue;
+        }
+        let Some(project) = state.run.project.clone() else {
+            continue;
+        };
+        let (testing, busy) = {
+            let board = state.run.board.lock().expect("job board lock");
+            let job = board.running().and_then(|id| board.get(id));
+            (job.is_some_and(|j| j.kind == "test"), job.is_some())
+        };
+        let testing = testing || terminal_test_running(&project.sherlock_dir);
+        let mut slot = state.app.child.lock().await;
+        if let Some(running) = slot.as_mut() {
+            let gone = running.child.try_wait().is_ok_and(|s| s.is_some());
+            let stale = !busy && running.tests != tests_seen(&project.sherlock_dir);
+            if gone {
+                *slot = None;
+            } else if (testing || stale)
+                && let Some(r) = slot.take()
+            {
+                stop_child(r.child, state.app.grace).await;
+            }
+            continue;
+        }
+        if testing || !project.cassette().is_file() || healthy(&state.source.1).await {
+            continue;
+        }
+        if let Err(e) = launch(&state, &mut slot)
+            && e.message != last_error
+        {
+            eprintln!("could not start the app: {}", e.message);
+            last_error = e.message;
+        }
+    }
 }

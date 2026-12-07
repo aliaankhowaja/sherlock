@@ -171,6 +171,7 @@ pub(crate) async fn start(
             return Err(ApiError::bad_request(format!("`{id}` is not a valid id")));
         }
     }
+    crate::appctl::ensure(&state).await?;
     let teams = list_teams(&state).map_err(ApiError::bad_gateway)?;
     let mut query = app_core::ingestion::TeamRunsQuery::new(RUNS_LIMIT);
     query.assistant_id = Some(req.assistant_id.clone());

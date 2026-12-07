@@ -626,3 +626,158 @@ while :; do sleep 0.05; done"#;
         assert!(crate::appctl::local_port("http://127.0.0.1").is_err());
     }
 }
+
+/// `sherlock ui` from a project folder: Sherlock starts the replay app itself, on the port of its URL.
+#[cfg(unix)]
+mod auto_app {
+    use super::*;
+    use crate::appctl::App;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    /// A fake `sherlock-rec` that logs its arguments and runs until Ctrl-C.
+    const FAKE_REC: &str = r#"echo "$@" >> "$(dirname "$0")/argv.log"
+trap 'exit 0' INT
+while :; do sleep 0.05; done"#;
+
+    /// A project `d` with a fake engine, in auto mode, whose app is meant to be on a free port.
+    fn auto_state(name: &str, recorded: bool) -> (AppState, PathBuf, u16, String) {
+        let d = dir(name).join("my project"); // a space in the path, as on a laptop
+        std::fs::create_dir_all(d.join(".sherlock")).unwrap();
+        if recorded {
+            std::fs::write(d.join(".sherlock/cassette.db"), "").unwrap();
+        }
+        let program = script(&d, "fake rec.sh", FAKE_REC);
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let (mut state, token) = on(&d, &program, &[]);
+        state.source = ("langgraph", format!("http://127.0.0.1:{port}"));
+        let mut app = App::new(None);
+        app.grace = Duration::from_millis(500);
+        app.set_auto(true);
+        state.app = Arc::new(app);
+        (state, d, port, token)
+    }
+
+    fn argv_log(d: &Path) -> Vec<String> {
+        std::fs::read_to_string(d.join("argv.log"))
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn start_runs_the_engine_in_replay_mode_on_the_urls_port_and_stop_ends_it() {
+        let (state, d, port, token) = auto_state("auto-start", true);
+        let t = Some(token.as_str());
+        let (status, app) = call(&state, "POST", "/api/app/start", t, None).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{app}");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let cassette = d.join(".sherlock").join("cassette.db");
+        assert_eq!(
+            argv_log(&d),
+            [format!(
+                "run --replay --cassette {} --app-port {port}",
+                cassette.display()
+            )]
+        );
+        let (status, app) = call(&state, "POST", "/api/app/stop", t, None).await;
+        assert_eq!(status, StatusCode::OK, "{app}");
+        assert_eq!(app["started_by_sherlock"], json!(false));
+    }
+
+    #[tokio::test]
+    async fn with_nothing_recorded_it_says_to_run_the_tests_first() {
+        let (state, d, _, token) = auto_state("auto-empty", false);
+        let (status, app) = call(&state, "POST", "/api/app/start", Some(&token), None).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{app}");
+        assert!(
+            app["error"]
+                .as_str()
+                .unwrap()
+                .contains("run the tests first"),
+            "{app}"
+        );
+        assert!(argv_log(&d).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_diagnosis_waits_for_the_app_it_starts_and_a_test_run_makes_way_for_it() {
+        let (state, d, port, _) = auto_state("auto-ensure", true);
+        let up = tokio::spawn({
+            // The app "boots" after 1.5 s: the request has to wait for it.
+            async move {
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+                let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+                    .await
+                    .unwrap();
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                while let Ok((mut s, _)) = listener.accept().await {
+                    let mut buf = [0u8; 512];
+                    let _ = s.read(&mut buf).await;
+                    let _ = s
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                        )
+                        .await;
+                }
+            }
+        });
+        assert!(crate::appctl::ensure(&state).await.is_ok());
+        assert_eq!(argv_log(&d).len(), 1);
+        up.abort();
+        crate::appctl::make_way_for_tests(&state).await;
+        let (_, app) = call(&state, "GET", "/api/app", None, None).await;
+        assert_eq!(
+            app["started_by_sherlock"],
+            json!(false),
+            "the replay app stepped aside"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_keeper_starts_the_app_once_there_is_a_recording_and_restarts_it_after_a_test_run()
+    {
+        let (state, d, _, _) = auto_state("auto-keeper", true);
+        let keeper = tokio::spawn(crate::appctl::keep_up(state.clone()));
+        tokio::time::sleep(Duration::from_millis(3500)).await;
+        assert_eq!(argv_log(&d).len(), 1, "started by the keeper");
+        std::fs::create_dir_all(d.join(".sherlock/tests")).unwrap();
+        std::fs::write(d.join(".sherlock/tests/abc.json"), "{}").unwrap(); // a test run finished
+        tokio::time::sleep(Duration::from_millis(6500)).await;
+        assert_eq!(argv_log(&d).len(), 2, "restarted to see the new runs");
+        keeper.abort();
+        state.app.stop_if_started().await;
+    }
+
+    #[tokio::test]
+    async fn a_terminal_test_run_keeps_the_replay_app_down_until_it_is_over() {
+        let (state, d, _, _) = auto_state("auto-terminal-test", true);
+        std::fs::create_dir_all(d.join(".sherlock/tests")).unwrap();
+        std::fs::write(d.join(".sherlock/tests/abc.running"), "1").unwrap();
+        let keeper = tokio::spawn(crate::appctl::keep_up(state.clone()));
+        tokio::time::sleep(Duration::from_millis(3500)).await;
+        assert!(
+            argv_log(&d).is_empty(),
+            "two servers would overwrite each other's threads"
+        );
+        std::fs::remove_file(d.join(".sherlock/tests/abc.running")).unwrap();
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        assert_eq!(argv_log(&d).len(), 1, "back once the run is over");
+        keeper.abort();
+        state.app.stop_if_started().await;
+    }
+
+    #[tokio::test]
+    async fn outside_auto_mode_nothing_is_started_for_a_diagnosis() {
+        let (mut state, d, _, _) = auto_state("auto-off", true);
+        let app = App::new(None);
+        state.app = Arc::new(app);
+        assert!(crate::appctl::ensure(&state).await.is_ok());
+        assert!(argv_log(&d).is_empty());
+    }
+}

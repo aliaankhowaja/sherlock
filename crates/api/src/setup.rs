@@ -167,6 +167,7 @@ pub(crate) async fn run_tests(
         .expect("job board lock")
         .start_test(command.clone(), now_ms())
         .map_err(|e| status(StatusCode::CONFLICT, e))?;
+    crate::appctl::make_way_for_tests(&state).await;
     spawn::run_job(
         state.run.board.clone(),
         id,
