@@ -4,8 +4,8 @@
 For each story: make a throw-away copy of the project, record the ten tests passing, accept them, plant the story's
 break, run the ten tests again, ask Sherlock which agent broke Ayesha's run, and check the answer.
 
-    python e2e.py                  all five stories
-    python e2e.py settings code    just these
+    python e2e.py                  all six stories
+    python e2e.py settings joint    just these
 
 Standard library only. Leaves nothing behind: the copy is deleted at the end (set KEEP=1 to keep it).
 """
@@ -28,7 +28,8 @@ TARGET = "ayesha-car-loan"  # the headline applicant: every story turns her down
 # story -> (the agents Sherlock must name, one list per alternative; the statuses it may end in)
 EXPECT = {
     "settings": ([["affordability_calculator"]], {"found"}),
-    "code": ([["affordability_calculator", "policy_checker"]], {"found", "abstain"}),
+    "joint": ([["affordability_calculator", "policy_checker"]], {"found"}),
+    "code-refactor": ([["affordability_calculator", "policy_checker"]], {"found", "abstain"}),
     "outside": ([["credit_score_lookup"]], {"found"}),
     "either": ([["affordability_calculator"], ["policy_checker"]], {"found"}),
     "cannot-tell": ([["application_reader", "letter_writer"]], {"abstain"}),
@@ -98,8 +99,8 @@ def diagnose(project: Path, env: dict, failed: str, good: str, operators: list[s
     finally:
         if os.name == "nt":
             server.send_signal(signal.CTRL_BREAK_EVENT)
-        else:
-            server.terminate()
+        else:  # the `sherlock run` wrapper passes only Ctrl-C on to the app; SIGTERM would orphan it
+            server.send_signal(signal.SIGINT)
         try:
             server.wait(30)
         except subprocess.TimeoutExpired:

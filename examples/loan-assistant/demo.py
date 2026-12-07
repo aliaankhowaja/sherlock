@@ -2,7 +2,7 @@
 """Presenter's helper for the loan assistant demo. Python 3 standard library only; Windows, macOS and Linux.
 
     python demo.py init <folder>    copy this example to <folder> as a git project with a short, believable history
-    python demo.py stories          list the five stories and what Sherlock should say about each
+    python demo.py stories          list the six stories and what Sherlock should say about each
     python demo.py break <story>    make one real edit and commit it, like a teammate would (run inside the project)
     python demo.py reset            go back to the good version (the recordings in .sherlock stay)
 """
@@ -56,7 +56,12 @@ def settings_story() -> None:
     edit("config.yaml", "interest_rate_percent: 18", "interest_rate_percent: 24")
 
 
-def code_story() -> None:
+def joint_story() -> None:
+    edit("config.yaml", "interest_rate_percent: 18", "interest_rate_percent: 23")
+    edit("config.yaml", "max_debt_to_income: 40", "max_debt_to_income: 35")
+
+
+def code_refactor_story() -> None:
     edit("loan_assistant/nodes.py",
          '    if state["dti_percent"] > ctx.max_debt_to_income:\n',
          '    # keep a safety margin under the debt-to-income ceiling\n'
@@ -98,8 +103,16 @@ STORIES = {
         "sees": "Two applicants whose repayments only just fit, Ayesha and Bilal, are now turned down. The other eight answers are unchanged.",
         "expect": "Affordability calculator, alone.",
     },
-    "code": {
-        "run": code_story, "author": "Imran Sheikh",
+    "joint": {
+        "run": joint_story, "author": "Rabia Anwar",
+        "commit": ("Risk team: new lending policy",
+                   "Rate to 23% and the debt-to-income limit to 35%, agreed together by the risk committee."),
+        "says": "The risk team issued a new lending policy: the interest rate goes to 23% and the debt-to-income limit to 35%.",
+        "sees": "Five tests fail: Ayesha, Bilal, Usman and Hamza are turned down, and Omar's decline gains a second reason. Either change alone already turns Ayesha down.",
+        "expect": "Both together: Affordability calculator and Policy checker. Putting back only one still leaves Ayesha turned down.",
+    },
+    "code-refactor": {
+        "run": code_refactor_story, "author": "Imran Sheikh",
         "commit": ("Tighten the debt-to-income rule",
                    "The risk team wants a 5-point safety margin under the debt-to-income limit, and the calculator "
                    "now counts existing debt 25% heavier because card bills are rising."),

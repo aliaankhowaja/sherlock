@@ -1,6 +1,6 @@
 # Presenter script: the loan assistant
 
-About 12 minutes for three stories, 20 for all five. Audience: professors who know what a bank loan is, not what a LangGraph is. Say "agent" for a step of the team, and "recording" for what Sherlock replays.
+About 12 minutes for three stories, 20 for all five (stories 1 to 5; the optional extra adds 3). Audience: professors who know what a bank loan is, not what a LangGraph is. Say "agent" for a step of the team, and "recording" for what Sherlock replays.
 
 Labels on the web app (`Connect my app`, `Find the cause`) are the ones in the current build; check them once on the laptop you present from.
 
@@ -42,19 +42,19 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Reset.** `python demo.py reset`
 
-## Story 2: two code changes (code)
+## Story 2: a new lending policy, two settings (joint)
 
-**Say.** "The risk team tightened the debt-to-income rule, and a teammate made a related change in the calculator."
+**Say.** "The risk team issued a new lending policy in one commit: the interest rate goes to 23 percent and the debt-to-income limit to 35."
 
-**Type.** `python demo.py break code`, then `sherlock test`. Open `loan_assistant/nodes.py` and show the two edits (`- 5` in the policy checker, `* 1.25` in the calculator).
+**Type.** `python demo.py break joint`, then `sherlock test`. `config.yaml` shows both lines.
 
-**Panel sees.** Seven failures. Ayesha is now turned down, and every customer with debts has them counted heavier.
+**Panel sees.** Five failures: Ayesha, Bilal, Usman and Hamza are turned down, and Omar's decline gains a second reason. Say: "Either change alone is already enough to turn Ayesha down."
 
-**Click.** Open Ayesha's failed test, **Find the cause**.
+**Click.** `sherlock ui`, Ayesha's failed test, **Find the cause**.
 
-**Panel sees.** Sherlock names both Affordability calculator and Policy checker as the pair that fixes the run, and abstains from calling the answer final. Say: "It will not claim that neither alone is enough, because to test the policy checker alone it would have to start it from a state the passing run never had. It tells you what it can prove, and stops there."
+**Panel sees.** Both Affordability calculator and Policy checker blamed together. Say: "Sherlock put back each setting on its own and Ayesha was still turned down. Only both together fix her. It proves that by replaying, not by guessing."
 
-**Fallback.** `python e2e.py code`. Expect "abstain" with both agents named.
+**Fallback.** `python e2e.py joint`.
 
 **Reset.** `python demo.py reset`
 
@@ -103,6 +103,20 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 **Panel sees.** Sherlock does not name one agent. It says it cannot tell, and why: restoring the letter writer alone would send the language model a question nobody recorded, and Sherlock never calls a model to find out. Say: "A tool that always has an answer is a tool you cannot trust. This one tells you where its evidence stops."
 
 **Fallback.** `python e2e.py cannot-tell`. Expect "abstain".
+
+**Reset.** `python demo.py reset`
+
+## Optional extra: two code edits (code-refactor)
+
+**Say.** "This time the changes are in code, not settings. The risk team tightened the debt-to-income rule in the policy checker, and a teammate made a related change in the calculator."
+
+**Type.** `python demo.py break code-refactor`, then `sherlock test`. Open `loan_assistant/nodes.py` and show the two edits (`- 5` in the policy checker, `* 1.25` in the calculator). Seven tests fail.
+
+**Click.** Ayesha's failed test, **Find the cause**.
+
+**Panel sees.** Sherlock names Affordability calculator and Policy checker as the pair that fixes the run, but it does not blame them. Say this plainly: "It declines to blame, and that is deliberate. Code is not a setting, so Sherlock can only paste in what an agent said in the good run. To test the policy checker alone it would have to start it from the calculator's wrong answer, a situation the good run never had. It will not guess, so it shows what it can prove and stops."
+
+**Fallback.** `python e2e.py code-refactor`. Expect "abstain" with both agents named.
 
 **Reset.** `python demo.py reset`
 

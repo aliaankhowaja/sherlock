@@ -2,7 +2,7 @@
 
 You ask a bank: "Can I get a car loan of PKR 2,500,000 over 5 years? I earn PKR 180,000 a month." A team of seven agents checks your pay, looks up your credit score, works out the monthly instalment, applies the bank's rules and writes you a pre-approval letter. Everyone knows how this goes. The app is the same team of agents that Sherlock debugs, just in a setting the audience has lived through.
 
-In this example you break the team in five ways, one at a time, and ask Sherlock which agent is to blame. It works from recordings, offline: no model is called and no bank is contacted while it investigates.
+In this example you break the team in six ways, one at a time, and ask Sherlock which agent is to blame. It works from recordings, offline: no model is called and no bank is contacted while it investigates.
 
 Everything runs on your own machine. Stand-ins for the payroll system, the credit bureau and the language model are built in (ports 7401, 7402 and 7403), so there is no account, key or network call.
 
@@ -66,7 +66,7 @@ Then, in that folder (the same on both):
 ```
 sherlock test                  # starts the app, runs the ten tests under the recorder: all ten pass
 sherlock accept                # keep today's ten answers as the expected ones
-python demo.py stories         # the five stories
+python demo.py stories         # the six stories
 python demo.py break settings  # a real edit and a real commit, like a teammate would make
 sherlock test                  # the same ten tests: some now fail
 sherlock ui                    # open a failed test and choose "Find the cause"
@@ -77,27 +77,29 @@ python demo.py reset           # back to the good version (recordings and accept
 
 Ports: the stand-ins use 7401 (payroll), 7402 (bureau) and 7403 (language model). Change them with `PAYROLL_API_PORT`, `CREDIT_BUREAU_PORT` and `LLM_STUB_PORT`. Each is started inside the app's own process, and skipped if the port is already taken.
 
-## The five stories
+## The six stories
 
 | Story | Real edit | Tests it breaks | What Sherlock says |
 |---|---|---|---|
 | `settings` | `config.yaml`: the State Bank raised its rate, interest 18% to 24% | Ayesha, Bilal | `affordability_calculator`, alone |
-| `code` | A 5-point safety margin in the policy checker, and the calculator counts existing debt 25% heavier | seven (everyone with debts) | `affordability_calculator` and `policy_checker` together |
+| `joint` | One commit, "Risk team: new lending policy": rate 18% to 23% and debt-to-income limit 40% to 35% | five (Ayesha, Bilal, Usman, Hamza, and Omar's decline gains a reason) | both together: `affordability_calculator` and `policy_checker` |
 | `outside` | The bureau's stand-in data moves from 300-850 to 0-100 | all ten | `credit_score_lookup` (no setting changed, only the behaviour swap can say it) |
 | `either` | Rate 18% to 20% and debt-to-income limit 40% to 37% | Ayesha, Bilal, Hamza | either one: `affordability_calculator` or `policy_checker` |
+| `code-refactor` (optional extra) | A safety margin in the policy checker's code and a heavier debt count in the calculator's code | seven (everyone with debts) | declines to blame: names both, cannot test either alone |
 | `cannot-tell` | The house-style prompt both language-model agents start from becomes "as short as possible" | all ten | cannot say |
 
 Two of these need care, and the tests below measure what Sherlock does today:
 
 - **`either`**: each change alone would still approve Ayesha; together they turn her down. So putting back either one fixes her answer, and Sherlock lists both as alternatives. (Two changes that each reject her on their own would instead need both put back.)
-- **`code` and `cannot-tell`**: the problem sits in two agents in a row. Putting back the second one alone starts it from a state that differs from the good run, which a replay cannot test honestly. Sherlock reports the pair that fixes the run, and abstains instead of claiming that neither alone is enough. In `cannot-tell` it also says that restoring the application reader alone leads to a question the language model was never recorded answering.
+- **`joint`**: each of the two changes alone already turns Ayesha down, so putting back only one leaves her turned down; both must go back. The settings are read through the run context, so Sherlock can test each agent alone and the verdict is a clean "both needed".
+- **`code-refactor` and `cannot-tell`**: the problem sits in two agents in a row. Putting back the second one alone starts it from a state that differs from the good run, which a replay cannot test honestly. Sherlock reports the pair that fixes the run, and abstains instead of claiming that neither alone is enough. In `cannot-tell` it also says that restoring the application reader alone leads to a question the language model was never recorded answering.
 
 ## Checks
 
 ```
 python -m pytest              # the ten tests, in-process, with the shipped settings
-python e2e.py                 # all five stories end to end, in a temporary copy that is deleted afterwards
-python e2e.py settings code   # just these
+python e2e.py                 # all six stories end to end, in a temporary copy that is deleted afterwards
+python e2e.py settings joint  # just these
 ```
 
 `e2e.py` is standard-library only and runs the same on Windows, macOS and Linux. It needs the example and Sherlock installed in the active environment. It uses `--operator auto` when the installed Sherlock has it, and otherwise tries the settings first and then the behaviour swap, which is what `auto` does.
