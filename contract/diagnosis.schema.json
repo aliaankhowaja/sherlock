@@ -32,6 +32,10 @@
       "enum": ["context", "output"],
       "description": "how a node was restored: `context` patched its run-context behaviour; `output` skipped it and swapped in its output from the passing run. Absent in artifacts older than the field: `context`"
     },
+    "operator_used": {
+      "enum": ["context", "output"],
+      "description": "which operator gave this result. `sherlock-rec diagnose` defaults to `--operator auto`: it runs `context` first and, when it ends `no_candidates` (no run setting differs between the failed and the passing run), runs `output` on the same pair. This says which one the verdict, or the abstain, comes from; for `context` and `output` asked for by name it is that one. Same value as `operator` (which is never `auto`); absent in artifacts older than the field: `context`"
+    },
     "thread_id": {
       "type": "string",
       "minLength": 1

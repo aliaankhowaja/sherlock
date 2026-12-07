@@ -1,7 +1,0 @@
-{
-  "student_id": "S1007",
-  "name": "Farid Malik",
-  "exam_id": "CS101-MIDTERM",
-  "submitted_at": "2026-03-10T22:40:00",
-  "text": "Student: Farid Malik (S1007)\nCS101 Midterm, answer booklet\n### Q1\ndef is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n### Q2\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n### Q3\nrecursion needs a base case so the calls stop and each call sits on the call stack while iteration is a loop that reuses the same memory\n### Q4\na hash map gives constant time lookup by key at the cost of extra memory while a list must be scanned in order\n"
-}

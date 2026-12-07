@@ -3,7 +3,7 @@
 import sys
 import threading
 
-from sherlock.cassette import Cassette, CassetteFull, request_key
+from sherlock.cassette import Cassette, CassetteFull, attribution, request_key
 
 
 class CannotSay(Exception):
@@ -45,11 +45,18 @@ class Runtime:
     def lookup(self, kind: str, name: str, body: bytes) -> dict:
         """Replay: the recorded call for this request, or abstain. Never returns None, never goes live."""
         key = request_key(kind, name, body)
+        who = attribution()
         with self._lock:
-            trial = self.cassette.trial_id()
-            if trial != self.trial:  # G3 started a new trial: recordings are available again
-                self.trial, self.consumed = trial, set()
-            row = self.cassette.find(kind, key, self.consumed)
+            trial = self.cassette.trial()
+            if trial["id"] != self.trial:  # G3 started a new trial: recordings are available again
+                self.trial, self.consumed = trial["id"], set()
+            row = None
+            for thread in self._runs_to_serve(trial, who):
+                row = self.cassette.find(kind, key, self.consumed, thread)
+                if row is not None:
+                    break
+            if row is None:
+                row = self.cassette.find(kind, key, self.consumed)
             if row is None and self.match == "sequence":
                 row = self.cassette.next_by_name(kind, name, self.consumed)
             if row is not None:
@@ -59,6 +66,19 @@ class Runtime:
             self.abstain(f"request changed since recording: {name} (hash {key[:12]}); "
                          "replay never makes a live call")
         self.abstain(f"never recorded: {name} (hash {key[:12]}); replay never makes a live call")
+
+
+    @staticmethod
+    def _runs_to_serve(trial: dict, who: dict) -> list[str]:
+        """Whose recording answers an identical request first: the run being replayed.
+
+        In a trial that is the failed run, and for a node being restored the passing run first (it gets that run's
+        behaviour back, outside services included). Outside a trial, the recorded run the call is made in. The
+        caller falls back to the oldest recording of the request when none of these made it."""
+        if trial["id"] and trial["failed_thread"]:
+            restored = who.get("node") in trial["restore"]
+            return [t for t in (trial["good_thread"] if restored else None, trial["failed_thread"]) if t]
+        return [who["thread_id"]] if who.get("thread_id") else []
 
 
 def warn(what, exc):

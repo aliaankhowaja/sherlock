@@ -1,3 +1,4 @@
+pub mod appproc;
 pub mod diagnosis;
 pub mod health;
 pub mod ingestion;

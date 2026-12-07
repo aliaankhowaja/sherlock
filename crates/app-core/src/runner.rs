@@ -33,9 +33,10 @@ pub struct Pick {
     pub good: String,
 }
 
-/// How `diagnose` restores a node (`--operator`): through the run context (the engine's default), or by swapping
+/// How `diagnose` restores a node (`--operator`): `auto` (the engine's default: the run context, then a swap when no
+/// setting differs), through the run context, or by swapping
 /// in its output from the passing run.
-pub const OPERATORS: [&str; 2] = ["context", "output"];
+pub const OPERATORS: [&str; 3] = ["auto", "context", "output"];
 
 /// Longest free text the intake endpoint accepts.
 pub const INTAKE_TEXT_MAX: usize = 2000;
@@ -199,7 +200,9 @@ impl Project {
         operator: Option<&str>,
     ) -> Result<Vec<String>, String> {
         if let Some(op) = operator.filter(|op| !OPERATORS.contains(op)) {
-            return Err(format!("unknown operator `{op}`: use context or output"));
+            return Err(format!(
+                "unknown operator `{op}`: use auto, context or output"
+            ));
         }
         let check = self
             .check_file(graph_id)

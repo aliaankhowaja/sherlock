@@ -46,7 +46,10 @@ export function RunBanner(p: {
     }
     const who = <b>{names(v.agents, v.kind === 'both' ? ' and ' : v.kind === 'either' ? ' or ' : ', ')}</b>
     const head = v.kind === 'both' ? <>{who} together caused this.</> : <>{who} caused this.</>
-    const sub = v.kind === 'one' ? 'Putting it back alone fixes the answer.' : v.kind === 'both' ? 'Only putting both back fixes the answer.' : 'Putting back either one fixes the answer.'
+    const out = v.by === 'output'
+    const one = out ? 'what it returned in the passing run' : 'its settings'
+    const many = out ? 'what each returned in the passing run' : 'their settings'
+    const sub = v.kind === 'one' ? `Putting back ${one} fixes the answer.` : v.kind === 'both' ? `Only putting back ${many} fixes the answer.` : `Putting back ${out ? 'what either returned in the passing run' : "either one's settings"} fixes the answer.`
     return (
       <Shell cls="cause in" icon={<Icon name="focus" size="sm" />} head={head}
         sub={<>{sub} Proven by {proof}.</>}

@@ -118,6 +118,8 @@ fn argv_is_fixed_and_uses_the_team_check_and_node_map() {
     assert!(!argv.contains(&"--operator".to_string())); // absent: the engine's default stays
     let swap = p.diagnose_argv(&pick, Some("output")).unwrap();
     assert_eq!(swap[swap.len() - 2..], ["--operator", "output"]);
+    let auto = p.diagnose_argv(&pick, Some("auto")).unwrap();
+    assert_eq!(auto[auto.len() - 2..], ["--operator", "auto"]);
     assert!(p.diagnose_argv(&pick, Some("magic")).is_err());
     let o = p.outcomes_argv("order_desk", 200, None).unwrap();
     assert_eq!(

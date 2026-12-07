@@ -8,7 +8,8 @@ from test_contract import CONTRACT, validator
 
 from sherlock.g3 import G3Error, parse_sse
 from sherlock.inputs import InputsError, accept, load_cases, resolve_graphs
-from sherlock.testrun import RunnerError, _run_case, accept_session, results_dir
+from sherlock.checks import CheckError, load_checks
+from sherlock.testrun import RunnerError, _run_case, accept_session, load_settings, results_dir
 
 LINES = [
     {"id": "a", "graph": "g1", "input": {"q": "one"}},
@@ -179,7 +180,7 @@ class FakeServer:
             raise self.stream_error
 
 
-CASE = type("C", (), {"id": "t", "graph": "g", "input": {}})()
+CASE = type("C", (), {"id": "t", "graph": "g", "input": {}, "context": None})()
 
 
 def test_run_case_reports_each_finished_agent_and_skips_dunder_keys():
@@ -209,3 +210,62 @@ def test_run_case_raises_when_the_graph_raises():
     with pytest.raises(G3Error, match="boom"):
         _run_case(server, CASE)
     assert not any(c.endswith("/runs/wait") for c in server.calls)
+
+
+# --- run settings: `context_file:` in sherlock.yaml, `context` on a test line ---------------------------------
+
+def checks_with(tmp_path, context_file, body="assert:\n  - {type: contains, value: x}\n"):
+    (tmp_path / "sherlock.yaml").write_text(f"context_file: {context_file}\n{body}" if context_file else body)
+    return load_checks(tmp_path / "sherlock.yaml")
+
+
+def test_a_test_line_may_carry_its_own_settings_and_they_must_be_an_object(tmp_path):
+    path = write(tmp_path, [{"id": "a", "input": {}, "context": {"fees_api_version": "v2.3"}},
+                            {"id": "b", "input": {}, "context": "v2.3"}])
+    assert "`context` must be an object" in errors_of(path)[0]
+    assert load_cases(write(tmp_path, LINES[:1] + [{"id": "z", "input": {}, "context": {"k": 1}}]))[1].context == {"k": 1}
+
+
+def test_settings_come_from_a_yaml_or_json_file_relative_to_the_project(tmp_path):
+    (tmp_path / "my settings").mkdir()  # a space in the path
+    (tmp_path / "my settings" / "config.yaml").write_text("fees_api_version: v2.3\nretries: 2\n")
+    assert load_settings(tmp_path, checks_with(tmp_path, '"my settings/config.yaml"')) == {"fees_api_version": "v2.3", "retries": 2}
+    (tmp_path / "config.json").write_text('{"retries": 5}')
+    assert load_settings(tmp_path, checks_with(tmp_path, "config.json")) == {"retries": 5}
+    assert load_settings(tmp_path, checks_with(tmp_path, None)) == {} and load_settings(tmp_path, None) == {}
+
+
+def test_a_missing_or_wrong_settings_file_is_a_plain_error(tmp_path):
+    with pytest.raises(RunnerError, match="cannot read the settings file"):
+        load_settings(tmp_path, checks_with(tmp_path, "nope.yaml"))
+    (tmp_path / "list.yaml").write_text("- a\n- b\n")
+    with pytest.raises(RunnerError, match="must be a mapping"):
+        load_settings(tmp_path, checks_with(tmp_path, "list.yaml"))
+    with pytest.raises(CheckError, match="`context_file` must be a file name"):
+        checks_with(tmp_path, "[1]")
+
+
+class Spy(FakeServer):
+    def stream(self, path, body):
+        self.bodies = [*getattr(self, "bodies", []), body]
+        yield from ()
+
+
+def test_every_run_carries_the_settings_with_the_tests_own_merged_over_them():
+    case = type("C", (), {"id": "t", "graph": "g", "input": {}, "context": {"retries": 9}})()
+    spy = Spy()
+    _run_case(spy, case, settings={"fees_api_version": "v2.3", "retries": 2})
+    assert spy.bodies[0]["context"] == {"fees_api_version": "v2.3", "retries": 9}
+    spy = Spy()
+    _run_case(spy, CASE)
+    assert "context" not in spy.bodies[0]  # no settings, no context: runs are as they were
+
+
+def test_two_overlapping_runs_never_get_the_same_port(tmp_path, monkeypatch):
+    import sherlock.testrun as testrun
+    monkeypatch.setattr(testrun, "CLAIMS", tmp_path / "claims")
+    ports = {testrun._free_port() for _ in range(30)}  # none released: every one must be new
+    assert len(ports) == 30
+    one = ports.pop()
+    testrun._release_port(f"http://127.0.0.1:{one}")
+    assert not (tmp_path / "claims" / str(one)).exists()

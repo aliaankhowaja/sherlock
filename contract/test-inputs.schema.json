@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "sherlock-contract/test-inputs.schema.json",
   "title": "One line of a project's tests/inputs.jsonl",
-  "description": "One test case per line of tests/inputs.jsonl (blank lines are skipped), read by `sherlock-rec test --inputs`. `graph` may be left out when langgraph.json has one graph. `expected` is the value of the check file's output_key; with it the test is an `equals` check, without it the project's check file decides. A CSV is also accepted: `id`, one column per input key (string values), optional `expected`; it is converted to these records.",
+  "description": "One test case per line of tests/inputs.jsonl (blank lines are skipped), read by `sherlock-rec test --inputs`. `graph` may be left out when langgraph.json has one graph. `expected` is the value of the check file's output_key; with it the test is an `equals` check, without it the project's check file decides. A CSV is also accepted: `id`, one column per input key (string values), optional `expected`; it is converted to these records. `context` is optional per-test run settings. Settings shared by every test live in a file named by `context_file:` in sherlock.yaml (relative to the project; a YAML or JSON mapping): `sherlock-rec test` sends it as the run `context` on every run, with a test's own `context` merged over it, so each run's settings are recorded and a diagnosis can name the one that changed.",
   "type": "object",
   "required": [
     "id",
@@ -25,6 +25,10 @@
       "not": {
         "type": "null"
       }
+    },
+    "context": {
+      "type": "object",
+      "description": "run settings for this test (the LangGraph run `context`), merged over the `context_file` of sherlock.yaml, key by key, this one winning"
     }
   }
 }

@@ -127,8 +127,12 @@ def test_cli_operator_flag(lab, tmp_path):
     done = subprocess.run([*common, "-c", str(z), "--operator", "output"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["minimal_sets"] == [["carrier_a"], ["carrier_b"]]
-    default = subprocess.run([*common, "-c", str(z)], capture_output=True, text=True)
-    assert default.returncode == 75 and json.loads(default.stdout)["operator"] == "context"
+    context = subprocess.run([*common, "-c", str(z), "--operator", "context"], capture_output=True, text=True)
+    assert context.returncode == 75 and json.loads(context.stdout)["operator"] == "context"
+    auto = subprocess.run([*common, "-c", str(z)], capture_output=True, text=True)  # no setting differs: auto swaps
+    assert auto.returncode == 0, auto.stderr
+    assert json.loads(auto.stdout)["minimal_sets"] == [["carrier_a"], ["carrier_b"]]
+    assert json.loads(auto.stdout)["operator_used"] == "output"
     bad = subprocess.run([*common, "-c", str(z), "--operator", "output", "--known-good", str(z)],
                          capture_output=True, text=True)
     assert bad.returncode == 1 and "--good-run" in bad.stderr

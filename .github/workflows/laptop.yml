@@ -1,0 +1,122 @@
+# Proves a presenter can install and run Sherlock on a laptop: the same `python scripts/install.py` from docs/demo-laptop.md,
+# on Windows, macOS and Linux GitHub-hosted runners, then `sherlock doctor` and a demo smoke test.
+# Windows uses the Rust gnu toolchain (as the team does) with the MinGW gcc that the runner image ships.
+name: laptop
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laptop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, toolchain: stable-x86_64-pc-windows-gnu, uv: true }
+          - { name: macos, os: macos-latest, toolchain: stable, uv: true }
+          - { name: ubuntu, os: ubuntu-latest, toolchain: stable, uv: true }
+          # No uv: the pip and venv fallback of install.py.
+          - { name: ubuntu-pip, os: ubuntu-latest, toolchain: stable, uv: false }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: astral-sh/setup-uv@v5
+        if: matrix.uv
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/sherlock/pyproject.toml
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+
+      - name: MinGW gcc on PATH (Windows gnu toolchain)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          rustup default ${{ matrix.toolchain }}
+          Add-Content $env:GITHUB_PATH "C:\mingw64\bin"
+          Add-Content $env:GITHUB_PATH "C:\msys64\mingw64\bin"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Install (the presenter's one command)
+        run: python scripts/install.py ${{ matrix.uv && ' ' || '--pip' }}
+
+      - name: Install again (must be safe to re-run)
+        run: python scripts/install.py ${{ matrix.uv && ' ' || '--pip' }}
+
+      # The presenter opens a new terminal; here the new PATH entries are added by hand.
+      - name: Put sherlock and sherlock-rec on PATH
+        run: >
+          python -c "import os, pathlib;
+          h = pathlib.Path.home();
+          open(os.environ['GITHUB_PATH'], 'a').write(str(h / '.local' / 'bin') + '\n' + str(h / '.sherlock' / 'venv' / ('Scripts' if os.name == 'nt' else 'bin')) + '\n')"
+
+      - name: sherlock doctor
+        run: sherlock doctor
+
+      - name: Demo smoke test
+        run: python scripts/smoke.py
+
+  # Every demo story of every example, end to end, on each laptop OS: record a baseline, make the story's edit, and check
+  # that Sherlock names the expected agents. Runs the engine the way the examples do, from one venv per example.
+  demo:
+    name: demo ${{ matrix.example }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        example: [course-advisor, exam-grader, refund-assistant, loan-assistant]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            python/sherlock/pyproject.toml
+            examples/${{ matrix.example }}/pyproject.toml
+
+      - name: Install the engine and the example in one venv
+        run: |
+          uv venv --python 3.12 .demo-venv
+          uv pip install --python .demo-venv ./python/sherlock ./examples/${{ matrix.example }}
+
+      - name: Run every story
+        shell: bash
+        working-directory: examples/${{ matrix.example }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then venv="$GITHUB_WORKSPACE/.demo-venv/Scripts"; else venv="$GITHUB_WORKSPACE/.demo-venv/bin"; fi
+          export PATH="$venv:$PATH"
+          python e2e.py

@@ -388,5 +388,6 @@
     "human-in-the-loop / interrupt resumes are out of scope for v1 (FR-G3.10): a run whose history shows an interrupt is not diagnosed, it abstains interrupt_unsupported",
     "clues (G0) are weaker than a G3 trial: they order the search and may widen it, they never decide"
   ],
-  "operator": "context"
+  "operator": "context",
+  "operator_used": "context"
 }

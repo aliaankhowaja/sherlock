@@ -178,7 +178,8 @@ def _unit(client, thread_id, history, context, checks, cassette_path, budget, cl
     else:
         result = search(candidates,
                         lambda restore: run_g3(client, thread_id, restore, kg, checks, cassette_path, context,
-                                               progress=emit, operator=operator),
+                                               progress=emit, operator=operator,
+                                               good_thread=source.thread_id if source else None),
                         score_of(original), budget, clock, pruning.untestable, progress=emit, tags=tags).to_dict()
         for t in result["trials"]:
             t["operator"] = operator
@@ -215,17 +216,31 @@ def diagnose(client, thread_id: str, known_good: dict | None, checks: Checks | N
     ...} switches on the G1 scorer instead (g1.py, settings in g1.DEFAULTS); None leaves G1 off.
 
     `operator` "context" (default) restores a node through the run context; "output" swaps in its output from the
-    passing run instead (needs `good_runs` or `discover_good`; the known-good file does not apply).
+    passing run instead (needs `good_runs` or `discover_good`; the known-good file does not apply); "auto" runs
+    "context", and when that ends `no_candidates` (no run setting differs) runs "output" on the same pair. The
+    artifact's `operator_used` says which one gave the result.
 
     `progress(event)` (optional) hears each step as it happens: `start`, `check`, `sources`, `plan`, then per trial
     `trial_start`, `fork`, `resume`, `rerun` (each re-run node with its input and output), `trial`, and always a
     final `done` (the event list is in docs/internal/notes/ui-api-contract.md).
     """
     emit = progress or (lambda _event: None)
-    result = _diagnose(client, thread_id, known_good, checks, cassette_path, budget, context, clock, good_runs,
-                       discover_good, suspects, intake, node_map, emit, g1, list(pasted_nodes), operator)
-    result["operator"] = operator
-    if operator == "output":
+
+    def attempt(op):
+        return _diagnose(client, thread_id, known_good, checks, cassette_path, budget, context, clock, good_runs,
+                         discover_good, suspects, intake, node_map, emit, g1, list(pasted_nodes), op)
+
+    operator_used = "output" if operator == "output" else "context"
+    result = attempt(operator_used)
+    if operator == "auto" and result.get("reason_code") == "no_candidates" and (good_runs or discover_good):
+        # No run setting differs between the two runs, so there is nothing to put back: try the passing run's outputs.
+        emit({"event": "operator", "operator": "output",
+              "why": "no run settings differ between the two runs; swapping in what each agent returned in the passing run"})
+        swapped = attempt("output")
+        if swapped.get("reason_code") != "no_candidates":
+            result, operator_used = swapped, "output"
+    result["operator"] = result["operator_used"] = operator_used
+    if operator_used == "output":
         result["limitations"] = OUTPUT_LIMITATIONS
     emit({"event": "done", "status": result["status"], "reason_code": result.get("reason_code"),
           "reason": result.get("reason"), "minimal_sets": result.get("minimal_sets", []),

@@ -29,7 +29,7 @@ def request_reader(state: State, runtime: Runtime[Context]) -> State:
 
 # 2. The student's transcript. Written against API v2.1, where `completed` already includes transfer credits.
 def student_records(state: State, runtime: Runtime[Context]) -> State:
-    version = runtime.context.transcript_api_version
+    version = runtime.context.student_records_api_version
     record = university(f"/{version}/students/{state['student_id']}/transcript")
     student = {key: record[key] for key in ("name", "gpa", "standing", "completed")}
     return {"student": {"id": state["student_id"], **student}}
@@ -130,7 +130,7 @@ def clash_checker(state: State, runtime: Runtime[Context]) -> State:
 
 # 12. Tuition. One request per course. Written against API v2.3, where the amount is the price of the whole course.
 def fee_calculator(state: State, runtime: Runtime[Context]) -> State:
-    version, credits = runtime.context.fees_api_version, _credits(state)
+    version, credits = runtime.context.fee_calculator_api_version, _credits(state)
     fees = {}
     for code in state["plan"]:
         quote = university(f"/{version}/fees?course={code}&credits={credits[code]}")
@@ -176,6 +176,7 @@ def formatter(state: State, runtime: Runtime[Context]) -> State:
     avoid = set(state["wants"]["avoid_days"])
     audit = {
         "over_limit": "yes" if total_credits > policy.CREDIT_CAPS[student["standing"]] else "no",
+        "cap_shown": "yes" if state["credit_cap"] == policy.CREDIT_CAPS[student["standing"]] else "no",
         "fee_per_credit": tuition // total_credits if total_credits else "none",
         "clashes": len(policy.clashing_pairs(chosen)),
         "avoided_day_hits": sum(1 for s in chosen.values() if s and set(s["days"]) & avoid),

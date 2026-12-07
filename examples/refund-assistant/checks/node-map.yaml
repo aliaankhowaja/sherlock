@@ -1,0 +1,7 @@
+# Which agent reads each setting in config.yaml (the names do not start with the agent's name).
+orders_api_version: order_lookup
+return_window_days: policy_checker
+non_returnable_categories: policy_checker
+restocking_fee_percent: refund_calculator
+fraud_threshold: fraud_check
+reply_tone: reply_writer

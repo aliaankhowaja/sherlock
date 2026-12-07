@@ -7,9 +7,78 @@ These are not test fixtures. The fault-injected teams used by the evaluation liv
 ## Rules
 
 1. **Standalone.** An example has its own `pyproject.toml`, its own dependencies and its own README. It never imports from, or points a path dependency at, anything else in this repo (`python/sherlock/`, `eval/`, `crates/`).
-2. **Depends on the installed Sherlock package.** It lists Sherlock as an ordinary dependency, the way a user would after installing it. It never reaches into repo source paths.
-3. **Tested outside the repo.** The test copies the example to a temporary folder outside this repo, installs the built Sherlock package there, and runs the example's own steps. An example that only works inside the repo is broken.
+2. **Sherlock is installed, not imported.** The app does not depend on Sherlock. A user installs Sherlock once (`sherlock`, `sherlock-rec`), the way they would after downloading it, and points it at the project folder. An example never reaches into repo source paths.
+3. **Runs on a laptop.** Windows first, macOS too: no Bash, no servers to start, no keys. The outside services and a deterministic stand-in model start inside the app (`<package>/stubs.py`), so `langgraph dev` alone runs everything.
+4. **Tested outside the repo.** `python e2e.py` in each example copies it to a temporary folder, plays every story and asserts that Sherlock names the expected agent(s). An example that only works inside the repo is broken.
+
+## The layout every example follows
+
+```
+<name>/
+  README.md          the one-minute story, and how to run it (Windows PowerShell and macOS)
+  DEMO.md            the presenter script: per story what to say, type and click, what the panel sees, the fallback
+  langgraph.json, pyproject.toml
+  <package>/         the agents; every tunable setting is read from the run context
+  <package>/stubs.py the outside services (HTTP) and the stand-in model, started in-process
+  config.yaml        the app's settings, in plain names with comments (Sherlock sends it as the run context)
+  sherlock.yaml      the output key, the settings file and the rules, each with a plain-English comment
+  tests/inputs.jsonl 8-12 tests with friendly ids
+  demo.py            init <dir> | stories | break <story> | reset   (standard library only)
+  e2e.py             the end-to-end check (standard library only)
+```
 
 ## Examples
 
-- `course-advisor/`: a 14-agent LangGraph course registration advisor with seven plantable bugs. It records the good runs, plants each bug, and shows what Sherlock says (a single agent, two agents together, or "cannot say"). `bash course-advisor/scripts/e2e.sh` runs the whole story in a temp folder and checks the answers.
+### `course-advisor/`: a 14-agent course registration advisor
+
+A student asks for courses in plain words; the team returns a registration plan with sections, credit limit, fees and
+scholarship. Ports 7101 and 7102.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `fees-v2-4` | a setting: the fees service moved to API v2.4 | `fee_calculator` |
+| `limits-joint` | two settings: the 2019 credit table and no trimming | `credit_limit` + `plan_assembler` |
+| `scholarship-cutoff` | a code change in one agent | `scholarship` |
+| `timetable-cancelled` | an outside service answers differently | `timetable` |
+| `friday-either` | two settings that only fail together | `section_picker` or `timetable` |
+| `upstream-moved` | a reworded prompt and a new transcript API | cannot say |
+
+### `exam-grader/`: an 11-agent programming-exam grader
+
+A submission goes in; per-question marks, late penalty, plagiarism check, total and feedback come out. Ports 7201 and 7202.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `strict-grader` | a setting: the written-answer grader is strict | `answer_grader` |
+| `weights-and-late` | two settings: last year's weights and a harsher late policy | `late_penalty` + `rubric_reader` |
+| `late-cap-removed` | a code change in one agent | `late_penalty` |
+| `rubric-weights-changed` | an outside service answers differently | `rubric_reader` |
+| `slow-sandbox` | two settings changed, only one does harm | `code_runner` |
+| `feedback-and-plagiarism` | a lower threshold and terse feedback | cannot say |
+
+### `refund-assistant/`: a 7-agent online store refund assistant
+
+A customer asks for a refund in plain words; the team looks up the order, checks the return policy and fraud score,
+works out the refund in PKR and writes a reply. Ports 7301 and up.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: finance raised the restocking fee to 25% | `refund_calculator` |
+| `outside` | an outside service answers differently: the orders service now returns paisa | `order_lookup` |
+| `new-policy` | two settings at once: a shorter return window and a stricter fraud threshold | `fraud_check` + `policy_checker` (Omar, Hamza); `fraud_check` (Hina) |
+| `cant-tell` | a reply tone setting and a prompt edit | cannot say |
+| `code` (optional) | a code change across two agents | named, not proven minimal |
+
+### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
+
+A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out
+the monthly instalment, applies the bank's policy and writes a decision letter. Ports 7401 and up.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the interest rate went from 18% to 24% | `affordability_calculator` |
+| `joint` | two settings at once: a new lending policy (rate and debt limit) | `affordability_calculator` + `policy_checker` |
+| `outside` | an outside service answers differently: the credit bureau switched score scales | `credit_score_lookup` |
+| `either` | two settings that only fail together | `affordability_calculator` or `policy_checker` |
+| `cannot-tell` | a shared house-style prompt both letter agents read | cannot say |
+| `code-refactor` (optional) | a code change across two agents | declines to blame; see `DEMO.md` |

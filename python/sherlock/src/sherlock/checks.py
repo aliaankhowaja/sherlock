@@ -50,6 +50,7 @@ class Checks:
     output_key: str
     base_dir: Path
     path: Path
+    context_file: str | None = None  # `context_file:` in sherlock.yaml: run settings sent as the run context by `test`
 
 
 def discover(start: Path | None = None) -> Path | None:
@@ -79,7 +80,10 @@ def load_checks(path: Path | str | None = None, start: Path | None = None) -> Ch
     assertions = list((doc.get("defaultTest") or {}).get("assert") or []) + list(doc.get("assert") or [])
     if not assertions:
         raise CheckError(f"{found}: no assertions (expected `assert:` or `defaultTest.assert:`)")
-    return Checks(assertions, str(doc.get("output_key") or DEFAULT_OUTPUT_KEY), found.parent, found)
+    context_file = doc.get("context_file")
+    if context_file is not None and not (isinstance(context_file, str) and context_file.strip()):
+        raise CheckError(f"{found}: `context_file` must be a file name (a YAML or JSON mapping of run settings)")
+    return Checks(assertions, str(doc.get("output_key") or DEFAULT_OUTPUT_KEY), found.parent, found, context_file)
 
 
 def _end_of(node):

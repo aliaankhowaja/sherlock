@@ -1,8 +1,10 @@
-# The team's outcome check Z: what a correct report looks like for the default student (Alice).
-# promptfoo-style assertions on the `final_output` state key. Per-bug checks live in checks/.
+# What a good grading report looks like. Every test run is scored against these rules.
 output_key: final_output
+context_file: config.yaml   # the settings sent with every test run (see config.yaml)
 assert:
-  - {type: contains, value: "Total: 92/100"}
-  - {type: contains, value: "Q2 (code): 25.0/25"}
-  - {type: contains, value: "Plagiarism: clear"}
-  - {type: contains, value: "Strong: Q1, Q2, Q3, Q4"}
+  - {type: regex, value: "Total: (\\d{1,3}/100|HELD for integrity review)"}  # every student gets a total out of 100, or is held for review
+  - {type: contains-all, value: ["Q1 (code)", "Q2 (code)", "Q3 (written)", "Q4 (written)"]}  # every question is marked
+  - {type: contains, value: "Late penalty:"}   # the report always states the late penalty, even when it is zero
+  - {type: contains, value: "Plagiarism:"}     # the report always states the plagiarism check
+  - {type: regex, value: "Feedback: \\S"}      # the student always gets some feedback
+  - {type: not-contains, value: "Traceback"}   # no crash text leaks into a student's report

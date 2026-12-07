@@ -1,0 +1,12 @@
+# What a correct refund answer looks like. Every run is scored against this, the same way.
+# The last agent (formatter) ends each answer with an AUDIT line. It works out these properties again from the
+# order itself and the store's written policy, so a check can be plain text.
+assert:
+  - {type: contains, value: "payout_ok=yes;"}   # money is only released for a return the policy allows and the fraud score clears
+  - {type: contains, value: "refusal_ok=yes;"}  # a return the policy allows is never refused
+  - {type: contains, value: "review_ok=yes;"}   # a refund waits for a person only when the fraud score calls for it
+  - {type: contains, value: "refund_ok=yes;"}   # the refund is the price, minus the fee for a change of mind, plus shipping if the store is at fault
+  - {type: contains, value: "price_sane=yes;"}  # the order price is a believable amount of rupees
+  - {type: contains, value: "reply_ok=yes;"}    # the reply greets the customer by first name and mentions their item
+output_key: final_output
+context_file: config.yaml

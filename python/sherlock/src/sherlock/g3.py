@@ -275,8 +275,9 @@ def _output(values, key):
 
 def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks: Checks,
            cassette_path: Path | str | None, context: dict | None = None, progress=None,
-           operator: str = "context") -> Verdict:
-    """One trial: restore the set `restore`, resume from the cassette, apply Z.
+           operator: str = "context", good_thread: str | None = None) -> Verdict:
+    """One trial: restore the set `restore`, resume from the cassette, apply Z. `good_thread` is the passing run
+    the restored nodes take their behaviour from: replay serves them that run's outside-service answers.
 
     `operator` "context": `known_good` is {node: context patch}. "output": `known_good` is `node_runs` of the
     passing run, and each restored node's output is swapped in (see `_swap_trial`).
@@ -324,7 +325,7 @@ def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks:
     base = dict(restored=restore, fork_node=plan.fork_node)
     if operator == "output":
         return _swap_trial(client, thread_id, graph_id, plan, restore, known_good, checks, cassette, context or {},
-                           before_ids, base, emit)
+                           before_ids, base, emit, good_thread)
     trial_context = apply_restore(context, known_good, restore)
 
     # FR-G3.1: an isolated fork thread; spec 4.3 as corrected by the Phase 0 spike.
@@ -342,7 +343,7 @@ def run_g3(client, thread_id: str, restore: list[str], known_good: dict, checks:
 
     # FR-G3.3-G3.5/G3.9: resume from the fork checkpoint; later nodes run again, served from the cassette.
     if cassette is not None:
-        cassette.start_trial()
+        cassette.start_trial(thread_id, good_thread, restore)
         seen = len(cassette.abstains())
     emit({"event": "resume", "fork_thread": fork_id})
     result = client.request("POST", f"/threads/{fork_id}/runs/wait", {
@@ -387,7 +388,7 @@ def _judge(client, thread_id, before_ids, result, checks, restore, base, evidenc
 
 
 def _swap_trial(client, thread_id, graph_id, plan, restore, good, checks, cassette, context, before_ids, base,
-                emit) -> Verdict:
+                emit, good_thread=None) -> Verdict:
     """The `output` operator: fork, then write each restored node's passing-run output in its place, step by step.
 
     Verified live (fork-recipe.md): an update `as_node=X` is a whole superstep and drops X's parallel siblings, so
@@ -399,7 +400,7 @@ def _swap_trial(client, thread_id, graph_id, plan, restore, good, checks, casset
     steps, snapshot, used, recorded, fork_point = list(plan.supersteps), plan.fork_snapshot, {}, True, None
     seen = 0
     if cassette is not None:
-        cassette.start_trial()
+        cassette.start_trial(thread_id, good_thread, restore)
         seen = len(cassette.abstains())
     while True:
         updates, why = swap_step(snapshot, restore, good, used, recorded)

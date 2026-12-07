@@ -1,0 +1,12 @@
+{
+  "PK-1001": {"name": "Ayesha Khan", "employer": "Engro Foods", "monthly_income": 180000, "months_employed": 54},
+  "PK-1002": {"name": "Bilal Ahmed", "employer": "Lahore Textile Mills", "monthly_income": 250000, "months_employed": 81},
+  "PK-1003": {"name": "Hina Siddiqui", "employer": "Aga Khan Hospital", "monthly_income": 95000, "months_employed": 40},
+  "PK-1004": {"name": "Omar Farooq", "employer": "Daraz Pakistan", "monthly_income": 140000, "months_employed": 29},
+  "PK-1005": {"name": "Sana Malik", "employer": "Systems Limited", "monthly_income": 320000, "months_employed": 96},
+  "PK-1006": {"name": "Usman Tariq", "employer": "K-Electric", "monthly_income": 120000, "months_employed": 63},
+  "PK-1007": {"name": "Zainab Raza", "employer": "Habib Bank", "monthly_income": 400000, "months_employed": 120},
+  "PK-1008": {"name": "Hamza Sheikh", "employer": "Nestle Pakistan", "monthly_income": 150000, "months_employed": 47},
+  "PK-1009": {"name": "Maryam Qureshi", "employer": "Beaconhouse School", "monthly_income": 85000, "months_employed": 35},
+  "PK-1010": {"name": "Daniyal Chaudhry", "employer": "Self-employed (Saddar shop)", "monthly_income": 60000, "months_employed": 22}
+}

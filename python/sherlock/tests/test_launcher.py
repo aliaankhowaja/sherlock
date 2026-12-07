@@ -97,3 +97,27 @@ def test_ctrl_break_on_run_also_stops_the_child(tmp_path):
         pids = [str(run.pid)] + ([pid_file.read_text()] if pid_file.exists() and pid_file.read_text() else [])
         for pid in pids:  # never leave a sleeper behind, pass or fail
             subprocess.run(["taskkill", "/PID", pid, "/F", "/T"], capture_output=True)
+
+
+def test_app_port_runs_the_projects_langgraph_server_on_that_port_under_the_recorder(tmp_path, monkeypatch):
+    seen = tmp_path / "port seen.txt"  # a space in the path
+    import sherlock.testrun as testrun
+    monkeypatch.setattr(testrun, "_langgraph_cmd", lambda port: [sys.executable, "-c", f"open(r'{seen}', 'w').write('{port}')"])
+    assert cli.main(["run", "--cassette", str(tmp_path / "c.db"), "--app-port", "4711"]) == 0
+    assert seen.read_text() == "4711"
+
+
+def test_app_port_says_what_is_missing_when_langgraph_is_not_installed(tmp_path, monkeypatch, capsys):
+    import sherlock.testrun as testrun
+
+    def missing(port):
+        raise testrun.RunnerError("langgraph-cli is not installed here")
+    monkeypatch.setattr(testrun, "_langgraph_cmd", missing)
+    assert cli.main(["run", "--cassette", str(tmp_path / "c.db"), "--app-port", "4711"]) == cli.EXIT_ERROR
+    assert "langgraph-cli is not installed" in capsys.readouterr().err
+
+
+def test_child_env_turns_off_log_colours_unless_the_user_set_them(tmp_path):
+    # colour needs colorama on Windows; without it langgraph-api will not start
+    assert cli.child_env("record", tmp_path / "c.db", "hash", base={})["LOG_COLOR"] == "false"
+    assert cli.child_env("record", tmp_path / "c.db", "hash", base={"LOG_COLOR": "true"})["LOG_COLOR"] == "true"
