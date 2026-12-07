@@ -1,0 +1,12 @@
+{
+  "PK-1001": {"score": 720, "scale": "300-850", "monthly_obligations": 3000},
+  "PK-1002": {"score": 690, "scale": "300-850", "monthly_obligations": 16000},
+  "PK-1003": {"score": 640, "scale": "300-850", "monthly_obligations": 0},
+  "PK-1004": {"score": 560, "scale": "300-850", "monthly_obligations": 8000},
+  "PK-1005": {"score": 780, "scale": "300-850", "monthly_obligations": 30000},
+  "PK-1006": {"score": 610, "scale": "300-850", "monthly_obligations": 3500},
+  "PK-1007": {"score": 740, "scale": "300-850", "monthly_obligations": 0},
+  "PK-1008": {"score": 650, "scale": "300-850", "monthly_obligations": 11000},
+  "PK-1009": {"score": 700, "scale": "300-850", "monthly_obligations": 15000},
+  "PK-1010": {"score": 630, "scale": "300-850", "monthly_obligations": 0}
+}
