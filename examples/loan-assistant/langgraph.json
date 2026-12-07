@@ -1,0 +1,4 @@
+{
+  "dependencies": ["."],
+  "graphs": {"loan_assistant": "./loan_assistant/graph.py:graph"}
+}

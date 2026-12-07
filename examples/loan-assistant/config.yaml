@@ -1,0 +1,23 @@
+# The bank's settings for the loan assistant. Sherlock sends this file with every test run,
+# so a change here changes what the agents do (and shows up in the recording).
+
+# Affordability calculator: the yearly interest rate on every loan.
+interest_rate_percent: 18
+
+# Policy checker: reject when (existing monthly debt + the new instalment) is more than this share of income.
+max_debt_to_income: 40
+
+# Policy checker: reject when the credit score is below this (the bureau scores from 300 to 850).
+min_credit_score: 600
+
+# Policy checker: the biggest loan we pre-approve, in months of verified income.
+max_amount_months_of_income: 36
+
+# Income verifier: which version of the payroll API to call.
+payroll_api_version: v1
+
+# Credit score lookup: which version of the credit bureau API to call.
+credit_bureau_api_version: v2
+
+# Decision letter writer: "friendly" or "formal".
+letter_tone: friendly
