@@ -94,6 +94,8 @@ export interface Source {
 
 export interface Artifact {
   created?: string
+  /** How the cause was proven: its settings put back (`context`) or what it returned in the passing run (`output`). */
+  operator_used?: 'context' | 'output'
   check?: CheckReport | null
   trials?: Trial[]
   clues?: Clue[]
@@ -480,8 +482,8 @@ export const api = {
   app: () => getJson<AppState>('/api/app'),
 
   // Guarded POSTs (token sent for you).
-  /** Start a diagnosis. `operator`: `context` (default) or `output`. Resolves to the job id. */
-  diagnose: async (team: string, failed: string, good: string, operator?: 'context' | 'output') =>
+  /** Start a diagnosis. `operator`: `auto` (default), `context` or `output`. Resolves to the job id. */
+  diagnose: async (team: string, failed: string, good: string, operator?: 'auto' | 'context' | 'output') =>
     Number((await postJson<{ job_id: number }>('/api/diagnose', { assistant_id: team, failed_thread_id: failed, good_thread_id: good, operator })).job_id),
   /** "Wrong" button: mark a run as wrong. Resolves to the engine command that ran. */
   intake: async (failed: string, expected?: string, note?: string) =>

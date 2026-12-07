@@ -7,7 +7,7 @@ export type Mode = 'this' | 'passing' | 'diff'
 
 /** What the diagnosis says, in the four ways it can end. */
 export type Verdict =
-  | { kind: 'one' | 'both' | 'either'; agents: string[] }
+  | { kind: 'one' | 'both' | 'either'; agents: string[]; by: 'context' | 'output' }
   | { kind: 'canttell'; reason: string; together: string[] | null }
 
 export function verdictOf(d: Diagnosis | null): Verdict | null {
@@ -15,7 +15,7 @@ export function verdictOf(d: Diagnosis | null): Verdict | null {
   const s = d.summary
   if (s.status === 'found' && s.minimal_sets.length) {
     const agents = [...new Set(s.minimal_sets.flat())]
-    return { kind: s.minimal_sets.length > 1 ? 'either' : s.minimal_sets[0].length > 1 ? 'both' : 'one', agents }
+    return { kind: s.minimal_sets.length > 1 ? 'either' : s.minimal_sets[0].length > 1 ? 'both' : 'one', agents, by: d.artifact.operator_used ?? 'context' }
   }
   const reason = s.reason_code === 'unrecorded_call' ? 'A replay needed a call that was never recorded, so one fix alone cannot be tested.' : s.reason
   return { kind: 'canttell', reason, together: d.artifact.unverified_sets?.[0] ?? null }
