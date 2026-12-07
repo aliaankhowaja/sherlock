@@ -13,3 +13,4 @@ These are not test fixtures. The fault-injected teams used by the evaluation liv
 ## Examples
 
 - `course-advisor/`: a 14-agent LangGraph course registration advisor with seven plantable bugs. It records the good runs, plants each bug, and shows what Sherlock says (a single agent, two agents together, or "cannot say"). `bash course-advisor/scripts/e2e.sh` runs the whole story in a temp folder and checks the answers.
+- `refund-assistant/`: a seven-agent LangGraph online-store refund assistant with five planted stories (a setting, a code change, an outside service, two settings at once, and one Sherlock cannot call). It runs on Windows and macOS with no servers to start. `python refund-assistant/e2e.py` runs the whole story in a temp folder and checks the answers.
