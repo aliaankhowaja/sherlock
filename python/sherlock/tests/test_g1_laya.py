@@ -274,6 +274,8 @@ def test_local_mode_uses_a_longer_default_total_timeout(monkeypatch):
         return {"answers": {"needs_restore": {"yes": 0.5, "no": 0.5}}, "truncated": False, "model": "local"}, False
 
     monkeypatch.setattr(g1mod, "cached_answers", fake)
+    # a loaded agent with no predict_batch, so local mode falls back to scoring card by card without the laya package
+    monkeypatch.setattr(g1mod, "_local_agent", lambda cfg: object())
     g1mod.rank({"backend": "laya", "local": True}, ["a", "b"], lambda n: (n, False))
     assert seen == [g1mod.LOCAL_TOTAL_TIMEOUT_MS] * 2
     seen.clear()
