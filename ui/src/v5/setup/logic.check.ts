@@ -1,6 +1,6 @@
 // Self-check for logic.ts. Run: npm run check
 import assert from 'node:assert/strict'
-import { kindsFromCalls, plain, runView, runningAgent, slug } from './logic.ts'
+import { kindsFromCalls, plain, runLine, runView, runningAgent, slug } from './logic.ts'
 import type { CallsView } from '../lib/api.ts'
 
 // run view: node events fill a test, a `test` event closes it, the latest row is current
@@ -18,6 +18,8 @@ assert.equal(runView(ev, 5).rows[1].state, 'bad')
 assert.equal(runView(ev, 5).rows[1].thread_id, 't2')
 assert.equal(runView(ev, 4).current?.id, 'b')
 assert.equal(runView([], 0).current, null)
+assert.equal(runLine(ev.slice(0, 3)), 'Running tests… 1 of 2')
+assert.equal(runLine([]), 'Running tests…')
 
 // the running agent follows the edges from the last finished one
 const edges = [{ source: '__start__', target: 'x' }, { source: 'x', target: 'y' }, { source: 'y', target: 'z' }]

@@ -102,3 +102,10 @@ export function plain(message: string, own = false): { what: string; fix: string
 export const ruleText = (r: { type: string; value: string; note: string }) => r.note || `${r.type}: ${r.value}`
 
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+
+/** The one-line progress of a test run: how many tests have finished, from its `test` events. */
+export function runLine(events: RunEvent[]): string {
+  const v = runView(events, events.length)
+  const done = v.rows.filter((r) => r.state !== 'run').length
+  return v.total ? `Running tests… ${done} of ${v.total}` : 'Running tests…'
+}
