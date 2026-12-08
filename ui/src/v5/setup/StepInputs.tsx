@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { errorText, useJson, type ProjectInfo, type RunRow } from '../lib/api'
+import { api, errorText, useJson, type ProjectInfo, type RunRow } from '../lib/api'
 import { hl } from '../lib/hl'
 import { Frame } from './Frame'
 import { Cmd, ErrorNote, Note, SIcon, Snip } from './parts'
@@ -86,6 +86,19 @@ export function StepInputs({ dir, step, project, reloadProject, graph, ag, back,
       setBusy(false)
     }
   }
+  const remove = async (id: string) => {
+    setBusy(true)
+    setFail(null)
+    try {
+      await api.testsRemove([id])
+      setDone(`Removed ${id}.`)
+      reloadProject()
+    } catch (e) {
+      setFail(new Error(errorText(e)))
+    } finally {
+      setBusy(false)
+    }
+  }
   const read = (f: File) => f.text().then((t) => run(/\.csv$/i.test(f.name) ? 'csv' : 'jsonl', t), (e) => setFail(new Error(errorText(e))))
   const drop = (e: DragEvent) => {
     e.preventDefault()
@@ -135,6 +148,18 @@ export function StepInputs({ dir, step, project, reloadProject, graph, ag, back,
             <button className="btn sm ghost" type="button" onClick={() => setAdding('replace')}>Replace</button>
             <button className="btn sm ghost" type="button" onClick={() => setAdding('append')}>Add more</button>
           </div>
+          <details className="pd">
+            <summary>Show each test<SIcon name="down" size="sm" /></summary>
+            <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+              {(inputs?.ids ?? []).map((id) => (
+                <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 0' }}>
+                  <span className="mono">{id}</span>
+                  <button className="btn sm ghost" type="button" disabled={busy} aria-label={`Remove ${id}`} onClick={() => void remove(id)}>Remove</button>
+                </div>
+              ))}
+            </div>
+          </details>
+          {fail && <ErrorNote error={fail.message} />}
           <p className="u-small u-above">Next, Sherlock runs each of these once and records what your app does.</p>
         </div>
       )}

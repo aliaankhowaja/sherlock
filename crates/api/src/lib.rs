@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 mod appctl;
 mod recordings;
+mod remove_tests;
 mod run;
 mod sessions;
 mod setup;
@@ -609,6 +610,10 @@ pub fn build_router(state: AppState) -> axum::Router {
             axum::routing::post(setup::import).layer(axum::extract::DefaultBodyLimit::max(
                 setup::IMPORT_BODY_LIMIT,
             )),
+        )
+        .route(
+            "/api/tests/remove",
+            axum::routing::post(remove_tests::remove_tests),
         )
         .route("/api/tests/run", axum::routing::post(setup::run_tests))
         .route("/api/tests/accept", axum::routing::post(setup::accept))
