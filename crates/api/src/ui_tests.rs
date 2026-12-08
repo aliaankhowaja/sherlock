@@ -720,6 +720,54 @@ while :; do sleep 0.05; done"#;
         assert!(replay && argv[1..3] == ["run", "--replay"]);
     }
 
+    /// Answer `200` on `port` from now on (the app "boots").
+    fn boot(port: u16) -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async move {
+            let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+                .await
+                .unwrap();
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = s.read(&mut buf).await;
+                let _ = s
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                    )
+                    .await;
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn a_page_waits_for_the_replay_app_to_come_back_after_a_test_run_but_not_during_one() {
+        let (state, d, port, _) = auto_state("auto-wait", true);
+        let wait = |ms| crate::appctl::wait_back(&state, Duration::from_millis(ms));
+        // The app is down while a test runs in a terminal: no waiting.
+        std::fs::create_dir_all(d.join(".sherlock/tests")).unwrap();
+        std::fs::write(d.join(".sherlock/tests/abc.running"), "1").unwrap();
+        let t = std::time::Instant::now();
+        wait(3000).await;
+        assert!(
+            t.elapsed() < Duration::from_millis(500),
+            "waited during a test"
+        );
+        // The run is over and the app boots 1 s later: the page waits for it.
+        std::fs::remove_file(d.join(".sherlock/tests/abc.running")).unwrap();
+        let up = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            boot(port).await.ok();
+        });
+        let t = std::time::Instant::now();
+        wait(5000).await;
+        let waited = t.elapsed();
+        up.abort();
+        assert!(
+            waited > Duration::from_millis(800) && waited < Duration::from_millis(3000),
+            "{waited:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_diagnosis_waits_for_the_app_it_starts_and_a_test_run_makes_way_for_it() {
         let (state, d, port, _) = auto_state("auto-ensure", true);

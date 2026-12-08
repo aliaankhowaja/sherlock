@@ -320,6 +320,35 @@ pub(crate) async fn make_way_for_tests(state: &AppState) {
     }
 }
 
+/// Is a test run going in this project, from the web app or from a terminal?
+fn testing(state: &AppState, sherlock_dir: &std::path::Path) -> bool {
+    let board = state.run.board.lock().expect("job board lock");
+    let from_app = board
+        .running()
+        .and_then(|id| board.get(id))
+        .is_some_and(|j| j.kind == "test");
+    from_app || terminal_test_running(sherlock_dir)
+}
+
+/// Auto mode: after a test run ends the replay app takes a few seconds to come back. A page that loads in that
+/// window waits up to `limit` for it instead of showing "your app isn't answering". It does not wait while a test
+/// is running (the app is down on purpose then) or when it was stopped by hand.
+pub(crate) async fn wait_back(state: &AppState, limit: Duration) {
+    let Some(project) = state.run.project.as_ref() else {
+        return;
+    };
+    let end = std::time::Instant::now() + limit;
+    while state.app.is_auto()
+        && !state.app.suspended.load(Ordering::Relaxed)
+        && project.cassette().is_file()
+        && !testing(state, &project.sherlock_dir)
+        && std::time::Instant::now() < end
+        && !healthy(&state.source.1).await
+    {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
 /// Auto mode: keep the replay app up while nothing is testing, and restart it when a finished test run has
 /// added runs it has not seen. Runs for as long as `serve` does.
 pub(crate) async fn keep_up(state: AppState) {
@@ -328,19 +357,21 @@ pub(crate) async fn keep_up(state: AppState) {
     }
     let mut last_error = String::new();
     loop {
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
         if state.app.suspended.load(Ordering::Relaxed) {
             continue;
         }
         let Some(project) = state.run.project.clone() else {
             continue;
         };
-        let (testing, busy) = {
-            let board = state.run.board.lock().expect("job board lock");
-            let job = board.running().and_then(|id| board.get(id));
-            (job.is_some_and(|j| j.kind == "test"), job.is_some())
-        };
-        let testing = testing || terminal_test_running(&project.sherlock_dir);
+        let busy = state
+            .run
+            .board
+            .lock()
+            .expect("job board lock")
+            .running()
+            .is_some();
+        let testing = testing(&state, &project.sherlock_dir);
         let mut slot = state.app.child.lock().await;
         if let Some(running) = slot.as_mut() {
             let gone = running.child.try_wait().is_ok_and(|s| s.is_some());
