@@ -81,14 +81,15 @@ impl Job {
         }
     }
 
-    /// A test run ended. 0 (all pass) and 100 (some fail) are a finished run when `stdout` holds its
-    /// result; anything else is a failure, said in the last log line.
+    /// A test run ended. 0 (all pass), 100 (some fail) and 1 (some test errored, none failed) are a finished run
+    /// when `stdout` holds its result; anything else is a failure, said in the last log line. A 1 without a
+    /// result is the engine failing before it could run anything.
     pub fn finish_test(&mut self, exit_code: Option<i32>, now_ms: u64, stdout: &str) {
         let result = serde_json::from_str::<Value>(stdout)
             .ok()
             .filter(|v| v["results"].is_array());
         match (exit_code, result) {
-            (Some(0 | 100), Some(result)) => {
+            (Some(0 | 1 | 100), Some(result)) => {
                 self.exit_code = exit_code;
                 self.finished_ms = Some(now_ms);
                 self.state = JobState::Done;

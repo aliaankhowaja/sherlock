@@ -135,6 +135,18 @@ fn a_test_job_is_done_when_the_engine_printed_its_result_even_if_some_tests_fail
 }
 
 #[test]
+fn a_test_job_is_done_when_one_test_errored_and_the_engine_still_printed_its_result() {
+    let mut j = Job::new_test(1, "sherlock-rec test ...".into(), 0);
+    j.finish_test(
+        Some(1),
+        9,
+        r#"{"session": "s1", "results": [{"id": "a", "outcome": "pass"}, {"id": "b", "outcome": "error"}]}"#,
+    );
+    assert_eq!((j.state, j.exit_code), (JobState::Done, Some(1)));
+    assert_eq!(j.result.as_ref().unwrap()["session"], "s1");
+}
+
+#[test]
 fn a_test_jobs_node_events_are_kept_whole_with_their_fields() {
     let mut j = Job::new_test(1, "sherlock-rec test ...".into(), 1000);
     j.on_line(

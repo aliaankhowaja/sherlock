@@ -366,7 +366,7 @@ export interface ProjectInfo {
   graphs?: { name: string; agents: number | null }[]
   langgraph_server?: { url: string; reachable: boolean }
   check?: { present: boolean; path: string | null; output_key: string }
-  inputs?: { present: boolean; path: string | null; tests: number; with_expected: number }
+  inputs?: { present: boolean; path: string | null; tests: number; with_expected: number; ids?: string[] }
   latest_session?: { id: string; command: string; started_at: string; finished_at: string; exit_code: number | null; result: 'pass' | 'fail' | 'error' } | null
 }
 
@@ -490,6 +490,7 @@ export const api = {
     (await postJson<{ command: string }>('/api/intake', { failed_thread_id: failed, expected: expected || undefined, note: note || undefined })).command,
   testsImport: (req: ImportRequest) => postJson<{ added: number; total: number; path: string }>('/api/tests/import', req),
   /** Start the tests. Poll the job (`kind: 'test'`). */
+  testsRemove: (ids: string[]) => postJson<{ removed: number; total: number }>('/api/tests/remove', { ids }),
   testsRun: async (graph?: string) => Number((await postJson<{ job_id: number }>('/api/tests/run', graph ? { graph } : {})).job_id),
   testsAccept: (ids?: string[]) => postJson<{ command: string; session: string; accepted: unknown }>('/api/tests/accept', ids?.length ? { ids } : {}),
   appStart: () => postJson<AppState>('/api/app/start'),

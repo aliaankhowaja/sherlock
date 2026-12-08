@@ -128,8 +128,31 @@ pub(crate) async fn guard(State(state): State<AppState>, req: Request, next: Nex
             message: why,
         }
         .into_response(),
-        None => next.run(req).await,
+        None => {
+            if reads_the_app(&req) {
+                crate::appctl::wait_back(&state, APP_WAIT).await;
+            }
+            next.run(req).await
+        }
     }
+}
+
+/// How long a page waits for the replay app to come back after a test run (it takes about five seconds).
+const APP_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Does this request read runs or agents from the user's LangGraph app?
+fn reads_the_app(req: &Request) -> bool {
+    let path = req.uri().path();
+    req.method() == Method::GET
+        && [
+            "/api/teams",
+            "/api/runs",
+            "/api/sessions",
+            "/api/agents",
+            "/api/overview",
+        ]
+        .iter()
+        .any(|p| path.starts_with(p))
 }
 
 #[derive(Deserialize)]

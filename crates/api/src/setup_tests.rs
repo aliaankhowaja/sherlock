@@ -420,3 +420,48 @@ mod with_a_fake_engine {
         );
     }
 }
+
+#[tokio::test]
+async fn removing_tests_drops_only_those_ids_and_project_lists_the_ids() {
+    let d = dir("remove");
+    let (state, token) = on(&d, "rec", &[]);
+    let t = Some(token.as_str());
+    let (status, _) = call(
+        &state,
+        "POST",
+        "/api/tests/remove",
+        None,
+        Some(json!({"ids": ["a"]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    std::fs::create_dir_all(d.join("tests")).unwrap();
+    std::fs::write(
+        d.join("tests/inputs.jsonl"),
+        [test_line("a"), test_line("b")].join("\n") + "\n",
+    )
+    .unwrap();
+    let (_, p) = call(&state, "GET", "/api/project", None, None).await;
+    assert_eq!(p["inputs"]["ids"], json!(["a", "b"]));
+    let (status, body) = call(
+        &state,
+        "POST",
+        "/api/tests/remove",
+        t,
+        Some(json!({"ids": ["a", "nope"]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    let (status, body) = call(
+        &state,
+        "POST",
+        "/api/tests/remove",
+        t,
+        Some(json!({"ids": ["a"]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!((&body["removed"], &body["total"]), (&json!(1), &json!(1)));
+    let (_, p) = call(&state, "GET", "/api/project", None, None).await;
+    assert_eq!(p["inputs"]["ids"], json!(["b"]));
+}
