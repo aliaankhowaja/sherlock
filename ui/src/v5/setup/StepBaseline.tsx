@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorText, postJson, useJson, type ProjectInfo, type RulesView } from '../lib/api'
 import { Frame } from './Frame'
 import { ErrorNote, Note, SIcon } from './parts'
-import { plural, ruleText } from './logic'
+import { baselineMode, plural, ruleText } from './logic'
 import { markWelcomed } from './welcomed'
 import type { AppGraph } from './appgraph'
 import type { Finished } from './SetupScreen'
@@ -33,11 +33,8 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
 
   const list = rules.data?.rules ?? []
   const can = list.length > 0
-  const mode = pick ?? (can ? 'rules' : 'snap')
-  // Every test carries its own expected answer, and that answer is what judged it: the rules are not used.
-  const byExpected = (project.inputs?.tests ?? 0) > 0 && project.inputs?.with_expected === project.inputs?.tests
-  const isRules = mode === 'rules' && !byExpected
-  const judged = isRules || byExpected
+  // Tests that carry their own expected answer are judged by it: the rules are not used.
+  const { byExpected, isRules, judged, canSave } = baselineMode(project.inputs, can, pick)
   const rows = fin.result.results
   const n = rows.length
   const pass = rows.filter((r) => r.outcome === 'pass').length
@@ -93,22 +90,20 @@ export function StepBaseline({ dir, step, project, fin, ag, back }: { dir: numbe
           {unchecked && <Note icon="alert" tone="warn"><p>These runs were not checked against your rules. Run them again (step 3) to see how they score.</p></Note>}
         </>
       )}
-      {!judged && (
-        <>
-          {llm.length > 0 && (
-            <Note icon="alert" tone="warn">
-              <p>
-                {llm.length === 1 ? `${llm[0]} uses a model` : `${llm.slice(0, -1).join(', ')} and ${llm.at(-1)} use a model`}, so an exact match will fail whenever the model rewords.{' '}
-                {can ? 'Use rules for answers like this.' : 'Rules in a sherlock.yaml are steadier for answers like this.'}
-              </p>
-            </Note>
-          )}
-          <div className="su-save">
-            {saved === null
-              ? <button className="btn primary u-big" type="button" disabled={saving} onClick={save}>{saving ? 'Saving...' : `Save these ${plural(n, 'answer')} as my baseline`}</button>
-              : <p className="u-small okc" role="status"><SIcon name="check" size="sm" /> Saved to <code>tests/inputs.jsonl</code> as the expected answers.</p>}
-          </div>
-        </>
+      {!judged && llm.length > 0 && (
+        <Note icon="alert" tone="warn">
+          <p>
+            {llm.length === 1 ? `${llm[0]} uses a model` : `${llm.slice(0, -1).join(', ')} and ${llm.at(-1)} use a model`}, so an exact match will fail whenever the model rewords.{' '}
+            {can ? 'Use rules for answers like this.' : 'Rules in a sherlock.yaml are steadier for answers like this.'}
+          </p>
+        </Note>
+      )}
+      {canSave && (
+        <div className="su-save">
+          {saved === null
+            ? <button className="btn primary u-big" type="button" disabled={saving} onClick={save}>{saving ? 'Saving...' : `Save these ${plural(n, 'answer')} as my baseline`}</button>
+            : <p className="u-small okc" role="status"><SIcon name="check" size="sm" /> Saved to <code>tests/inputs.jsonl</code> as the expected answers.</p>}
+        </div>
       )}
       {err && <div className="narrow u-above"><ErrorNote error={err} /></div>}
 

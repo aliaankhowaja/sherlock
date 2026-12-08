@@ -109,3 +109,14 @@ export function runLine(events: RunEvent[]): string {
   const done = v.rows.filter((r) => r.state !== 'run').length
   return v.total ? `Running tests… ${done} of ${v.total}` : 'Running tests…'
 }
+
+/**
+ * How the baseline step judges and what it offers. Tests that carry their own expected answer are judged by it;
+ * otherwise `pick` (default: the rules when there are any) decides. Saving the answers is offered in every case but
+ * the first, so it is never hidden behind the "Exact answer" tab.
+ */
+export function baselineMode(inputs: { tests?: number; with_expected?: number } | null | undefined, hasRules: boolean, pick: 'rules' | 'snap' | null) {
+  const byExpected = (inputs?.tests ?? 0) > 0 && inputs?.with_expected === inputs?.tests
+  const isRules = (pick ?? (hasRules ? 'rules' : 'snap')) === 'rules' && !byExpected
+  return { byExpected, isRules, judged: isRules || byExpected, canSave: !byExpected }
+}
