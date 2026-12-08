@@ -168,8 +168,8 @@ Files: `.sherlock/sessions.jsonl` (one line per `sherlock test`), `.sherlock/tes
 ### UC-1 Set up Sherlock for an app (the wizard)
 
 1. Open `http://127.0.0.1:3000/setup` (or Welcome, then **Connect my app**).
-2. Step 1 "Find your app". Title "We found your app." The agents are drawn as a graph. If the app is not running the button says **Start it for me** ("Starting your app. This takes a few seconds."; it works before anything is recorded); when it is up: "<graph> · N agents · running at 127.0.0.1:<port>" and **Continue**.
-3. Step 2 "Add test inputs." Three tabs: **Import a file** (Recommended; drop a `.jsonl` or `.csv`, or **Choose a file**), **Type one** (a test name, a JSON object, **Add this test**), **Use my pytest tests** (run `sherlock test`, then **Check again**). A project that already has tests shows "<file> · N tests" with **Replace**, **Add more** and **Remove** per test. **Continue**.
+2. Step 1 "Find your app". Title "We found your app." The agents are drawn as a graph. If the app is not running the button says **Start it for me** ("Starting your app. This takes a few seconds."; it works before anything is recorded; it runs `uv run langgraph dev`, which can swap your Sherlock install, see 5.2); when it is up: "<graph> · N agents · running at 127.0.0.1:<port>" and **Continue**.
+3. Step 2 "Add test inputs." Three tabs: **Import a file** (Recommended; drop a `.jsonl` or `.csv`, or **Choose a file**), **Type one** (a test name, a JSON object, **Add this test**), **Use my pytest tests** (run `sherlock test`, then **Check again**). A project that already has tests shows "<file> · N tests" with **Replace** and **Add more**; **Show each test** opens the list with a **Remove** button per test ("Removed <id>.", the count drops). **Continue**.
 4. Step 3 "Run them once." Button **Run N tests**. This is the only step that calls the app for real; progress is shown; **Continue** when done. A failed run offers **Run again**.
 5. Step 4 "Your baseline." Heading is "N of M tests pass your rules." (rules from `sherlock.yaml`), or "N of M tests match their expected answer." when every test already carries an expected answer, or "Save these N answers as your baseline?" in snapshot mode. Tabs **Rules** and **Exact answer (snapshot)**; **Save these N answers as my baseline** shows in both tabs ("Saved to tests/inputs.jsonl"). Per test **Show answer**. Then **Open the pipeline**.
 
@@ -273,6 +273,7 @@ sherlock accept
 python demo.py break settings
 sherlock test                                    # 4 fail
 python demo.py reset
+sherlock test                                    # 10 passed again: the newest session is the good one the panel sees first
 ```
 
 Then open VS Code on the project folder with `config.yaml` and `lunch_order/nodes.py` in tabs, and run `sherlock ui`. In the browser choose **Explore the demo** once so Welcome does not appear on stage. Check the Pipeline shows the six agents. Keep a screen recording of a working run as backup.
@@ -283,7 +284,7 @@ Then open VS Code on the project folder with `config.yaml` and `lunch_order/node
 |---|---|---|---|---|
 | 0:00-2:00 | Opening | Show `config.yaml` (five settings, plain comments) and Ayesha's order in `tests/inputs.jsonl`. Do the napkin sum: food 1,800, 10% off gives 1,620, fee 150 gives 1,770, card 1,800: covered by 30. Run `sherlock test`, then `sherlock accept`. | Ten tests, ten passes. Pipeline in the browser: six agents in a row, tests panel "Passing 10". | Skip the live run; the pre-run session is already there. |
 | 2:00-4:30 | Story 1, `settings` (one agent). UC-2, UC-3 | `python demo.py break settings`, `sherlock test`. Browser: Pipeline, group **Broke** (4 tests), click Ayesha's test, **Find the cause**. | Banner "Delivery fee caused this. Putting back its settings fixes the answer. Proven by 1 experiment." Click the agent: setting `delivery_fee` was 150 in the passing run; the step shows fee 150 to 250, total 1,770 to 1,870. | `sherlock why <run id>` in the terminal; or `python e2e.py settings`. |
-| 4:30-5:30 | Proof. UC-4 | Press **Replay how we found it**; step with **Next step**; **Exit replay**. | One experiment at a time on the graph: which agent was put back, and the answer fixed. | Open the bottom bar, tab **Experiments**. |
+| 4:30-5:30 | Proof. UC-4 | Press **Replay how we found it**. It plays by itself (caption "1/3"); press Pause, then **Next step**; **Exit replay** (or Esc). | One experiment at a time on the graph: which agent was put back, and the answer fixed. Captions end with "The answer is right again, so putting back Delivery fee is enough to fix it." | Open the bottom bar, tab **Experiments** ("Put back Delivery fee from the passing run, answer fixed", with a **Replay** button). |
 | 5:30-7:00 | Story 2, `joint` (two together) | `python demo.py reset`, `python demo.py break joint`, `sherlock test` (3 fail), Ayesha, **Find the cause**. | "Discount applier and Delivery fee together caused this. Only putting back their settings fixes the answer. Proven by 3 experiments." Say: each alone still refuses her; only both fix it. | `python e2e.py joint`. |
 | 7:00-8:30 | Story 3, `outside` (the world changed) | `reset`, `break outside`, `sherlock test` (all 10 fail), Ayesha, **Find the cause**. Show `lunch_order/data/menu.json`: 45000 not 450. | "Menu lookup caused this. Putting back what it returned in the passing run fixes the answer." 16 experiments, about 30 s; no setting is named because none changed. | `python e2e.py outside`. |
 | 8:30-9:30 | Story 4, `cannot-tell` (honest answer) | `reset`, `break cannot-tell`, `sherlock test`, Ayesha, **Find the cause**. | "Can't tell which agent caused this. A replay needed a call that was never recorded, so one fix alone cannot be tested. Putting back Receipt writer and Order reader together fixes it." (about 30 s) | `python e2e.py cannot-tell` (expect "abstain"). |
@@ -294,6 +295,7 @@ Story `either` ("Discount applier or Delivery fee caused this. Putting back eith
 ### Rules for the presenter
 
 - `python demo.py reset` after every story, before the next `break`. Recordings and accepted answers stay.
+- The `python e2e.py <story>` fallbacks copy the folder as it is, so run `python demo.py reset` first: right after a `break` it stops with "the good version must pass all ten tests: {'pass': 0, 'fail': 10 ...}" (seen in the dry run). After a reset it passes in about 45 s.
 - The same test must have passed once before it can be diagnosed: run `sherlock test` and `sherlock accept` before the first `break`.
 - Pages wait up to 15 s for the app after a `sherlock test` (bug 9). During a test run the app is down on purpose, so "Your LangGraph app isn't answering" can still show: wait, reload.
 - Do not press **Find the cause** twice for the same run; wait for the banner.
@@ -327,6 +329,7 @@ tail -n 40 .sherlock/app.log                 # PowerShell: Get-Content .sherlock
 | "Sherlock's server isn't answering." / "Sherlock's server is not answering." / rail says "The server is not answering" | The `sherlock ui` process stopped or the port changed | Restart `sherlock ui` in the project folder, reload. |
 | "Your LangGraph app isn't answering." (Pipeline, Run) | The project's app is not running, or is restarting. Pages now wait up to 15 s after a test run; during the run itself it can still show (bug 9) | Wait and press **Try again**; or **Start my app**. If it stays: `tail .sherlock/app.log`. `GET /api/app` shows `state`. |
 | **Start my app** / **Start it for me** fails with 422 "could not start uv: No such file" | `uv` is not on the PATH of the `sherlock ui` process (the project has a `pyproject.toml`, so the start command is `uv run langgraph dev`) | Put `uv` on PATH (`~/.local/bin`, or the winget folder), restart `sherlock ui`. Seen by agent B. |
+| After **Start it for me** (or `uv run` in the project) `sherlock-rec` is gone from `.venv` or the old one wins: "unrecognized arguments: --app-port" in `.sherlock/app.log`, **Start it for me** says "Your app stopped right after it started" | The example's `pyproject.toml` lists `sherlock`; `uv run` re-syncs the venv and replaces the local Sherlock (`sherlock 0.0.0`) with an unrelated PyPI package `sherlock` 0.4.1 and removes `.venv/bin/sherlock-rec` (seen in the dry run on a fresh lunch-order project; `uv pip list` shows the version). Not seen with `sherlock test` or `sherlock ui` alone. | Reinstall: `uv pip install -p .venv/bin/python <SHERLOCK>/python/sherlock -e .`, then reload. For the 10-minute demo do not press **Start it for me**; the app starts by itself. |
 | 422 "`.sherlock/cassette.db` is missing: run the tests first" on the first press of **Start it for me** | Fixed (merged on `e2e/usecases-and-demo`): the wizard now starts the plain app when nothing is recorded. On an older build: press it again after one `sherlock test`. | Update to this branch. |
 | "The app did not answer within two minutes. Its log is .sherlock/app.log." / "the app exited while starting ... see .sherlock/app.log" | The app crashed at import, or a port it needs is taken | Read `.sherlock/app.log`; run `langgraph dev` in the project folder to see the error. |
 | `port 3000 is already in use` or similar from `sherlock ui` | Another Sherlock (or program) holds the port | `sherlock ui --port 3100`. For `make demo`: `PORT=3100 make demo`. |
@@ -407,7 +410,7 @@ Reading the output: `good: 10 of 10 pass; diagnosing with [...]` means the setup
 
 | Where it stops | Meaning |
 |---|---|
-| Assertion "the good version must pass all ten tests" | App cannot run, or a port is taken: read the error above it; run `sherlock test` by hand in a copy made with `demo.py init`. |
+| Assertion "the good version must pass all ten tests" | The folder you ran it in is still broken (run `python demo.py reset` first: `demo.py init` copies the folder as it is), or the app cannot run, or a port is taken: read the error above it; run `sherlock test` by hand in a copy made with `demo.py init`. |
 | `FAIL <story>: ... outcome` is not `fail` | The break did not change the answer (the planted edit is missing: `git log` in the copy). |
 | `FAIL` with a different `found [...]` or `abstain <code>` | Sherlock named other agents; compare with the story's table in `DEMO.md`; open the diagnosis file (5.3). |
 | Exit `stories that did not give the expected diagnosis: [...]` | The list of failed stories. |
@@ -426,7 +429,7 @@ Source: the e2e brief, 2026-12-08. All fixes below are merged on branch `e2e/use
 | 2 | No Run button on Pipeline or Tests after setup | fixed: **Run tests** in the Pipeline strip and on the Tests page, "Running tests... 2 of 10", then a new session (seen by C2). |
 | 3 | Sessions never show their git commit | fixed: Sessions has a Commit column (7 characters, "-" when none); the session page header says "commit 5f8ae28" (seen by C2) |
 | 4 | **Start it for me** gave 422 "cassette.db is missing" (not only on the first press: agent B was blocked at wizard step 1 on a fresh exam-grader project, ~8 tries) | fixed (C1): the plain app starts when nothing is recorded (test `with_nothing_recorded_start_runs_the_plain_app_instead_of_refusing`); the plain app also starts with `--no-reload` |
-| 5 | Tests added in setup cannot be removed, only replaced (**Replace**) | fixed: **Remove** per test in setup step 2 |
+| 5 | Tests added in setup cannot be removed, only replaced (**Replace**) | fixed: **Remove** per test in setup step 2, under **Show each test** (the build's `ui/dist` must be rebuilt after pulling: `cd ui && npm run build`) |
 | 6 | **Save these N answers as my baseline** sat under the **Exact answer (snapshot)** tab | fixed: also shown in Rules mode; pressing it gives "Saved to tests/inputs.jsonl" (seen by C2) |
 | 7 | A test job ends Failed when one test errors although the result file exists | fixed (C1): the job ends Done (it accepts exit 1 when the engine printed its result; test in `app-core tests/jobs.rs`) |
 | 8 | Answer/End node panel is empty ("This run has no step for End.") | fixed: the Answer node now shows "Final answer" with a diff against the passing run (seen by C2). Its header chip may still say "Not checked". |
@@ -445,6 +448,9 @@ Source: the e2e brief, 2026-12-08. All fixes below are merged on branch `e2e/use
 - UC-11: in B's survey of course-advisor the broke/fixed counts the API gives equal the counts computed from consecutive session files for most sessions; the two sessions around the F1 incident differ (API 0 broke vs 10 computed, and the reverse; old build, finding F1), and B's `ids_match` check was false for every row (reason not stated; open question).
 - Welcome shows on first visit even for a project that already has tests; **Explore the demo** keeps the URL at `/` (agent B).
 - "Start my app" needs `uv` on the PATH of the `sherlock ui` process (agent B).
+- After a UI-started test run (**Run tests**), an open Tests or Pipeline page keeps the old counts for about 10-15 s, then updates by itself; reload if in a hurry (agent I). **Run tests** only shows once the page has finished loading ("Loading..." first).
+- A freshly opened diagnosed run can show "Proven by 0 experiments" for about a second before "1 experiment" (agent I).
+- The Pipeline strip of the dry run: UI-started test with one erroring test (input without `request`) ends as a finished run, session exit code 1, that test listed under "Needs a correct answer"; wizard step 3 says "10 of 11 ran. 1 test did not finish." with **Continue** (agent I).
 
 ### 6.3 By design
 
