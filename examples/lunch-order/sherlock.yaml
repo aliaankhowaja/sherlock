@@ -1,0 +1,9 @@
+# What a good answer looks like. Every run is scored against this, the same way.
+# The last agent (receipt_writer) ends each answer with an AUDIT line that recomputes these properties from the
+# facts in the answer and the cafe's printed menu and rules (lunch_order/policy.py), so a check can be plain text.
+assert:
+  - {type: contains, value: "verdict_ok=yes;"}  # "card covers it" or "card does not cover it" is what the cafe's rules give for this order
+  - {type: contains, value: "prices_ok=yes;"}   # every item was priced as on the printed menu
+  - {type: contains, value: "letter_ok=yes;"}   # the note says the right verdict and names what was ordered
+output_key: final_output
+context_file: config.yaml

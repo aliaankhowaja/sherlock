@@ -69,6 +69,20 @@ works out the refund in PKR and writes a reply. Ports 7301 and up.
 | `cant-tell` | a reply tone setting and a prompt edit | cannot say |
 | `code` (optional) | a code change across two agents | named, not proven minimal |
 
+### `lunch-order/`: a 6-agent lunch-card assistant (the simplest to follow)
+
+A customer sends a lunch order and what is on their lunch card; the team prices it, applies the discount and the
+delivery fee, and says whether the card covers it, yes or no. No domain words, and a napkin sum checks the answer.
+Ports 7501 and 7502.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the riders raised the delivery fee to PKR 250 | `delivery_fee` |
+| `joint` | two settings at once: a smaller discount and a higher delivery fee | `discount_applier` + `delivery_fee` |
+| `outside` | an outside service answers differently: the menu service now quotes paisa | `menu_lookup` |
+| `either` | two settings that only fail together | `discount_applier` or `delivery_fee` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+
 ### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
 
 A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out

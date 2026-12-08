@@ -1,0 +1,4 @@
+{
+  "dependencies": ["."],
+  "graphs": {"lunch_order": "./lunch_order/graph.py:graph"}
+}
