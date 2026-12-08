@@ -1,0 +1,12 @@
+# Which agent each setting in config.yaml belongs to (a setting named after its agent needs no line).
+nights_rule: request_reader
+rain_warning_percent: weather_check
+long_trip_from_nights: trip_router
+fuel_surcharge_percent: transport_finder
+hotel_tax_percent: hotel_finder
+food_per_person_per_day: food_estimator
+activity_per_person_per_day: activity_finder
+group_discount_percent: budget_planner
+group_discount_from_people: budget_planner
+service_charge_percent: budget_planner
+letter_tone: plan_writer

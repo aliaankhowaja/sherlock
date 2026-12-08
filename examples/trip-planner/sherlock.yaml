@@ -1,0 +1,12 @@
+# What a good answer looks like. Every run is scored against this, the same way.
+# The last agent (plan_writer) ends each answer with an AUDIT line that recomputes these properties from the
+# facts in the answer, the traveller's own words and the desk's printed rate board (trip_planner/policy.py),
+# so a check can be plain text.
+assert:
+  - {type: contains, value: "verdict_ok=yes;"}  # "fits your budget" or "over your budget" is what the board's rates give for this trip
+  - {type: contains, value: "nights_ok=yes;"}   # the plan counts the nights the traveller asked for
+  - {type: contains, value: "prices_ok=yes;"}   # the fare and the room were priced as on the rate board
+  - {type: contains, value: "weather_ok=yes;"}  # the rain warning is there when the board says rain is likely, and only then
+  - {type: contains, value: "letter_ok=yes;"}   # the note says the right verdict and names the trip
+output_key: final_output
+context_file: config.yaml
