@@ -196,6 +196,8 @@ pub struct InputsInfo {
     pub path: String,
     pub tests: usize,
     pub with_expected: usize,
+    /// The id of every test, in file order.
+    pub ids: Vec<String>,
 }
 
 /// The non-blank lines of the tests file that are JSON objects with an `id`.
@@ -216,6 +218,10 @@ pub fn inputs_info(dir: &Path) -> InputsInfo {
         path: file.display().to_string(),
         tests: tests.len(),
         with_expected: tests.iter().filter(|t| !t["expected"].is_null()).count(),
+        ids: tests
+            .iter()
+            .filter_map(|t| t["id"].as_str().map(String::from))
+            .collect(),
     }
 }
 
@@ -485,6 +491,50 @@ pub fn import(
     })
 }
 
+#[derive(Debug)]
+pub enum RemoveError {
+    /// These ids are not in the tests file; nothing was removed.
+    Unknown(Vec<String>),
+    Io(String),
+}
+
+#[derive(Debug, Serialize)]
+pub struct Removed {
+    pub removed: usize,
+    pub total: usize,
+}
+
+/// `POST /api/tests/remove`: drop the tests with these ids from `<dir>/tests/inputs.jsonl`.
+/// All or nothing: an id that is not there refuses the whole request. Other lines stay as they were.
+pub fn remove(dir: &Path, ids: &[String]) -> Result<Removed, RemoveError> {
+    let file = dir.join(INPUTS_PATH);
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let has = |id: &str| read_tests_from(&text).any(|t| t["id"] == id);
+    let unknown: Vec<String> = ids.iter().filter(|i| !has(i)).cloned().collect();
+    if !unknown.is_empty() {
+        return Err(RemoveError::Unknown(unknown));
+    }
+    let is_removed = |l: &str| {
+        serde_json::from_str::<Value>(l)
+            .ok()
+            .and_then(|v| v["id"].as_str().map(|i| ids.iter().any(|x| x == i)))
+            .unwrap_or(false)
+    };
+    let mut out = String::new();
+    for l in text.lines().filter(|l| !is_removed(l)) {
+        out.push_str(l);
+        out.push('\n');
+    }
+    let tmp = file.with_extension("jsonl.tmp");
+    std::fs::write(&tmp, &out)
+        .and_then(|()| std::fs::rename(&tmp, &file))
+        .map_err(|e| RemoveError::Io(format!("cannot write {}: {e}", file.display())))?;
+    Ok(Removed {
+        removed: read_tests_from(&text).count() - read_tests_from(&out).count(),
+        total: read_tests_from(&out).count(),
+    })
+}
+
 fn read_tests_from(text: &str) -> impl Iterator<Item = Value> + '_ {
     text.lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -515,6 +565,19 @@ mod tests {
             Err(ImportError::Invalid(e)) => e,
             other => panic!("expected invalid, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn remove_drops_only_the_named_tests_and_refuses_an_unknown_id() {
+        let d = temp("remove");
+        import(&d, "jsonl", "{\"id\":\"a\",\"input\":{}}\n{\"id\":\"b\",\"input\":{}}\n{\"id\":\"c\",\"input\":{}}\n", false).unwrap();
+        assert!(
+            matches!(remove(&d, &["a".into(), "zz".into()]), Err(RemoveError::Unknown(u)) if u == ["zz"])
+        );
+        assert_eq!(lines(&d).len(), 3, "an unknown id removes nothing");
+        let r = remove(&d, &["a".into(), "c".into()]).unwrap();
+        assert_eq!((r.removed, r.total), (2, 1));
+        assert_eq!(inputs_info(&d).ids, ["b"]);
     }
 
     #[test]
