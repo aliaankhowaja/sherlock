@@ -610,7 +610,14 @@ while :; do sleep 0.05; done"#;
         let plain = crate::appctl::argv(None, &d, 2024);
         assert_eq!(
             plain,
-            ["langgraph", "dev", "--no-browser", "--port", "2024"]
+            [
+                "langgraph",
+                "dev",
+                "--no-browser",
+                "--no-reload",
+                "--port",
+                "2024"
+            ]
         );
         std::fs::write(d.join("pyproject.toml"), "").unwrap();
         let uv = crate::appctl::argv(None, &d, 3301);
@@ -691,18 +698,26 @@ while :; do sleep 0.05; done"#;
     }
 
     #[tokio::test]
-    async fn with_nothing_recorded_it_says_to_run_the_tests_first() {
-        let (state, d, _, token) = auto_state("auto-empty", false);
-        let (status, app) = call(&state, "POST", "/api/app/start", Some(&token), None).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{app}");
-        assert!(
-            app["error"]
-                .as_str()
-                .unwrap()
-                .contains("run the tests first"),
-            "{app}"
+    async fn with_nothing_recorded_start_runs_the_plain_app_instead_of_refusing() {
+        let (state, _, port, _) = auto_state("auto-empty", false);
+        let project = state.run.project.clone().unwrap();
+        let (argv, replay) = crate::appctl::start_argv(&state, &project, port);
+        assert!(!replay);
+        assert_eq!(
+            argv[argv.len() - 6..],
+            [
+                "langgraph",
+                "dev",
+                "--no-browser",
+                "--no-reload",
+                "--port",
+                &port.to_string()
+            ]
         );
-        assert!(argv_log(&d).is_empty());
+        let (recorded, _, port, _) = auto_state("auto-recorded", true);
+        let project = recorded.run.project.clone().unwrap();
+        let (argv, replay) = crate::appctl::start_argv(&recorded, &project, port);
+        assert!(replay && argv[1..3] == ["run", "--replay"]);
     }
 
     #[tokio::test]

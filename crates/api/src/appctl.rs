@@ -1,5 +1,5 @@
 //! Start and stop the user's LangGraph app server from the web app. Security, decided: the command is fixed
-//! (`langgraph dev --no-browser --port <port of --langgraph-url>`, or the operator's `--app-command`), never
+//! (`langgraph dev --no-browser --no-reload --port <port of --langgraph-url>`, or the operator's `--app-command`), never
 //! anything from a request; no shell. Only a server Sherlock started can be stopped, and only a local one is started.
 //! Output goes to `<sherlock-dir>/app.log`.
 //!
@@ -130,7 +130,8 @@ pub(crate) fn argv(command: Option<&str>, project: &std::path::Path, port: u16) 
     } else {
         vec![]
     };
-    argv.extend(["langgraph", "dev", "--no-browser", "--port"].map(String::from));
+    // No reload: the log is in the project folder, and the reloader would restart the app on every line it writes.
+    argv.extend(["langgraph", "dev", "--no-browser", "--no-reload", "--port"].map(String::from));
     argv.push(port.to_string());
     argv
 }
@@ -181,27 +182,28 @@ pub(crate) async fn get(State(state): State<AppState>) -> Result<Json<Value>, Ap
     Ok(Json(describe(&state).await))
 }
 
-/// Start the app in the project folder, logging to `<sherlock-dir>/app.log`, into the empty `slot`. In auto mode
-/// (and with no `--app-command`) that is the replay app, which needs a recording.
-fn launch(state: &AppState, slot: &mut Option<Running>) -> Result<(), ApiError> {
-    let project = project_of(state)?;
-    let port =
-        local_port(&state.source.1).map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
-    let own = state.app.command.is_none() && state.app.is_auto();
-    let argv = if own {
-        if !project.cassette().is_file() {
-            return Err(status(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                format!(
-                    "nothing is recorded yet ({} is missing): run the tests first",
-                    project.cassette().display()
-                ),
-            ));
-        }
+/// What starts the app: in auto mode with a recording (and no `--app-command`) the replay app, which needs it;
+/// otherwise the plain app, so a fresh project (nothing recorded yet) can still show its graph before the first test.
+pub(crate) fn start_argv(
+    state: &AppState,
+    project: &app_core::runner::Project,
+    port: u16,
+) -> (Vec<String>, bool) {
+    let replay = state.app.command.is_none() && state.app.is_auto() && project.cassette().is_file();
+    let argv = if replay {
         appproc::replay_argv(&project.program, &project.cassette(), port)
     } else {
         argv(state.app.command.as_deref(), &project.dir, port)
     };
+    (argv, replay)
+}
+
+/// Start the app in the project folder, logging to `<sherlock-dir>/app.log`, into the empty `slot`.
+fn launch(state: &AppState, slot: &mut Option<Running>) -> Result<(), ApiError> {
+    let project = project_of(state)?;
+    let port =
+        local_port(&state.source.1).map_err(|e| status(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    let (argv, own) = start_argv(state, &project, port);
     let hint = if own {
         "pass --sherlock-rec to change it"
     } else {
