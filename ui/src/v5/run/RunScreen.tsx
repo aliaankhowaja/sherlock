@@ -16,7 +16,7 @@ import AgentDetails from './details/AgentDetails'
 import Dock from './dock/Dock'
 import Replay, { type ReplayFrame } from './replay/Replay'
 import { RunBanner } from './Banner'
-import { RunInspector } from './RunInspector'
+import { AnswerInspector, RunInspector } from './RunInspector'
 import { canvasState, type Mode } from './status'
 import { useRun } from './useRun'
 import './run.css'
@@ -89,7 +89,9 @@ export function RunScreen({ id }: { id: string }) {
     if (culprits[0]) setSel(culprits[0])
     else if (r.trials.data?.[0]?.restored[0]) setSel(r.trials.data[0].restored[0])
   }
-  const inspector = (node: string) => (
+  const inspector = (node: string) => node === end ? (
+    <AnswerInspector steps={r.steps.data?.steps ?? null} goodSteps={r.goodSteps.data?.steps ?? null} outputKey={r.row?.output_key ?? null} failed={failed} onClose={() => setSel(null)} />
+  ) : (
     <RunInspector
       node={node}
       kind={kinds[node]}

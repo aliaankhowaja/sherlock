@@ -31,3 +31,12 @@ export function inputLabel(input: Record<string, unknown> | null | undefined, ma
   const s = vals.filter((v) => typeof v === 'string' && v).join(' · ') || (vals.length ? JSON.stringify(input) : '')
   return s.length > max ? `${s.slice(0, max - 1)}…` : s || 'no input'
 }
+
+/** Save `body` (JSON text) as a file in the browser. */
+export function downloadJson(name: string, body: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(a.href)
+}

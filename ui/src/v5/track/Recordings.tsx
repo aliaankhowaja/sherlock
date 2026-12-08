@@ -4,7 +4,7 @@ import { useTeam } from '../lib/team'
 import { Icon } from '../shell/Icon'
 import { Crumbs, Page } from '../shell/Shell'
 import { Async, Dialog, Head, Teach } from './common'
-import { inputLabel } from './util'
+import { downloadJson, inputLabel } from './util'
 import { Result } from './Sessions'
 
 // `Recordings.sessions` is typed loosely in lib/api; the contract pins it to session rows, and `cassette` to null before anything is recorded.
@@ -24,11 +24,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     setErr(null)
     try {
       const { body } = await api.runExport(id)
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
-      a.download = `sherlock-run-${id}.json`
-      a.click()
-      URL.revokeObjectURL(a.href)
+      downloadJson(`sherlock-run-${id}.json`, body)
       onClose()
     } catch (e) {
       setErr(errorText(e))

@@ -102,3 +102,21 @@ export function plain(message: string, own = false): { what: string; fix: string
 export const ruleText = (r: { type: string; value: string; note: string }) => r.note || `${r.type}: ${r.value}`
 
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+
+/** The one-line progress of a test run: how many tests have finished, from its `test` events. */
+export function runLine(events: RunEvent[]): string {
+  const v = runView(events, events.length)
+  const done = v.rows.filter((r) => r.state !== 'run').length
+  return v.total ? `Running tests… ${done} of ${v.total}` : 'Running tests…'
+}
+
+/**
+ * How the baseline step judges and what it offers. Tests that carry their own expected answer are judged by it;
+ * otherwise `pick` (default: the rules when there are any) decides. Saving the answers is offered in every case but
+ * the first, so it is never hidden behind the "Exact answer" tab.
+ */
+export function baselineMode(inputs: { tests?: number; with_expected?: number } | null | undefined, hasRules: boolean, pick: 'rules' | 'snap' | null) {
+  const byExpected = (inputs?.tests ?? 0) > 0 && inputs?.with_expected === inputs?.tests
+  const isRules = (pick ?? (hasRules ? 'rules' : 'snap')) === 'rules' && !byExpected
+  return { byExpected, isRules, judged: isRules || byExpected, canSave: !byExpected }
+}
