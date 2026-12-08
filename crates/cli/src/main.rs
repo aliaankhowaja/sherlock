@@ -134,7 +134,7 @@ struct PassArgs {
 
 #[derive(Args, Debug)]
 struct WhyCliArgs {
-    /// The failed run (its thread id)
+    /// The failed run: its thread id, or a test id from `sherlock test` (that test's newest run)
     run_id: String,
 
     /// A run that passed; default: the newest passing run of the same team

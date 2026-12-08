@@ -30,7 +30,7 @@ One command, `sherlock`:
 ```sh
 sherlock rec python app.py        # record any command (add --replay to serve it from the recording)
 sherlock test                     # record pytest
-sherlock why <run-id>             # which agents broke this run? (--good-run ID, --project DIR, --json)
+sherlock why <run-id>             # which agents broke this run? A test id works too (--good-run ID, --project DIR, --json)
 sherlock check -c sherlock.yaml   # score an output against your check
 sherlock ui                       # the web app
 sherlock list                     # diagnoses so far; `sherlock show <id>` for one

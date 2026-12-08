@@ -324,6 +324,38 @@ fn show_progress(line: &str) {
     }
 }
 
+/// `sherlock why <test-id>`: that test's run in the newest `sherlock test` that ran it
+/// (`<project>/.sherlock/tests/<session>.json`). `None`: no test has this id, so it is a run id.
+fn run_of_test(project_dir: &Path, test_id: &str) -> Option<Result<String, Failure>> {
+    let mut sessions: Vec<(std::time::SystemTime, PathBuf)> =
+        std::fs::read_dir(project_dir.join(".sherlock").join("tests"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .filter_map(|e| Some((e.metadata().and_then(|m| m.modified()).ok()?, e.path())))
+            .collect();
+    sessions.sort();
+    sessions.iter().rev().find_map(|(_, path)| {
+        let summary: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+        let result = summary["results"]
+            .as_array()?
+            .iter()
+            .find(|r| r["id"] == test_id)?;
+        Some(match (result["outcome"].as_str(), result["thread_id"].as_str()) {
+            (Some("pass"), _) => Err(fail(format!(
+                "test `{test_id}` passed in the newest `sherlock test` that ran it: nothing to explain."
+            ))),
+            (_, Some(thread)) => Ok(thread.to_string()),
+            _ => Err(fail(format!(
+                "test `{test_id}` has no recorded run in {}.",
+                path.display()
+            ))),
+        })
+    })
+}
+
 /// Diagnose one run with the same argv the web app's Run button uses. `Ok` carries the exit code
 /// (0 found, 75 cannot say) and the diagnosis read back from the artifact file.
 pub fn why(
@@ -343,19 +375,26 @@ pub fn why(
                  then run this in the same folder, or pass --project DIR.",
             )
         })?;
-    let run = fetch_team_run(transport, &args.run_id).map_err(|e| {
+    let run_id = match run_of_test(&dir, &args.run_id) {
+        Some(found) => {
+            let thread = found?;
+            eprintln!("test {}: its newest run is {thread}", args.run_id);
+            thread
+        }
+        None => args.run_id.clone(),
+    };
+    let run = fetch_team_run(transport, &run_id).map_err(|e| {
         fail(format!(
-            "cannot read run {} from the LangGraph server at {} ({e}). Start your app with \
+            "cannot read run {run_id} from the LangGraph server at {} ({e}). Start your app with \
              `sherlock rec --replay <command>`, or pass --langgraph-url.",
-            args.run_id, args.langgraph_url
+            args.langgraph_url
         ))
     })?;
     let graph_id = run.metadata["graph_id"]
         .as_str()
         .ok_or_else(|| {
             fail(format!(
-                "run {} has no graph id, so Sherlock cannot find its check.",
-                args.run_id
+                "run {run_id} has no graph id, so Sherlock cannot find its check."
             ))
         })?
         .to_string();
@@ -374,7 +413,7 @@ pub fn why(
     }
     let argv = match &args.good_run {
         Some(g) if !id_ok(g) => return Err(fail(format!("`{g}` is not a valid run id."))),
-        Some(g) if *g == args.run_id => {
+        Some(g) if *g == run_id => {
             return Err(fail(
                 "the failed run and the passing run must be different runs.",
             ));
@@ -382,15 +421,13 @@ pub fn why(
         Some(g) => project.diagnose_argv(
             &Pick {
                 graph_id,
-                failed: args.run_id.clone(),
+                failed: run_id.clone(),
                 good: g.clone(),
             },
             args.operator.as_deref(),
         ),
         // The engine picks a passing run of the same input (`--discover-good`).
-        None => {
-            project.diagnose_argv_discovering(&graph_id, &args.run_id, args.operator.as_deref())
-        }
+        None => project.diagnose_argv_discovering(&graph_id, &run_id, args.operator.as_deref()),
     }
     .map_err(fail)?;
     let mut child = Command::new(&argv[0])
@@ -416,7 +453,7 @@ pub fn why(
         return Err((code, format!("the diagnosis did not finish: {why}")));
     }
     let diagnosis = DiagnosisStore::new(&project.sherlock_dir)
-        .get(&args.run_id)
+        .get(&run_id)
         .map_err(|e| {
             fail(format!(
                 "the engine finished but its diagnosis cannot be read: {e}"
@@ -438,6 +475,49 @@ mod tests {
 
     fn s(items: &[&str]) -> Vec<String> {
         items.iter().map(|i| i.to_string()).collect()
+    }
+
+    #[test]
+    fn a_test_id_names_its_run_in_the_newest_test_session_that_ran_it() {
+        let dir = std::env::temp_dir().join(format!("sherlock-cli-tid-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tests = dir.join(".sherlock/tests");
+        std::fs::create_dir_all(&tests).unwrap();
+        let write = |name: &str, results: &str, age_s: u64| {
+            let path = tests.join(name);
+            std::fs::write(&path, format!(r#"{{"session":"s","results":[{results}]}}"#)).unwrap();
+            let when = std::time::SystemTime::now() - std::time::Duration::from_secs(age_s);
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(when)
+                .unwrap();
+        };
+        write(
+            "old.json",
+            r#"{"id":"ayesha","thread_id":"t-old","outcome":"fail"},{"id":"omar","thread_id":"t-omar","outcome":"fail"}"#,
+            60,
+        );
+        write(
+            "new.json",
+            r#"{"id":"ayesha","thread_id":"t-new","outcome":"fail"},{"id":"bilal","thread_id":"t-b","outcome":"pass"}"#,
+            0,
+        );
+        let found = |id: &str| run_of_test(&dir, id).map(|r| r.map_err(|(_, m)| m));
+        assert_eq!(found("ayesha"), Some(Ok("t-new".into())));
+        assert_eq!(
+            found("omar"),
+            Some(Ok("t-omar".into())),
+            "only the old session ran it"
+        );
+        assert!(matches!(found("bilal"), Some(Err(m)) if m.contains("passed")));
+        assert_eq!(found("t-new"), None, "a run id is not a test id");
+        assert_eq!(
+            run_of_test(&dir.join("nowhere"), "ayesha").map(|_| ()),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -39,7 +39,7 @@ with a plain-English comment). Then run `sherlock test`: ten ticks.
 agent still thinks it is the whole course, so each course costs a third of what it should. Sherlock put the old setting back
 in a replay and the plan became correct again."
 
-**If it goes wrong:** the web app can be skipped: run `sherlock why` in the terminal for the same answer. Reset with
+**If it goes wrong:** the web app can be skipped: `sherlock why ayesha-ai-databases-se` in the terminal gives the same answer. Reset with
 `python demo.py reset`.
 
 ## Story 2: nothing in our code changed (`timetable-cancelled`), about 3 minutes
@@ -72,7 +72,7 @@ transcript service."
 Sherlock would have to ask the model a question nobody ever recorded, and it never calls a model. So it stops rather than
 guess." That honesty is the point of this story.
 
-**If it goes wrong:** the result is the same wording in the terminal with `sherlock why`.
+**If it goes wrong:** the result is the same wording in the terminal with `sherlock why sana-ai-databases`.
 
 ## More stories (optional)
 
