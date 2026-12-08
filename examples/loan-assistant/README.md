@@ -44,10 +44,10 @@ You need Python 3.12 or 3.13, git, and Sherlock installed (`sherlock` and `sherl
 ```powershell
 python demo.py init C:\demo\loans      # a copy with a short git history, so the stories have commits to blame
 cd C:\demo\loans
-py -3.12 -m venv .venv
+uv venv --python 3.12 .venv
 .\.venv\Scripts\Activate.ps1
-pip install <path to sherlock>\python\sherlock     # first, so the next line does not look for it online
-pip install -e .
+uv pip install <path to sherlock>\python\sherlock     # first, so the next line does not look for it online
+uv pip install -e .
 ```
 
 **macOS (Terminal)**
