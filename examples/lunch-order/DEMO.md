@@ -38,7 +38,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** `sherlock ui`, then "Connect my app" the first time. Open Ayesha's failed test and choose **Find the cause**.
 
-**Panel sees.** One agent blamed: Delivery fee, with the setting `delivery_fee: 250` against 150 in the passing run. Say: "Sherlock put the old fee back into that one agent and replayed the run offline. Ayesha's card covered it again."
+**Panel sees.** "Delivery fee caused this. Putting back its settings fixes the answer." Click the Delivery fee box: the setting `delivery_fee` was 150 in the passing run, and the step shows the fee charged going from 150 to 250 and the total from 1,770 to 1,870. Say: "Sherlock put the old fee back into that one agent and replayed the run offline. Ayesha's card covered it again."
 
 **Fallback.** `sherlock why <run id>` in the terminal, or `python e2e.py settings`.
 
@@ -54,7 +54,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** Ayesha's failed test, **Find the cause**.
 
-**Panel sees.** Both Discount applier and Delivery fee blamed together. Say: "Sherlock put back each setting on its own and Ayesha was still refused. Only both together fix her. It proves that by replaying, not by guessing."
+**Panel sees.** "Discount applier and Delivery fee together caused this. Only putting back their settings fixes the answer." The experiments list shows three: both back (answer fixed), only the discount (still wrong), only the fee (still wrong). Say: "Sherlock put back each setting on its own and Ayesha was still refused. Only both together fix her. It proves that by replaying, not by guessing."
 
 **Fallback.** `python e2e.py joint`.
 
@@ -70,7 +70,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** Ayesha's failed test, **Find the cause**.
 
-**Panel sees.** Menu lookup, and no setting is named, because no setting changed. Say: "Sherlock swapped in what that agent answered in the good run, and everything after it came right. That is how it finds a cause in the outside world."
+**Panel sees.** "Menu lookup caused this. Putting back what it returned in the passing run fixes the answer." No setting is named, because no setting changed. It takes about 30 seconds. Say: "Sherlock swapped in what that agent answered in the good run, and everything after it came right. That is how it finds a cause in the outside world."
 
 **Fallback.** `python e2e.py outside`.
 
@@ -86,7 +86,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** Ayesha's failed test, **Find the cause**.
 
-**Panel sees.** Two alternatives: put back the Discount applier's setting, or the Delivery fee's, and Ayesha is covered again. Say: "Either one is enough to fix it. Sherlock tells you so rather than picking one."
+**Panel sees.** "Discount applier or Delivery fee caused this. Putting back either one's settings fixes the answer." Three experiments, all marked "answer fixed": both, the discount alone, the fee alone. Say: "Either one is enough to fix it. Sherlock tells you so rather than picking one."
 
 **Fallback.** `python e2e.py either`.
 
@@ -102,7 +102,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** Ayesha's failed test, **Find the cause**.
 
-**Panel sees.** Sherlock does not name one agent. It says it cannot tell, and why: restoring the receipt writer alone would send the language model a question nobody recorded, and Sherlock never calls a model to find out. Say: "A tool that always has an answer is a tool you cannot trust. This one tells you where its evidence stops."
+**Panel sees.** "Can't tell which agent caused this." Sherlock does not name one agent (about 30 seconds to get there). The banner reads "A replay needed a call that was never recorded, so one fix alone cannot be tested. Putting back Receipt writer and Order reader together fixes it." In other words: restoring the receipt writer alone would send the language model a question nobody recorded, and Sherlock never calls a model to find out. Say: "A tool that always has an answer is a tool you cannot trust. This one tells you where its evidence stops."
 
 **Fallback.** `python e2e.py cannot-tell`. Expect "abstain".
 
