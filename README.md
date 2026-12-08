@@ -14,6 +14,10 @@ make demo      # starts the demo teams and the web app, opens http://127.0.0.1:3
 No `make` (common on Windows)? Use Git Bash and run the scripts it wraps: `bash scripts/setup.sh`, then `bash scripts/demo.sh`.
 Stop with `make demo-stop` (`bash scripts/demo-stop.sh`). Not sure what is missing? `make doctor`.
 
+**Panel demo** (an example app on a laptop, any terminal, no `make` or bash needed; steps in `docs/demo-laptop.md`):
+`python scripts/panel.py setup` once, then `ui`, `stories`, `story <name>`, `why <test-id>`, `reset`, `check`
+(each is also `make panel-<command>`).
+
 ## What you will see
 
 The demo records several example agent teams with injected faults, then opens the web app. It walks through four steps:

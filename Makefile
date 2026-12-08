@@ -2,13 +2,19 @@
 SHELL := bash
 .DEFAULT_GOAL := help
 export PORT ?= 3000
+EXAMPLE ?= course-advisor
+# `python3` can be the Microsoft Store stub on Windows: use it only if it runs.
+PY ?= $(shell python3 -c "" >/dev/null 2>&1 && echo python3 || echo python)
+PANEL = $(PY) scripts/panel.py --example $(EXAMPLE)
 
-.PHONY: help setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean
+.PHONY: help setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean \
+	panel-setup panel-ui panel-stories panel-story panel-why panel-reset panel-check
 
 help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Options: PORT=3100 make demo   (web app port, default 3000)   OPEN=0 make demo   (do not open a browser)"
+	@echo "           EXAMPLE=refund-assistant make panel-setup   (panel demo example, default course-advisor)"
 
 setup: ## Check tools, install dependencies, build the UI and the sherlock binary (run once)
 	@bash scripts/setup.sh
@@ -45,3 +51,24 @@ serve: ## Dev server against your own `langgraph dev` on :2024 (port $(PORT))
 
 clean: demo-stop ## Stop the demo and delete .sherlock-demo/
 	rm -rf .sherlock-demo
+
+panel-setup: ## Panel demo, once: install, make ~/sherlock-demo/<example>, record and accept good runs
+	@$(PANEL) setup
+
+panel-ui: ## Panel demo: the web app on the demo project
+	@$(PANEL) ui
+
+panel-stories: ## Panel demo: the stories, and which test to open for each
+	@$(PANEL) stories
+
+panel-story: ## Panel demo: reset, plant a story's bug, run the tests: make panel-story STORY=fees-v2-4
+	@$(PANEL) story $(STORY)
+
+panel-why: ## Panel demo: diagnose a failed test in the terminal: make panel-why TEST=ayesha-ai-databases-se
+	@$(PANEL) why $(TEST)
+
+panel-reset: ## Panel demo: back to the last good commit
+	@$(PANEL) reset
+
+panel-check: ## Panel demo: play every story in a throwaway folder and check the answers (a few minutes)
+	@$(PANEL) check

@@ -24,12 +24,13 @@ make demo        # demo teams + web app on http://127.0.0.1:3000
 make test-fast   # unit tests, lint, build, clippy, fmt (no evaluation, no live server)
 make test        # full gate (adds the ~5 minute evaluation); = ./scripts/test.sh
 make doctor      # missing tools, versions, ports, with fixes
+make panel-setup # panel demo: example app in ~/sherlock-demo; then panel-ui, panel-story STORY=.., panel-why TEST=.., panel-reset, panel-check
 ```
 
 The user-facing command is `sherlock` (`cargo run -p cli -- <command>`): `rec <cmd>`, `test`, `why <run-id or test-id>`, `check`, `ui`, `list`, `show <id>`.
 `rec`, `test`, `why` and `check` run `sherlock-rec` (flag `--sherlock-rec`, env `SHERLOCK_REC`, then `PATH`). `serve`, `diagnoses` and `ingest` still work but are hidden from `--help`.
 
-No `make`: run `bash scripts/<name>.sh`. Per language:
+No `make`: run `bash scripts/<name>.sh` (panel demo: `python scripts/panel.py <command>`). Per language:
 `cd python/sherlock && uv run pytest -q` · `cd eval/harness && uv run pytest -q` ·
 `cargo test -p app-core|api|cli` · `cargo clippy --all-targets -- -D warnings` · `cargo fmt --check` · `cd ui && npm run lint && npm run build`.
 `cd ui && npm run dev` proxies `/api` to `127.0.0.1:3000`. Start `sherlock serve` first. A production page still needs `npm run build` before `sherlock serve`.
