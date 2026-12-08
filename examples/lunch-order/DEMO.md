@@ -42,7 +42,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Fallback.** `sherlock why <run id>` in the terminal, or `python e2e.py settings`.
 
-**Reset.** `python demo.py reset`
+**Reset.** `python demo.py reset`, then `sherlock test` (10 pass) so the next story compares with a clean passing run.
 
 ## Story 2: the promotion ended, two settings (joint)
 
@@ -58,7 +58,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Fallback.** `python e2e.py joint`.
 
-**Reset.** `python demo.py reset`
+**Reset.** `python demo.py reset`, then `sherlock test` (10 pass) so the next story compares with a clean passing run.
 
 ## Story 3: the world outside changed (outside)
 
@@ -74,7 +74,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Fallback.** `python e2e.py outside`.
 
-**Reset.** `python demo.py reset`
+**Reset.** `python demo.py reset`, then `sherlock test` (10 pass) so the next story compares with a clean passing run.
 
 ## Story 4: either one is enough (either)
 
@@ -90,7 +90,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Fallback.** `python e2e.py either`.
 
-**Reset.** `python demo.py reset`
+**Reset.** `python demo.py reset`, then `sherlock test` (10 pass) so the next story compares with a clean passing run.
 
 ## Story 5: the honest "I cannot tell" (cannot-tell)
 
@@ -106,7 +106,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Fallback.** `python e2e.py cannot-tell`. Expect "abstain".
 
-**Reset.** `python demo.py reset`
+**Reset.** `python demo.py reset`, then `sherlock test` (10 pass) so the next story compares with a clean passing run.
 
 ## If something goes wrong on stage
 
