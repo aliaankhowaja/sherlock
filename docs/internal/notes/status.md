@@ -5,7 +5,9 @@
 > **This is the live progress tracker.** Read it before starting work; update it before you stop.
 > Scope is set by [`spec.md`](spec.md), which governs. The status columns inside the spec are a 12 October snapshot — **live status lives here only.** Session rules (model, commits) are in [`../../../AGENTS.md`](../../../AGENTS.md).
 
-**Last updated:** 2026-12-06 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`; UX rebuild on `ux-redesign`; replay corpus on `replay-corpus`
+**Last updated:** 2026-12-09 · **Current phase:** 6 complete; G1 Laya is on `main` at `6a9f476`, optional and off (confirmed on real traces 2026-11-10) · **Branch:** `main`; UX rebuild on `ux-redesign`; replay corpus on `replay-corpus`
+
+Panel commands (branch `feat/panel-commands`, 2026-12-09): `scripts/panel.py` (`make panel-*`) runs the laptop demo in one command per step: `setup`, `ui`, `stories`, `story <name>`, `why <test-id>`, `reset`, `check`. `sherlock why` takes a test id and diagnoses that test's newest run. `docs/demo-laptop.md` step 5 rewritten (it pointed at deleted example scripts). Run end to end on a Windows laptop (GNU Rust + MSYS2 gcc): setup, story `fees-v2-4`, why, reset, and `check` (6 of 6 stories). Known: `why` can print the same trial line several times (seen 3x after several test runs; the diagnosis holds one trial); `cargo clippy --all-targets` fails on Windows in `crates/api` tests (imports used only by `#[cfg(unix)]` tests), not in CI.
 
 Demo engine (branch `feat/demo-engine`, 2026-12-07): laptop-only demo path. `context_file:` in `sherlock.yaml` (run settings sent on every test run); `--operator auto` (context, then output when no setting differs; artifact `operator_used`); `sherlock ui` / `why` / `test` start the app themselves (replay mode on a free port, recording server for `test`) through `app_core::appproc` (process group, Ctrl-C or CTRL_BREAK, taskkill tree). Windows code is compiled by CI only; nothing of it has run on a real Windows machine yet.
 
