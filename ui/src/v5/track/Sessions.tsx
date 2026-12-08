@@ -1,4 +1,5 @@
 import { useJson, when, type Change, type RunRow, type SessionDetail, type SessionRow } from '../lib/api'
+import { shortSha } from '../lib/format'
 import { runPath, sessionPath } from '../lib/route'
 import { useTeam } from '../lib/team'
 import { Icon, StatusIcon } from '../shell/Icon'
@@ -27,13 +28,14 @@ export function SessionsScreen() {
             ) : (
               <div className="card flush">
                 <table className="dt">
-                  <colgroup><col style={{ width: 200 }} /><col /><col style={{ width: 210 }} /><col style={{ width: 170 }} /><col style={{ width: 80 }} /><col style={{ width: 40 }} /></colgroup>
-                  <thead><tr><th>When</th><th>Command</th><th>Result</th><th>Compared with previous</th><th className="r">Took</th><th /></tr></thead>
+                  <colgroup><col style={{ width: 200 }} /><col /><col style={{ width: 90 }} /><col style={{ width: 210 }} /><col style={{ width: 170 }} /><col style={{ width: 80 }} /><col style={{ width: 40 }} /></colgroup>
+                  <thead><tr><th>When</th><th>Command</th><th>Commit</th><th>Result</th><th>Compared with previous</th><th className="r">Took</th><th /></tr></thead>
                   <tbody>
                     {data.map((s) => (
                       <tr key={s.id} {...rowGo(sessionPath(s.id))}>
                         <td><Link to={sessionPath(s.id)} className="mono">{when(s.started_at)}</Link></td>
                         <td><code className="mono cmd">sherlock {s.command}</code></td>
+                        <td className="mono dim" title={s.git_sha ?? 'Not run inside a git checkout'}>{shortSha(s.git_sha)}</td>
                         <td><Result s={s} /></td>
                         <td><Delta broke={s.broke} fixed={s.fixed} /></td>
                         <td className="r mono dim">{took(s.started_at, s.finished_at)}</td>
@@ -141,7 +143,7 @@ export function SessionScreen({ id }: { id: string }) {
       <div className="page session">
         <Head
           title={s ? `Session of ${when(s.started_at)}` : 'Session'}
-          purpose={s ? <><code className="mono">sherlock {s.command}</code> · {took(s.started_at, s.finished_at)} · {s.runs} runs. What broke and what got fixed compared with the session before.</> : ''}
+          purpose={s ? <><code className="mono">sherlock {s.command}</code> · {s.git_sha ? <>commit <code className="mono">{shortSha(s.git_sha)}</code> · </> : null}{took(s.started_at, s.finished_at)} · {s.runs} runs. What broke and what got fixed compared with the session before.</> : ''}
           right={<>{nav(older, 'Previous session', 'chevL')}{nav(newer, 'Next session', 'chevR')}</>}
         />
         <div className="page-b">

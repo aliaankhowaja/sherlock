@@ -20,3 +20,8 @@ export function humanize(id: string): string {
   const s = id.replace(/[_-]+/g, ' ').trim()
   return s ? s[0].toUpperCase() + s.slice(1) : id
 }
+
+/** A git commit as the usual 7 characters; "–" when the session did not run inside a git checkout. */
+export function shortSha(sha: string | null | undefined): string {
+  return sha ? sha.slice(0, 7) : '–'
+}
