@@ -83,6 +83,22 @@ Ports 7501 and 7502.
 | `either` | two settings that only fail together | `discount_applier` or `delivery_fee` |
 | `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
 
+### `clinic-booking/`: an 11-agent clinic appointment assistant (branches, side-by-side lanes, a review step)
+
+A patient writes to a clinic in plain words; the team works out the department (children, general or skin), finds the
+earliest slot, asks the insurer what it pays, adds tax, reviews the draft and answers "BOOKED: Dr ..., day time, you
+pay PKR n" or "NO SLOT THIS WEEK". It only books; it gives no medical advice. Ports 7701, 7702 and 7703.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: insurers pay at most 75%, not 80% | `insurance_checker` |
+| `joint` | two settings at once: a smaller children's discount and a higher tax | `children_desk` + `fee_calculator` |
+| `either` | two settings that only fail together | `children_desk` or `fee_calculator` |
+| `outside` | an outside service answers differently: the insurer now returns a fraction, not a percent | `insurance_checker` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+| `far-downstream` | the cause is the second agent (the urgent rule), the symptom shows only in the last step | `triage_router` |
+| `one-branch` | a fault on one branch: the skin doctors' days moved | `skin_desk` (only skin patients fail) |
+
 ### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
 
 A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out
