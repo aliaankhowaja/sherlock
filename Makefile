@@ -2,19 +2,19 @@
 SHELL := bash
 .DEFAULT_GOAL := help
 export PORT ?= 3000
-EXAMPLE ?= course-advisor
+EXAMPLE ?= exam-grader
 # `python3` can be the Microsoft Store stub on Windows: use it only if it runs.
 PY ?= $(shell python3 -c "" >/dev/null 2>&1 && echo python3 || echo python)
 PANEL = $(PY) scripts/panel.py --example $(EXAMPLE)
 
 .PHONY: help setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean \
-	panel-setup panel-ui panel-stories panel-story panel-why panel-reset panel-check
+	prep ui stories story why reset check
 
 help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Options: PORT=3100 make demo   (web app port, default 3000)   OPEN=0 make demo   (do not open a browser)"
-	@echo "           EXAMPLE=refund-assistant make panel-setup   (panel demo example, default course-advisor)"
+	@echo "           EXAMPLE=course-advisor make prep   (demo example for prep/ui/story/..., default exam-grader)"
 
 setup: ## Check tools, install dependencies, build the UI and the sherlock binary (run once)
 	@bash scripts/setup.sh
@@ -52,23 +52,23 @@ serve: ## Dev server against your own `langgraph dev` on :2024 (port $(PORT))
 clean: demo-stop ## Stop the demo and delete .sherlock-demo/
 	rm -rf .sherlock-demo
 
-panel-setup: ## Panel demo, once: install, make ~/sherlock-demo/<example>, record and accept good runs
-	@$(PANEL) setup
+prep: ## Demo, once: build Sherlock and get the demo app ready (a few minutes)
+	@$(PANEL) prep
 
-panel-ui: ## Panel demo: the web app on the demo project
+ui: ## Demo: open the web app (leave it running)
 	@$(PANEL) ui
 
-panel-stories: ## Panel demo: the stories, and which test to open for each
+stories: ## Demo: list the stories
 	@$(PANEL) stories
 
-panel-story: ## Panel demo: reset, test, plant a story's bug, test again: make panel-story STORY=fees-v2-4
-	@$(PANEL) story $(STORY)
+story: ## Demo: play a story: make story S=strict-grader
+	@$(PANEL) story $(S)
 
-panel-why: ## Panel demo: diagnose a failed test in the terminal: make panel-why TEST=ayesha-ai-databases-se
-	@$(PANEL) why $(TEST)
+why: ## Demo: explain a failed test in the terminal: make why T=eli-no-examples
+	@$(PANEL) why $(T)
 
-panel-reset: ## Panel demo: back to the last good commit
+reset: ## Demo: back to the good version
 	@$(PANEL) reset
 
-panel-check: ## Panel demo: play every story in a throwaway folder and check the answers (a few minutes)
+check: ## Demo: play every story and check Sherlock's answers (close `make ui` first)
 	@$(PANEL) check

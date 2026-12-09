@@ -14,9 +14,29 @@ make demo      # starts the demo teams and the web app, opens http://127.0.0.1:3
 No `make` (common on Windows)? Use Git Bash and run the scripts it wraps: `bash scripts/setup.sh`, then `bash scripts/demo.sh`.
 Stop with `make demo-stop` (`bash scripts/demo-stop.sh`). Not sure what is missing? `make doctor`.
 
-**Panel demo** (an example app on a laptop, any terminal, no `make` or bash needed; steps in `docs/demo-laptop.md`):
-`python scripts/panel.py setup` once, then `ui`, `stories`, `story <name>`, `why <test-id>`, `reset`, `check`
-(each is also `make panel-<command>`).
+## Run the demo
+
+The exam-grader example on your laptop: an 11-agent team that marks programming exams. From this folder:
+
+```sh
+make prep                    # once: builds Sherlock and the demo app, records its good runs (a few minutes)
+make ui                      # terminal 1: the web app on http://127.0.0.1:3000 (leave it open)
+make story S=strict-grader   # terminal 2: plants a bug and runs the tests; some fail
+```
+
+In the browser, open the failed test `eli-no-examples` and choose **Find the cause**: Sherlock names `answer_grader`.
+
+| Command | What it does |
+|---|---|
+| `make stories` | every story, the test to open, and what Sherlock should say |
+| `make story S=<name>` | play another story (it resets first) |
+| `make why T=<test-id>` | the same answer in the terminal |
+| `make reset` | back to the good version |
+| `make check` | play every story and check Sherlock's answers (close `make ui` first) |
+
+Another example: `EXAMPLE=loan-assistant make prep` (and the same `EXAMPLE=` on each command). No `make`:
+`python scripts/panel.py <command>` (`story strict-grader`, `why eli-no-examples`). What to say: `examples/exam-grader/DEMO.md`.
+Setup help: `docs/demo-laptop.md`.
 
 ## What you will see
 

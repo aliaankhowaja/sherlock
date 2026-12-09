@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The panel demo, one command per step (Windows, macOS, Linux; standard library only).
 
-    python scripts/panel.py setup                          # once: install Sherlock, make the demo project, record and accept good runs
+    python scripts/panel.py prep                           # once: install Sherlock, make the demo project, record and accept good runs
     python scripts/panel.py ui                             # the web app on the demo project (Ctrl-C stops it)
     python scripts/panel.py stories                        # the stories you can play, and which test to open for each
-    python scripts/panel.py story fees-v2-4                # back to good, run the tests, plant that story's bug, run them again
-    python scripts/panel.py why ayesha-ai-databases-se     # the diagnosis of a failed test, in the terminal
+    python scripts/panel.py story strict-grader            # back to good, run the tests, plant that story's bug, run them again
+    python scripts/panel.py why eli-no-examples            # the diagnosis of a failed test, in the terminal
     python scripts/panel.py reset                          # back to the last good commit
     python scripts/panel.py check                          # play every story in a throwaway folder and check what Sherlock names
 
---example NAME picks another folder of examples/ (default course-advisor). The demo project is ~/sherlock-demo/NAME.
+--example NAME picks another folder of examples/ (default exam-grader). The demo project is ~/sherlock-demo/NAME.
 Do not run `check` while `ui` is open: both start the example's stand-in services on the same ports.
 """
 
@@ -40,7 +40,7 @@ def run(cmd, cwd, env=None, ok=(0,)):
     try:
         code = subprocess.run([program, *map(str, cmd[1:])], cwd=cwd, env=env).returncode
     except OSError as e:
-        sys.exit(f"ERROR: could not run {cmd[0]}: {e}. Run `python scripts/panel.py setup` first.")
+        sys.exit(f"ERROR: could not run {cmd[0]}: {e}. Run `make prep` first.")
     if code not in ok:
         sys.exit(code)
     return code
@@ -76,31 +76,31 @@ def setup(example, project, venv):
     if run(["sherlock", "test"], cwd=project, env=env, ok=(0, 100)):
         sys.exit("\nSome tests fail on the good commit, so their answers were not accepted. Look at the crosses above.")
     run(["sherlock", "accept"], cwd=project, env=env)
-    say(f"\nReady: {project}\nNext: python scripts/panel.py ui   (and in another terminal: python scripts/panel.py story <name>)")
+    say(f"\nReady: {project}\nNext: make ui   (then in another terminal: make story S=<name>)")
 
 
 def main():
     examples = sorted(p.parent.name for p in (ROOT / "examples").glob("*/demo.py"))
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--example", default="course-advisor", choices=examples)
-    parser.add_argument("command", choices=["setup", "ui", "stories", "story", "why", "reset", "check"])
+    parser.add_argument("--example", default="exam-grader", choices=examples)
+    parser.add_argument("command", choices=["prep", "ui", "stories", "story", "why", "reset", "check"])
     parser.add_argument("args", nargs=argparse.REMAINDER, help="passed on (story: its name; why: a test id)")
     a = parser.parse_args()
 
     example = ROOT / "examples" / a.example
     project = HOME / "sherlock-demo" / a.example
     venv = project / ".venv"
-    if a.command == "setup":
+    if a.command == "prep":
         return setup(example, project, venv)
     if a.command == "check":
         e2e = HOME / "sherlock-demo" / f".{a.example}-e2e"
         make_venv(e2e, example, ROOT / "python" / "sherlock")
         return run([python_of(e2e), "e2e.py", *a.args], cwd=example, env=venv_env(e2e))
     if not python_of(venv).exists():
-        sys.exit(f"No demo project at {project} yet. Run: python scripts/panel.py setup")
+        sys.exit(f"No demo project at {project} yet. Run: make prep")
     if a.command in ("story", "why") and len(a.args) < 1:
-        sys.exit(f"Which one? python scripts/panel.py {a.command} <{'name' if a.command == 'story' else 'test-id'}>"
-                 "   (python scripts/panel.py stories lists them)")
+        sys.exit("Which story? make story S=<name>   (`make stories` lists them)" if a.command == "story"
+                 else "Which test? make why T=<test-id>   (a failed test from the last run)")
     env = venv_env(venv)
     py = python_of(venv)
     if a.command == "ui":

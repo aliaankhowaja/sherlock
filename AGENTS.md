@@ -24,7 +24,7 @@ make demo        # demo teams + web app on http://127.0.0.1:3000
 make test-fast   # unit tests, lint, build, clippy, fmt (no evaluation, no live server)
 make test        # full gate (adds the ~5 minute evaluation); = ./scripts/test.sh
 make doctor      # missing tools, versions, ports, with fixes
-make panel-setup # panel demo: example app in ~/sherlock-demo; then panel-ui, panel-story STORY=.., panel-why TEST=.., panel-reset, panel-check
+make prep        # demo app (exam-grader in ~/sherlock-demo): then make ui, make story S=.., make why T=.., make reset, make check
 ```
 
 The user-facing command is `sherlock` (`cargo run -p cli -- <command>`): `rec <cmd>`, `test`, `why <run-id or test-id>`, `check`, `ui`, `list`, `show <id>`.
