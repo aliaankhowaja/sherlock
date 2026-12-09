@@ -29,6 +29,8 @@ These are not test fixtures. The fault-injected teams used by the evaluation liv
 
 ## Examples
 
+Run any of them from the repo folder: `make example NAME=<name>` (Windows: `python scripts/example.py <name>`); then `make break NAME=<name> STORY=<story>` and `make reset NAME=<name>`. See `docs/demo-guide.md`.
+
 ### `course-advisor/`: a 14-agent course registration advisor
 
 A student asks for courses in plain words; the team returns a registration plan with sections, credit limit, fees and
