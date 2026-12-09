@@ -6,6 +6,27 @@ Facts in this guide come from the repo (`README.md`, `AGENTS.md`, `docs/demo-lap
 
 `<SHERLOCK>` below means the folder where you cloned the Sherlock repo.
 
+## Quick start (two commands)
+
+From the Sherlock repo folder:
+
+```sh
+make install                          # once per laptop: web app, sherlock binary, engine, PATH (Windows: python scripts/install.py)
+make example NAME=lunch-order         # sets the example up once, then opens it in Sherlock (Windows: python scripts/example.py lunch-order)
+```
+
+`make example` makes the project in `~/sherlock-examples/<name>`, gives it its own venv with the engine and the app (so an
+old `sherlock-rec` on PATH cannot win), records the tests once and keeps those answers, then runs `sherlock ui` with the
+app started and connected. Without `NAME` it lists the examples. During the demo, in a second terminal:
+
+```sh
+make break NAME=lunch-order STORY=settings    # plant a story's break and run the tests (some fail)
+make reset NAME=lunch-order                   # undo it and run the tests again (all pass), before the next story
+```
+
+Windows: `python scripts/example.py lunch-order break settings` and `python scripts/example.py lunch-order reset`.
+The sections below explain the same steps by hand.
+
 ## 1. Install and setup
 
 ### 1.1 Tools (once)

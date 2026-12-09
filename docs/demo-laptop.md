@@ -2,7 +2,7 @@
 
 The whole demo runs on the presenter's laptop, in VS Code. No VM, no cloud, no account, no API key: the example apps use a small local stand-in for the language model.
 
-CI runs steps 3 and 4 on Windows, macOS and Linux for every pull request (workflow `laptop`). Step 5 (`make prep`, `scripts/panel.py`) is not run in CI.
+CI runs steps 3 and 4 on Windows, macOS and Linux for every pull request (workflow `laptop`). Step 5 (`make example`, `scripts/example.py`) is not run in CI.
 
 ## 1. Install these once
 
@@ -44,29 +44,22 @@ Every line should say `ok`. `note langgraph.json` is fine here: it only means th
 
 ## 5. Run the demo
 
-From the repository folder. Once:
+From the repository folder, in two terminals:
 
 ```
-make prep                 # builds Sherlock, makes the demo app in ~/sherlock-demo/exam-grader, records its good runs
-```
-
-On the day, two terminals:
-
-```
-make ui                   # terminal 1: the web app on http://127.0.0.1:3000; leave it open
-make story S=strict-grader   # terminal 2: plants the story's bug and runs the tests; some fail
+make example                     # terminal 1: sets up ~/sherlock-examples/exam-grader once, then opens the web app
+make break STORY=strict-grader   # terminal 2: plants the story's bug and runs the tests; some fail
 ```
 
 In the browser: open the failed test `eli-no-examples`, "Find the cause". Sherlock should name `answer_grader`.
-`make stories` lists every story, `make why T=eli-no-examples` gives the same answer in the terminal, `make reset` goes back
-to the good version. `examples/exam-grader/DEMO.md` says what to tell the panel.
-No `make`: `python scripts/panel.py prep` (and `ui`, `stories`, `story strict-grader`, `why eli-no-examples`, `reset`, `check`).
-Another example: `EXAMPLE=course-advisor make prep` (or `--example course-advisor` before the command).
+`make stories` lists every story, `make why T=eli-no-examples` gives the same answer in the terminal, and `make reset`
+undoes the break and runs the tests again (run it before the next story). `examples/exam-grader/DEMO.md` says what to tell
+the panel. No `make`: `python scripts/example.py exam-grader` (then `break strict-grader`, `why eli-no-examples`, `reset`).
+Another example: add `NAME=lunch-order` to each command.
 
 ## Night before the panel
 
 - [ ] On the demo laptop, not another machine: `git pull`, then `python scripts/install.py`, then `sherlock doctor`: all `ok`.
-- [ ] `make check`: every story names the expected agent(s). Close the web app first (same ports).
 - [ ] Run the whole story once, start to finish (step 5), on the laptop, on the venue's kind of network or none. It needs no network once installed.
 - [ ] Turn Wi-Fi off and run it again. It must still work.
 - [ ] Charger plugged in, power mode "best performance", notifications off, VS Code zoom large (Ctrl/Cmd and +).
@@ -83,8 +76,8 @@ Another example: `EXAMPLE=course-advisor make prep` (or `--example course-adviso
 | `sherlock doctor` says FAIL web app | Run `python scripts/install.py` again; do not build with plain `cargo build` before `npm run build`. |
 | Windows: linker error `link.exe not found` | Install Visual Studio Build Tools with "Desktop development with C++", or run `rustup default stable-x86_64-pc-windows-gnu` with MSYS2 gcc on PATH. |
 | Windows: `cannot overwrite sherlock.exe` | A Sherlock is still running. Close it (Ctrl-C), run the installer again. |
-| Windows: `make` or `bash` is not recognised | Use `python scripts/panel.py ...` (step 5): it needs neither. |
-| Port already in use | `python scripts/panel.py ui --port 3300`, or close the program using it. |
-| Web app shows no runs | `make prep`, then `make story S=strict-grader`. |
+| Windows: `make` or `bash` is not recognised | Use `python scripts/example.py ...` (step 5): it needs neither. |
+| Port already in use | `make example PORT=3300`, or close the program using it. |
+| Web app shows no runs | `make example`, then `make break STORY=strict-grader`. |
 | `uv` not installed and you cannot install it | `python scripts/install.py --pip` (installs the engine into `~/.sherlock/venv`). |
 | Anything else | `sherlock doctor` and `bash scripts/doctor.sh` print what is wrong and how to fix it. |
