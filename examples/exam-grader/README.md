@@ -44,9 +44,9 @@ of the Sherlock repository; afterwards `sherlock --help` works in a new terminal
 ```powershell
 python demo.py init $HOME\sherlock-demo\exam-grader       # a git project with a believable history
 cd $HOME\sherlock-demo\exam-grader
-py -3.12 -m venv .venv
+uv venv --python 3.12 .venv
 .venv\Scripts\Activate.ps1                                 # if blocked: Set-ExecutionPolicy -Scope Process RemoteSigned
-pip install -e .
+uv pip install -e .
 code .                                                     # open it in VS Code; use its terminal from here on
 ```
 

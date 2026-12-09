@@ -14,6 +14,28 @@ make demo      # starts the demo teams and the web app, opens http://127.0.0.1:3
 No `make` (common on Windows)? Use Git Bash and run the scripts it wraps: `bash scripts/setup.sh`, then `bash scripts/demo.sh`.
 Stop with `make demo-stop` (`bash scripts/demo-stop.sh`). Not sure what is missing? `make doctor`.
 
+## Run the demo
+
+The exam-grader example on your laptop: an 11-agent team that marks programming exams. From this folder:
+
+```sh
+make install                     # once: builds Sherlock (a few minutes the first time)
+make example                     # terminal 1: sets up the demo app once, then opens the web app (leave it open)
+make break STORY=strict-grader   # terminal 2: plants a bug and runs the tests; some fail
+```
+
+In the browser, open the failed test `eli-no-examples` and choose **Find the cause**: Sherlock names `answer_grader`.
+
+| Command | What it does |
+|---|---|
+| `make stories` | every story, the test to open, and what Sherlock should say |
+| `make why T=<test-id>` | the same answer in the terminal |
+| `make reset` | undo the break and run the tests again (do this before the next story) |
+
+Another example: add `NAME=lunch-order` to each command (`python scripts/example.py` lists them). No `make`:
+`python scripts/example.py exam-grader` (then `break strict-grader`, `why eli-no-examples`, `reset`, `stories`).
+What to say: `examples/exam-grader/DEMO.md`. Setup help: `docs/demo-laptop.md`.
+
 ## What you will see
 
 The demo records several example agent teams with injected faults, then opens the web app. It walks through four steps:
@@ -30,7 +52,7 @@ One command, `sherlock`:
 ```sh
 sherlock rec python app.py        # record any command (add --replay to serve it from the recording)
 sherlock test                     # record pytest
-sherlock why <run-id>             # which agents broke this run? (--good-run ID, --project DIR, --json)
+sherlock why <run-id>             # which agents broke this run? A test id works too (--good-run ID, --project DIR, --json)
 sherlock check -c sherlock.yaml   # score an output against your check
 sherlock ui                       # the web app
 sherlock list                     # diagnoses so far; `sherlock show <id>` for one

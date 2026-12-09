@@ -2,7 +2,7 @@
 
 The whole demo runs on the presenter's laptop, in VS Code. No VM, no cloud, no account, no API key: the example apps use a small local stand-in for the language model.
 
-CI runs steps 3 and 4 on Windows, macOS and Linux for every pull request (workflow `laptop`). Step 5 on Windows needs Git Bash, because the example scripts are bash scripts; that part is not tested in CI.
+CI runs steps 3 and 4 on Windows, macOS and Linux for every pull request (workflow `laptop`). Step 5 (`make example`, `scripts/example.py`) is not run in CI.
 
 ## 1. Install these once
 
@@ -42,31 +42,20 @@ sherlock doctor
 
 Every line should say `ok`. `note langgraph.json` is fine here: it only means this folder is not an app.
 
-## 5. Open an example in VS Code
+## 5. Run the demo
 
-Windows: use Git Bash as the VS Code terminal (Terminal menu, New Terminal, the arrow next to `+`, Git Bash). macOS: the normal terminal.
-
-```
-code examples/course-advisor
-```
-
-In the VS Code terminal, inside that folder:
+From the repository folder, in two terminals:
 
 ```
-uv venv --python 3.12 .venv
+make example                     # terminal 1: sets up ~/sherlock-examples/exam-grader once, then opens the web app
+make break STORY=strict-grader   # terminal 2: plants the story's bug and runs the tests; some fail
 ```
 
-Windows (Git Bash): `source .venv/Scripts/activate`  ·  macOS: `source .venv/bin/activate`
-
-```
-uv pip install ../../python/sherlock -e .
-sherlock doctor                      # now also says: found langgraph.json
-bash scripts/record-good.sh          # records ten good runs (all pass)
-bash scripts/break-it.sh fee         # plants a bug, runs the same tests: some fail
-bash scripts/ui.sh                   # web app on http://127.0.0.1:3200
-```
-
-In the browser: "Connect my app", open a failed test, "Find the cause". Sherlock should name `fee_calculator`. `examples/course-advisor/README.md` has the other six bugs and what Sherlock should say for each. Stop with Ctrl-C.
+In the browser: open the failed test `eli-no-examples`, "Find the cause". Sherlock should name `answer_grader`.
+`make stories` lists every story, `make why T=eli-no-examples` gives the same answer in the terminal, and `make reset`
+undoes the break and runs the tests again (run it before the next story). `examples/exam-grader/DEMO.md` says what to tell
+the panel. No `make`: `python scripts/example.py exam-grader` (then `break strict-grader`, `why eli-no-examples`, `reset`).
+Another example: add `NAME=lunch-order` to each command.
 
 ## Night before the panel
 
@@ -74,7 +63,7 @@ In the browser: "Connect my app", open a failed test, "Find the cause". Sherlock
 - [ ] Run the whole story once, start to finish (step 5), on the laptop, on the venue's kind of network or none. It needs no network once installed.
 - [ ] Turn Wi-Fi off and run it again. It must still work.
 - [ ] Charger plugged in, power mode "best performance", notifications off, VS Code zoom large (Ctrl/Cmd and +).
-- [ ] The three ports are free: 3200, 3201, 3211, 3212 (close other servers).
+- [ ] These ports are free: 3000 (web app), 7101 and 7102 (the example's stand-ins). Close other servers.
 - [ ] Keep a screen recording of a working run as a backup.
 - [ ] Do not update Windows, Python, Node or Rust the night before.
 
@@ -87,8 +76,8 @@ In the browser: "Connect my app", open a failed test, "Find the cause". Sherlock
 | `sherlock doctor` says FAIL web app | Run `python scripts/install.py` again; do not build with plain `cargo build` before `npm run build`. |
 | Windows: linker error `link.exe not found` | Install Visual Studio Build Tools with "Desktop development with C++", or run `rustup default stable-x86_64-pc-windows-gnu` with MSYS2 gcc on PATH. |
 | Windows: `cannot overwrite sherlock.exe` | A Sherlock is still running. Close it (Ctrl-C), run the installer again. |
-| Windows: `bash` is not recognised | Use the Git Bash terminal (step 5). |
-| Port already in use | `SHERLOCK_PORT=3300 bash scripts/ui.sh`, or close the program using it. |
-| Web app shows no runs | Run `bash scripts/record-good.sh`, then `bash scripts/break-it.sh fee`, in the example folder. |
+| Windows: `make` or `bash` is not recognised | Use `python scripts/example.py ...` (step 5): it needs neither. |
+| Port already in use | `make example PORT=3300`, or close the program using it. |
+| Web app shows no runs | `make example`, then `make break STORY=strict-grader`. |
 | `uv` not installed and you cannot install it | `python scripts/install.py --pip` (installs the engine into `~/.sherlock/venv`). |
 | Anything else | `sherlock doctor` and `bash scripts/doctor.sh` print what is wrong and how to fix it. |

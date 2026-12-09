@@ -5,10 +5,12 @@
     python scripts/example.py <name>                  set it up once (project, venv, passing tests), then open the web app
     python scripts/example.py <name> break <story>    plant a story's break and run the tests (they fail)
     python scripts/example.py <name> reset            undo the break and run the tests (they pass again)
+    python scripts/example.py <name> why <test-id>    explain a failed test in the terminal (same answer as the web app)
     python scripts/example.py <name> stories          list the stories
 
 Options: --port N (web app, default 3000), --no-open, --dir FOLDER (default ~/sherlock-examples/<name>).
-`make example NAME=<name>`, `make break NAME=<name> STORY=<story>` and `make reset NAME=<name>` wrap this.
+`make example`, `make break STORY=<story>`, `make why T=<test-id>`, `make stories` and `make reset` wrap this
+(default NAME=exam-grader).
 The project gets its own venv with the engine and the app installed, and that venv goes first on PATH for every
 command here, so an older `sherlock-rec` elsewhere on PATH never wins.
 """
@@ -111,7 +113,7 @@ def main(argv: list[str]) -> None:
     env, sherlock = venv_env(project), sherlock_binary()
     if verb == "start":
         say(f"\n== Sherlock for {name}: http://127.0.0.1:{opts['--port']}   (Ctrl-C stops it and the app)")
-        say(f"   In another terminal:  make break NAME={name} STORY=<story>   |   make reset NAME={name}")
+        say(f"   In another terminal:  make break NAME={name} STORY=<story>   |   make why NAME={name} T=<test-id>   |   make reset NAME={name}")
         cmd = [sherlock, "ui", "--port", opts["--port"], *(["--no-open"] if no_open else [])]
         try:
             sys.exit(subprocess.call([str(c) for c in cmd], cwd=project, env=env))
@@ -125,8 +127,10 @@ def main(argv: list[str]) -> None:
     elif verb == "reset":
         must([sys.executable, "demo.py", "reset"], project, env)
         must([sherlock, "test"], project, env)  # a fresh passing run, so the next story compares with the good settings
+    elif verb == "why" and len(args) > 2:
+        sys.exit(run([sherlock, "why", args[2]], project, env))
     else:
-        sys.exit("Usage: python scripts/example.py <name> [start | stories | break <story> | reset]")
+        sys.exit("Usage: python scripts/example.py <name> [start | stories | break <story> | why <test-id> | reset]")
 
 
 if __name__ == "__main__":

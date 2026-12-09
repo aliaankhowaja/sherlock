@@ -2,26 +2,36 @@
 SHELL := bash
 .DEFAULT_GOAL := help
 export PORT ?= 3000
+NAME ?= exam-grader
+# `python3` can be the Microsoft Store stub on Windows: use it only if it runs.
+PY ?= $(shell python3 -c "" >/dev/null 2>&1 && echo python3 || echo python)
 
-.PHONY: help install example break reset setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean
+.PHONY: help install example break why stories reset setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean
 
 help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Options: PORT=3100 make demo   (web app port, default 3000)   OPEN=0 make demo   (do not open a browser)"
-	@echo "  Examples: make example NAME=lunch-order   then, in another terminal: make break NAME=lunch-order STORY=settings / make reset NAME=lunch-order"
+	@echo "  Examples: make example   then, in another terminal: make break STORY=strict-grader / make why T=eli-no-examples / make reset"
+	@echo "            Default example: exam-grader. Another: add NAME=lunch-order to each command. List them: python scripts/example.py"
 
 install: ## Install Sherlock on this machine (web app, sherlock binary, engine, PATH); safe to run again
-	@python3 scripts/install.py
+	@$(PY) scripts/install.py
 
-example: ## Set up an example app once and open it in Sherlock: make example NAME=lunch-order (no NAME: list them)
-	@python3 scripts/example.py $(NAME) --port $(PORT) $(if $(filter 0,$(OPEN)),--no-open,)
+example: ## Set up the example app once and open it in Sherlock (default exam-grader; NAME=lunch-order for another)
+	@$(PY) scripts/example.py $(NAME) --port $(PORT) $(if $(filter 0,$(OPEN)),--no-open,)
 
-break: ## Plant a story's break in an example and run its tests: make break NAME=lunch-order STORY=settings
-	@python3 scripts/example.py $(NAME) break $(STORY)
+break: ## Plant a story's break and run the tests: make break STORY=strict-grader
+	@$(PY) scripts/example.py $(NAME) break $(STORY)
 
-reset: ## Undo the break in an example and run its tests again: make reset NAME=lunch-order
-	@python3 scripts/example.py $(NAME) reset
+why: ## Explain a failed test in the terminal: make why T=eli-no-examples
+	@$(PY) scripts/example.py $(NAME) why $(T)
+
+stories: ## List the stories, the test to open for each, and what Sherlock should say
+	@$(PY) scripts/example.py $(NAME) stories
+
+reset: ## Undo the break and run the tests again
+	@$(PY) scripts/example.py $(NAME) reset
 
 setup: ## Check tools, install dependencies, build the UI and the sherlock binary (run once)
 	@bash scripts/setup.sh
