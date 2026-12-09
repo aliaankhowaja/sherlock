@@ -1,0 +1,13 @@
+{
+  "basis": "one_way",
+  "fares": {
+    "Islamabad>Murree": 500,
+    "Islamabad>Nathia Gali": 800,
+    "Islamabad>Swat": 1200,
+    "Islamabad>Naran": 1500,
+    "Islamabad>Hunza": 3000,
+    "Lahore>Murree": 1100,
+    "Lahore>Naran": 2200,
+    "Lahore>Hunza": 3500
+  }
+}

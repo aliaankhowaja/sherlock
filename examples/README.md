@@ -99,6 +99,23 @@ pay PKR n" or "NO SLOT THIS WEEK". It only books; it gives no medical advice. Po
 | `far-downstream` | the cause is the second agent (the urgent rule), the symptom shows only in the last step | `triage_router` |
 | `one-branch` | a fault on one branch: the skin doctors' days moved | `skin_desk` (only skin patients fail) |
 
+### `trip-planner/`: a 10-agent trip budget assistant (branches, side-by-side agents, a review step)
+
+A traveller asks for a day trip, a night or two away, or a long trip; a router sends it down the right branch, agents
+price the bus, the hotel, the food and the sightseeing side by side, one adds it up, a checker reviews it and the team
+says whether it fits the budget, yes or no. Three outside services (weather, transport, hotels). Ports 7601 to 7604.
+Fourteen tests, five checks.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the hotel tax went from 10% to 16% | `hotel_finder` |
+| `joint` | two settings at once: a smaller group discount and a higher fuel surcharge | `budget_planner` + `transport_finder` |
+| `either` | two settings that only fail together | `food_estimator` or `budget_planner` |
+| `outside` | an outside service answers differently: the transport service now quotes return fares | `transport_finder` |
+| `far-downstream` | the first agent counts nights wrongly; the wrong cost only shows at the end | `request_reader` |
+| `one-branch` | sightseeing tickets cost more; only the long-trip branch breaks | `activity_finder` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+
 ### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
 
 A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out

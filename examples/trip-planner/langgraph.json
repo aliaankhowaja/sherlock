@@ -1,0 +1,4 @@
+{
+  "dependencies": ["."],
+  "graphs": {"trip_planner": "./trip_planner/graph.py:graph"}
+}
