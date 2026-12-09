@@ -61,7 +61,7 @@ panel-ui: ## Panel demo: the web app on the demo project
 panel-stories: ## Panel demo: the stories, and which test to open for each
 	@$(PANEL) stories
 
-panel-story: ## Panel demo: reset, plant a story's bug, run the tests: make panel-story STORY=fees-v2-4
+panel-story: ## Panel demo: reset, test, plant a story's bug, test again: make panel-story STORY=fees-v2-4
 	@$(PANEL) story $(STORY)
 
 panel-why: ## Panel demo: diagnose a failed test in the terminal: make panel-why TEST=ayesha-ai-databases-se

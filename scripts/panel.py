@@ -4,7 +4,7 @@
     python scripts/panel.py setup                          # once: install Sherlock, make the demo project, record and accept good runs
     python scripts/panel.py ui                             # the web app on the demo project (Ctrl-C stops it)
     python scripts/panel.py stories                        # the stories you can play, and which test to open for each
-    python scripts/panel.py story fees-v2-4                # back to good, plant that story's bug, run the tests
+    python scripts/panel.py story fees-v2-4                # back to good, run the tests, plant that story's bug, run them again
     python scripts/panel.py why ayesha-ai-databases-se     # the diagnosis of a failed test, in the terminal
     python scripts/panel.py reset                          # back to the last good commit
     python scripts/panel.py check                          # play every story in a throwaway folder and check what Sherlock names
@@ -109,6 +109,8 @@ def main():
         run(["sherlock", "why", *a.args], cwd=project, env=env, ok=(0, 75))
     elif a.command == "story":
         run([py, "demo.py", "reset"], cwd=project, env=env)
+        # Sherlock compares with the latest passing run: record one now, or it shows the previous story's settings.
+        run(["sherlock", "test"], cwd=project, env=env, ok=(0, 100))
         run([py, "demo.py", "break", a.args[0]], cwd=project, env=env)
         run(["sherlock", "test"], cwd=project, env=env, ok=(0, 100))
         say("\nOpen a failed test in the web app and choose Find the cause, or: python scripts/panel.py why <test-id>")
