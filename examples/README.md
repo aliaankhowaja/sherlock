@@ -69,6 +69,53 @@ works out the refund in PKR and writes a reply. Ports 7301 and up.
 | `cant-tell` | a reply tone setting and a prompt edit | cannot say |
 | `code` (optional) | a code change across two agents | named, not proven minimal |
 
+### `lunch-order/`: a 6-agent lunch-card assistant (the simplest to follow)
+
+A customer sends a lunch order and what is on their lunch card; the team prices it, applies the discount and the
+delivery fee, and says whether the card covers it, yes or no. No domain words, and a napkin sum checks the answer.
+Ports 7501 and 7502.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the riders raised the delivery fee to PKR 250 | `delivery_fee` |
+| `joint` | two settings at once: a smaller discount and a higher delivery fee | `discount_applier` + `delivery_fee` |
+| `outside` | an outside service answers differently: the menu service now quotes paisa | `menu_lookup` |
+| `either` | two settings that only fail together | `discount_applier` or `delivery_fee` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+
+### `clinic-booking/`: an 11-agent clinic appointment assistant (branches, side-by-side lanes, a review step)
+
+A patient writes to a clinic in plain words; the team works out the department (children, general or skin), finds the
+earliest slot, asks the insurer what it pays, adds tax, reviews the draft and answers "BOOKED: Dr ..., day time, you
+pay PKR n" or "NO SLOT THIS WEEK". It only books; it gives no medical advice. Ports 7701, 7702 and 7703.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: insurers pay at most 75%, not 80% | `insurance_checker` |
+| `joint` | two settings at once: a smaller children's discount and a higher tax | `children_desk` + `fee_calculator` |
+| `either` | two settings that only fail together | `children_desk` or `fee_calculator` |
+| `outside` | an outside service answers differently: the insurer now returns a fraction, not a percent | `insurance_checker` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+| `far-downstream` | the cause is the second agent (the urgent rule), the symptom shows only in the last step | `triage_router` |
+| `one-branch` | a fault on one branch: the skin doctors' days moved | `skin_desk` (only skin patients fail) |
+
+### `trip-planner/`: a 10-agent trip budget assistant (branches, side-by-side agents, a review step)
+
+A traveller asks for a day trip, a night or two away, or a long trip; a router sends it down the right branch, agents
+price the bus, the hotel, the food and the sightseeing side by side, one adds it up, a checker reviews it and the team
+says whether it fits the budget, yes or no. Three outside services (weather, transport, hotels). Ports 7601 to 7604.
+Fourteen tests, five checks.
+
+| Story | What changes | Sherlock names |
+|---|---|---|
+| `settings` | a setting: the hotel tax went from 10% to 16% | `hotel_finder` |
+| `joint` | two settings at once: a smaller group discount and a higher fuel surcharge | `budget_planner` + `transport_finder` |
+| `either` | two settings that only fail together | `food_estimator` or `budget_planner` |
+| `outside` | an outside service answers differently: the transport service now quotes return fares | `transport_finder` |
+| `far-downstream` | the first agent counts nights wrongly; the wrong cost only shows at the end | `request_reader` |
+| `one-branch` | sightseeing tickets cost more; only the long-trip branch breaks | `activity_finder` |
+| `cannot-tell` | a shared house-style prompt both language-model agents read | cannot say |
+
 ### `loan-assistant/`: a 7-agent bank loan pre-approval assistant
 
 A person asks whether they can borrow for a car or a house; the team checks payroll and the credit bureau, works out

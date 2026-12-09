@@ -11,6 +11,7 @@ import { Icon, StatusIcon } from '../shell/Icon'
 import { Workspace } from '../shell/Workspace'
 import AgentDetails from '../run/details/AgentDetails'
 import { AgentPanel } from './AgentPanel'
+import { RunTests } from './RunTests'
 import { goTo } from './nav'
 import { explain } from './explain'
 import { Problem } from './Problem'
@@ -123,7 +124,7 @@ function Home({ team }: { team: Team }) {
   }
   const canvasPane = (
     <Canvas nodes={nodes} edges={graph.data.edges} badges={badges} selected={sel} onSelect={setSel} onOpen={(n) => agents.some((a) => a.id === n) && setOpen(n)}>
-      {t.error ? <Problem {...explain(t.error, "Couldn't load the tests")} onRetry={t.reload} /> : <SessionStrip tests={list} sessions={sessions.data} find={find} onFind={findAll} loading={t.loading} />}
+      {t.error ? <Problem {...explain(t.error, "Couldn't load the tests")} onRetry={t.reload} /> : <SessionStrip tests={list} sessions={sessions.data} find={find} onFind={findAll} loading={t.loading} run={<RunTests graph={team.graph_id} onDone={reload} />} />}
     </Canvas>
   )
   const left = hidden ? undefined : t.loading ? <div className="empty-note">Loading tests…</div> : <TestsPanel tests={list} onPick={pick} onHide={() => setHidden(true)} />
@@ -156,6 +157,7 @@ function TestsTable({ team }: { team: Team }) {
     <div className="pp-tests">
       <h1>Tests</h1>
       <p className="lead">Every test and its latest result.</p>
+      <p><RunTests graph={team.graph_id} onDone={t.reload} /></p>
       {t.tests.length === 0 ? <div className="empty-teach">No tests yet. Run <code className="mono">sherlock test</code> and they show up here.</div> : (
         <>
           <div className="fchips">{FILTERS.map(([k, l]) => <button key={k} className="fchip sm" aria-pressed={f === k} onClick={() => setF(k)}>{l} <span className="c">{count(k)}</span></button>)}</div>

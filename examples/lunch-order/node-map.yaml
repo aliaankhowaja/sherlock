@@ -1,0 +1,6 @@
+# Which agent each setting in config.yaml belongs to (a setting named after its agent needs no line).
+discount_percent: discount_applier
+discount_min_order: discount_applier
+delivery_fee: delivery_fee
+free_delivery_over: delivery_fee
+letter_tone: receipt_writer

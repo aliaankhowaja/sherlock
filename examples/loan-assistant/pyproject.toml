@@ -10,8 +10,8 @@ dependencies = [
     "httpx",
     "pyyaml",
     "pytest",
-    "sherlock",  # the Sherlock package you installed (see README); gives you `sherlock-rec`
 ]
+# Sherlock itself is installed separately (see README): it is not a dependency of the app.
 
 [build-system]
 requires = ["hatchling"]

@@ -146,6 +146,8 @@ that flag, never from a request. The three `POST`s are guarded like `/api/diagno
   `expected` (empty cell = none), every other column becomes a string in `input`. Nothing is written unless every
   test is valid: 400 `{error, errors: [{line, message}]}` (1-based lines of the pasted text; at most 50), 413 when the
   text or the resulting file is over 5 MB, 409 while a job runs.
+- `POST /api/tests/remove` `{ids}` -> 200 `{removed, total}`: drops those tests from `tests/inputs.jsonl`, other lines untouched. 404 naming ids that are
+  not in the file (nothing removed), 409 while a job runs. `GET /api/project` `inputs.ids` lists every test id in file order.
 - `POST /api/tests/run` `{graph?}` (body optional) -> 202 `{job_id, command}`; the command is
   `sherlock-rec test --inputs DIR/tests/inputs.jsonl --project DIR --progress [--graph G]`, run in DIR. Poll
   `GET /api/jobs/{job_id}` (kind `test`): progress lines that are JSON with `event` land in `events` (the rest in `log`);

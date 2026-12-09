@@ -119,3 +119,21 @@ export function RunInspector(p: {
     </Inspector>
   )
 }
+
+/** The inspector of the Answer node: the run's final answer (the last step's output) and how it differs from the passing run. */
+export function AnswerInspector(p: { steps: RunStep[] | null; goodSteps: RunStep[] | null; outputKey: string | null; failed: boolean | null; onClose: () => void }) {
+  const last = p.steps?.at(-1)
+  const goodLast = p.goodSteps?.at(-1)
+  const mine = last ? outOf(last) : null
+  const key = mine && (p.outputKey && p.outputKey in mine ? p.outputKey : Object.keys(mine).length === 1 ? Object.keys(mine)[0] : null) // the one value that is the answer
+  const answer = mine && key ? mine[key] : mine
+  const out = mine && goodLast ? deltas(mine, outOf(goodLast)) : []
+  return (
+    <Inspector title="Answer" onClose={p.onClose} meta={<span>{p.failed === null ? 'Not checked' : p.failed ? 'Wrong answer' : 'Right answer'}</span>}>
+      <Section title="Final answer">
+        {answer == null ? <div className="dim">This run produced no answer.</div> : <pre className="mono" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2)}</pre>}
+      </Section>
+      {goodLast ? <Section title="What changed">{out.length ? <Rows title="Output" rows={out} /> : <div className="dim">The same as in the passing run.</div>}</Section> : null}
+    </Inspector>
+  )
+}

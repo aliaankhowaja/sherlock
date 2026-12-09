@@ -4,6 +4,7 @@ import { runPath } from '../lib/route'
 import { Icon } from '../shell/Icon'
 import { Crumbs, Page } from '../shell/Shell'
 import { Async, CopyButton, Teach } from './common'
+import { downloadJson } from './util'
 
 const LABEL: Record<Trial['label'], string> = { fixes: 'Fixed the run', partly_helps: 'Partly helped', does_not_help: 'Did not help', cannot_say: "Can't say" }
 const val = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
@@ -25,6 +26,7 @@ export function ReportScreen({ id }: { id: string }) {
   const actions = (
     <>
       <CopyButton text={window.location.href} label="Copy link" />
+      <button className="btn sm" onClick={() => downloadJson(`sherlock-report-${id}.json`, JSON.stringify(d, null, 2))}><Icon name="download" size="xs" />Download</button>
       <button className="btn sm" onClick={() => window.print()}><Icon name="printer" size="xs" />Print or save as PDF</button>
     </>
   )

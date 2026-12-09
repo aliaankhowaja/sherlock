@@ -1,0 +1,10 @@
+{
+  "sleeps": 2,
+  "rooms": {
+    "Murree": 6000,
+    "Nathia Gali": 5500,
+    "Swat": 5000,
+    "Naran": 7000,
+    "Hunza": 6500
+  }
+}

@@ -1,0 +1,35 @@
+# The travel desk's settings for the trip-planner assistant. Sherlock sends this file with every test run,
+# so a change here changes what the agents do (and shows up in the recording).
+
+# Request reader: how a "N-day trip" counts in nights. "days_minus_one": a 2-day trip is 1 night. "days": 2 nights.
+nights_rule: days_minus_one
+
+# Weather check: warn the traveller to pack for rain when the forecast chance of rain (percent) is at least this.
+rain_warning_percent: 60
+
+# Trip router: a trip with at least this many nights is a long trip (it also books sightseeing tickets).
+long_trip_from_nights: 4
+
+# Transport finder: fuel surcharge added to the bus fare, in percent.
+fuel_surcharge_percent: 5
+
+# Hotel finder: hotel tax, in percent of the room price.
+hotel_tax_percent: 10
+
+# Food estimator: meals for one person for one day (PKR).
+food_per_person_per_day: 1500
+
+# Activity finder: sightseeing tickets for one person for one day (PKR). Long trips only.
+activity_per_person_per_day: 1000
+
+# Budget planner: group discount in percent of the whole trip.
+group_discount_percent: 10
+
+# Budget planner: the group discount applies from this many travellers.
+group_discount_from_people: 4
+
+# Budget planner: the desk's service charge, in percent, added last.
+service_charge_percent: 5
+
+# Plan writer: "friendly" or "formal".
+letter_tone: friendly

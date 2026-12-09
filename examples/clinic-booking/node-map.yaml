@@ -1,0 +1,15 @@
+# Which agent each setting in config.yaml belongs to (a setting named after its agent needs no line).
+child_age_limit: triage_router
+urgent_after_days: triage_router
+children_last_hour: children_desk
+children_discount_percent: children_desk
+general_last_hour: general_desk
+skin_days: skin_desk
+coverage_cap_percent: insurance_checker
+fee_children: fee_calculator
+fee_general: fee_calculator
+fee_skin: fee_calculator
+tax_percent: fee_calculator
+notice_hours: slot_picker
+booking_window_days: slot_picker
+letter_tone: confirmation_writer

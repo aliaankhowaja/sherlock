@@ -1,0 +1,17 @@
+# The cafe's settings for the lunch-order assistant. Sherlock sends this file with every test run,
+# so a change here changes what the agents do (and shows up in the recording).
+
+# Discount applier: the lunch discount, in percent of the food.
+discount_percent: 10
+
+# Discount applier: the discount only applies when the food comes to at least this much (PKR).
+discount_min_order: 1500
+
+# Delivery fee: what the rider charges (PKR), when the order is delivered.
+delivery_fee: 150
+
+# Delivery fee: delivery is free when the food, after the discount, comes to at least this much (PKR).
+free_delivery_over: 2000
+
+# Receipt writer: "friendly" or "formal".
+letter_tone: friendly

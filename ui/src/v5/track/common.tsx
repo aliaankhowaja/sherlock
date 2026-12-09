@@ -47,18 +47,43 @@ export function Async({ error, loading, children }: { error: string | null; load
   return <>{children}</>
 }
 
-/** Copy `text`; the label flips to "Copied" for a moment. */
+/** Copy to the clipboard; falls back to the old way where the page may not use the clipboard API (plain http, no permission). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    /* try the old way */
+  }
+  const opener = document.activeElement as HTMLElement | null
+  const box = document.createElement('textarea')
+  box.value = text
+  box.style.position = 'fixed'
+  box.style.opacity = '0'
+  document.body.append(box)
+  box.select()
+  try {
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    box.remove()
+    opener?.focus()
+  }
+}
+
+/** Copy `text`; the label flips to "Copied" (or "Copy failed") for a moment. */
 export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState<'copied' | 'failed' | null>(null)
   useEffect(() => {
-    if (!done) return
-    const t = setTimeout(() => setDone(false), 1500)
+    if (!state) return
+    const t = setTimeout(() => setState(null), 1500)
     return () => clearTimeout(t)
-  }, [done])
+  }, [state])
   return (
-    <button className="btn sm" type="button" onClick={() => navigator.clipboard?.writeText(text).then(() => setDone(true), () => undefined)}>
-      <Icon name={done ? 'check' : 'copy'} size="xs" />
-      <span role="status">{done ? 'Copied' : label}</span>
+    <button className="btn sm" type="button" onClick={() => void copyText(text).then((ok) => setState(ok ? 'copied' : 'failed'))}>
+      <Icon name={state === 'copied' ? 'check' : 'copy'} size="xs" />
+      <span role="status">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}</span>
     </button>
   )
 }

@@ -1,0 +1,24 @@
+[project]
+name = "clinic-booking"
+version = "0.1.0"
+description = "A LangGraph clinic-booking assistant (which doctor, which slot, what will I pay?), used as an example of finding a broken agent with Sherlock"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "langgraph>=1.2.5,<2",
+    "langgraph-cli[inmem]>=0.4.33,<0.5",
+    "langgraph-api>=0.16,<0.17",  # Sherlock records the in-memory server; the newer Go-core server does not start under it
+    "httpx",
+    "pyyaml",
+    "pytest",
+    # Sherlock itself is installed separately (see README): it is not a dependency of the app.
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["clinic_booking"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

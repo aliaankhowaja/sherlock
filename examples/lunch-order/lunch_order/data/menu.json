@@ -1,0 +1,12 @@
+{
+  "unit": "rupees",
+  "items": {
+    "zinger burger": 450,
+    "chicken biryani": 600,
+    "shawarma": 350,
+    "fries": 200,
+    "cola": 100,
+    "milkshake": 300,
+    "brownie": 250
+  }
+}

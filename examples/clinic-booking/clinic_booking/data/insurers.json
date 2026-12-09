@@ -1,0 +1,10 @@
+{
+  "unit": "percent",
+  "plans": {
+    "jubilee silver": 60,
+    "jubilee gold": 80,
+    "efu basic": 40,
+    "efu plus": 70,
+    "adamjee standard": 50
+  }
+}
