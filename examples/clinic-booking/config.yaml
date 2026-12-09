@@ -1,0 +1,40 @@
+# The clinic's settings for the booking assistant. Sherlock sends this file with every test run,
+# so a change here changes what the agents do (and shows up in the recording).
+
+# Triage router: patients younger than this (years) go to the children's doctors.
+child_age_limit: 12
+
+# Triage router: a symptom that has lasted this many days or more counts as urgent (urgent patients may take the reserved slots).
+urgent_after_days: 3
+
+# Children's desk: no appointment starting after this hour (24-hour clock).
+children_last_hour: 17
+
+# Children's desk: the discount (percent) on the consultation fee for children.
+children_discount_percent: 10
+
+# General desk: no appointment starting after this hour (24-hour clock).
+general_last_hour: 20
+
+# Skin desk: the days the skin doctors see patients (mon, tue, wed, thu, fri).
+skin_days: "tue,thu"
+
+# Insurance checker: the clinic pays back at most this share (percent) of the fee, whatever the plan says.
+coverage_cap_percent: 80
+
+# Fee calculator: the consultation fee of each department (PKR).
+fee_children: 1500
+fee_general: 2000
+fee_skin: 3000
+
+# Fee calculator: sales tax the clinic adds to what the patient pays (percent).
+tax_percent: 5
+
+# Slot picker: the earliest slot must start at least this many hours from now.
+notice_hours: 2
+
+# Slot picker: how many days ahead a slot may be (0 = today, 4 = Friday when today is Monday).
+booking_window_days: 4
+
+# Confirmation writer: "friendly" or "formal".
+letter_tone: friendly

@@ -1,0 +1,14 @@
+{"id": "hina-child-fever", "input": {"request": "Hi, I'm Hina. My 6-year-old has had a fever for 4 days. Earliest appointment please. Insurer: Jubilee, plan Silver."}}
+{"id": "omer-child-cough", "input": {"request": "Hi, I'm Omer. My 9-year-old has had a cough for 1 day. Earliest appointment please. Insurer: EFU, plan Basic."}}
+{"id": "sadia-toddler-ear", "input": {"request": "Hi, I'm Sadia. My 3-year-old has had an ear ache for 2 days. Earliest appointment please. Insurer: EFU, plan Basic."}}
+{"id": "junaid-sore-throat", "input": {"request": "Hi, I'm Junaid. My 11-year-old has had a sore throat for 3 days. Earliest appointment please. Insurer: Jubilee, plan Gold."}}
+{"id": "mehwish-urgent-baby", "input": {"request": "Hi, I'm Mehwish. My 2-year-old has had a fever since this morning, it is urgent. Insurer: Adamjee, plan Standard."}}
+{"id": "bilal-stomach-ache", "input": {"request": "Hi, I'm Bilal, 34 years old, with a stomach ache for 3 days. Earliest appointment please. Insurer: EFU, plan Plus."}}
+{"id": "farhan-back-pain", "input": {"request": "Hi, I'm Farhan, 45 years old, with a back pain for 1 day. Earliest appointment please. No insurance."}}
+{"id": "rubina-headache", "input": {"request": "Hi, I'm Rubina, 29 years old, with a headache for 2 days. Earliest appointment please. Insurer: Jubilee, plan Gold."}}
+{"id": "tariq-cough-monday", "input": {"request": "Hi, I'm Tariq, 52 years old, with a cough for 1 day. I need to be seen by Monday. Insurer: Jubilee, plan Silver."}}
+{"id": "kiran-sore-throat", "input": {"request": "Hi, I'm Kiran, 38 years old, with a sore throat for 6 days. Earliest appointment please. Insurer: Adamjee, plan Standard."}}
+{"id": "zainab-rash", "input": {"request": "Hi, I'm Zainab, 24 years old, with a rash for 4 days. Earliest appointment please. Insurer: Jubilee, plan Gold."}}
+{"id": "asad-acne", "input": {"request": "Hi, I'm Asad, 31 years old, with acne for 1 day. Earliest appointment please. Insurer: EFU, plan Basic."}}
+{"id": "noor-eczema", "input": {"request": "Hi, I'm Noor, 41 years old, with eczema for 2 days. Earliest appointment please. Insurer: EFU, plan Basic."}}
+{"id": "hassan-itchy-monday", "input": {"request": "Hi, I'm Hassan, 27 years old, with an itchy skin for 1 day. I need to be seen by Monday. Insurer: Jubilee, plan Silver."}}
