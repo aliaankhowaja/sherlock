@@ -3,12 +3,25 @@ SHELL := bash
 .DEFAULT_GOAL := help
 export PORT ?= 3000
 
-.PHONY: help setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean
+.PHONY: help install example break reset setup doctor demo demo-stop demo-status test test-fast eval g1-eval g1-public serve clean
 
 help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Options: PORT=3100 make demo   (web app port, default 3000)   OPEN=0 make demo   (do not open a browser)"
+	@echo "  Examples: make example NAME=lunch-order   then, in another terminal: make break NAME=lunch-order STORY=settings / make reset NAME=lunch-order"
+
+install: ## Install Sherlock on this machine (web app, sherlock binary, engine, PATH); safe to run again
+	@python3 scripts/install.py
+
+example: ## Set up an example app once and open it in Sherlock: make example NAME=lunch-order (no NAME: list them)
+	@python3 scripts/example.py $(NAME) --port $(PORT) $(if $(filter 0,$(OPEN)),--no-open,)
+
+break: ## Plant a story's break in an example and run its tests: make break NAME=lunch-order STORY=settings
+	@python3 scripts/example.py $(NAME) break $(STORY)
+
+reset: ## Undo the break in an example and run its tests again: make reset NAME=lunch-order
+	@python3 scripts/example.py $(NAME) reset
 
 setup: ## Check tools, install dependencies, build the UI and the sherlock binary (run once)
 	@bash scripts/setup.sh
