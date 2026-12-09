@@ -119,7 +119,7 @@ If a step fails, run `python e2e.py settings` in a second terminal. It does the 
 
 **Click.** Hina's failed test, **Find the cause**.
 
-**Panel sees.** "Triage router caused this." Say: "Seven agents ran between the cause and the symptom. Sherlock did not blame the slot picker, where the wrong slot appears, but the triage router that made the patient non-urgent."
+**Panel sees.** "Triage router caused this." Say: "Several agents ran between the cause and the symptom. Sherlock did not blame the slot picker, where the wrong slot appears, but the triage router that made the patient non-urgent."
 
 **Fallback.** `python e2e.py far-downstream`.
 
