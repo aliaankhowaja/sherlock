@@ -7,6 +7,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -47,6 +48,7 @@ def child_env(mode: str, cassette: Path, match: str, base: dict | None = None, a
 EXIT_FAIL = 100
 EXIT_ERROR = 1
 EXIT_USAGE = 2
+STOP_GRACE = 20  # seconds the app gets to stop after Ctrl-C; a langgraph dev server can hang in its shutdown
 
 
 def _check(args) -> int:
@@ -335,6 +337,18 @@ def _rules(args) -> int:
     return 0
 
 
+def _kill_tree(proc) -> None:
+    """Kill the app and everything it started. Killing only `proc` would leave its children running, still holding
+    their ports (on Windows `proc` is a launcher stub for the real python), so the next app would talk to them."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # the app leads its own session
+        except OSError:
+            proc.kill()
+
+
 def _prune(args) -> int:
     from sherlock.prune import PruneError, PruneRefused, prune
 
@@ -587,18 +601,25 @@ def main(argv: list[str] | None = None) -> int:
     # kills the child on Ctrl-C, so a server never gets to flush what it recorded.
     proc = subprocess.Popen(cmd, env=env, start_new_session=os.name != "nt",
                             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+    asked = []  # when the app was told to stop
+
+    def stop_app(*_):
+        asked.append(time.monotonic())
+        proc.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+
     if os.name == "nt":  # CTRL_BREAK kills Python outright (no KeyboardInterrupt) and misses the child's own group
-        signal.signal(signal.SIGBREAK, lambda *_: proc.send_signal(signal.CTRL_BREAK_EVENT))
-    try:
-        while True:  # wake every second on Windows: a signal handler only runs between bytecodes, not inside wait()
+        signal.signal(signal.SIGBREAK, stop_app)
+    while True:  # wake every second: on Windows a signal handler only runs between bytecodes, not inside wait()
+        try:
             try:
-                code = proc.wait(timeout=1 if os.name == "nt" else None)
+                code = proc.wait(timeout=1)
                 break
             except subprocess.TimeoutExpired:
-                pass
-    except KeyboardInterrupt:
-        proc.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
-        code = proc.wait()
+                if asked and time.monotonic() - asked[0] > STOP_GRACE:
+                    print(f"sherlock: the app did not stop within {STOP_GRACE} s; killing it", file=sys.stderr)
+                    _kill_tree(proc)
+        except KeyboardInterrupt:
+            stop_app()
     if mode == "replay":
         # The child may have swallowed the abort; the cassette remembers it.
         reasons = Cassette(cassette).abstains()

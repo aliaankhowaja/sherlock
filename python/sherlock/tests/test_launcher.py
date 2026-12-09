@@ -99,6 +99,37 @@ def test_ctrl_break_on_run_also_stops_the_child(tmp_path):
             subprocess.run(["taskkill", "/PID", pid, "/F", "/T"], capture_output=True)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the Windows path (taskkill /T) is exercised by the laptop CI demo jobs")
+def test_run_kills_an_app_that_ignores_ctrl_c_and_everything_it_started(tmp_path, monkeypatch):
+    """A server that hangs in its shutdown must not outlive `sherlock run`, nor must its children (they hold the ports)."""
+    import threading
+    monkeypatch.setattr(cli, "STOP_GRACE", 1)
+    pids = tmp_path / "pids.txt"
+    app = ("import os,signal,subprocess,sys,time;signal.signal(signal.SIGINT, signal.SIG_IGN);"
+           "kid = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)']);"
+           f"open(r'{pids}', 'w').write(f'{{os.getpid()}} {{kid.pid}}');time.sleep(60)")
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
+    def interrupt():
+        for _ in range(100):  # the app is up once it has written its pids
+            if pids.exists() and pids.read_text().count(" "):
+                break
+            time.sleep(0.1)
+        os.kill(os.getpid(), signal.SIGINT)
+    threading.Thread(target=interrupt, daemon=True).start()
+    cli.main(["run", "--cassette", str(tmp_path / "c.db"), "--", sys.executable, "-c", app])
+    parent, kid = map(int, pids.read_text().split())
+    for _ in range(50):  # the dead are reaped by init or by us, not instantly
+        if not (alive(kid) and alive(parent)):
+            break
+        time.sleep(0.1)
+    assert not alive(kid), "the app's child outlived `sherlock run`"
+
+
 def test_app_port_runs_the_projects_langgraph_server_on_that_port_under_the_recorder(tmp_path, monkeypatch):
     seen = tmp_path / "port seen.txt"  # a space in the path
     import sherlock.testrun as testrun

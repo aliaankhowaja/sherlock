@@ -128,6 +128,7 @@ def main(names):
             if outcome != "fail":
                 rows.append((name, "FAIL", f"{story['test']} should fail after the edit, but it is {outcome}"))
                 failures += 1
+                print(*rows[-1], flush=True)
                 continue
             result = diagnose(project, thread, baseline[story["test"]][1])
             found = sorted(sorted(s) for s in result["minimal_sets"])
