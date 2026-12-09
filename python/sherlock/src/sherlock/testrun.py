@@ -101,6 +101,25 @@ def _start(project: Path, session: str, log: Path):
     raise RunnerError(f"the app did not answer on {url} within 120 s; see {log}")
 
 
+def _wait_saved(project: Path, threads: list[str], seconds: float = 60) -> bool:
+    """Wait until the dev server has saved every thread to `.langgraph_api`. It saves a while after a run ends, and on
+    Windows Ctrl-Break ends it with no final save, so a replay server started next would answer "Thread ... not found".
+    True once saved, or when the app keeps no such store; False after `seconds`."""
+    folder = project / ".langgraph_api"
+    if not threads or not folder.is_dir():
+        return True
+    store, end = folder / ".langgraph_ops.pckl", time.monotonic() + seconds
+    while True:
+        try:
+            if all(t.encode() in store.read_bytes() for t in threads):
+                return True
+        except OSError:
+            pass  # not written yet
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.5)
+
+
 def _stop(proc) -> None:
     """Ctrl-C, so the app flushes its runs to disk; kill after 30 s."""
     if proc.poll() is None:
@@ -214,6 +233,7 @@ def run_tests(project: Path, inputs: Path, graph: str | None = None, config: str
             if progress:
                 progress({"event": "test", "index": i, "total": len(cases), "id": case.id,
                           "thread_id": row["thread_id"], "outcome": row["outcome"]})
+        _wait_saved(project, [r["thread_id"] for r in results if r["thread_id"]])
     finally:
         _stop(proc)
         _release_port(url)
