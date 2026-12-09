@@ -1,0 +1,10 @@
+# What a good answer looks like. Every run is scored against this, the same way.
+# The last agent (confirmation_writer) ends each answer with an AUDIT line that recomputes these properties from the
+# facts in the answer and the clinic's printed rules and timetable (clinic_booking/policy.py), so a check can be plain text.
+assert:
+  - {type: contains, value: "dept_ok=yes;"}  # the patient was sent to the right department
+  - {type: contains, value: "slot_ok=yes;"}  # the booked slot (or "no slot") is what the printed timetable gives
+  - {type: contains, value: "fee_ok=yes;"}   # the fee to pay is what the printed fees, plan and tax give
+  - {type: contains, value: "letter_ok=yes;"}  # the note says the right outcome and names the request
+output_key: final_output
+context_file: config.yaml
