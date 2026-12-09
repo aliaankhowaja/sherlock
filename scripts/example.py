@@ -64,6 +64,9 @@ def venv_env(project: Path) -> dict:
 
 def setup(name: str, project: Path) -> None:
     """Make the project, its venv and a passing baseline, once. Safe to run again."""
+    if (project / "demo.py").is_file() and any((project / ".sherlock" / "tests").glob("*.json")):
+        say(f"== {name} is already set up in {project} (delete that folder to start over)")
+        return
     if not (project / "demo.py").is_file():
         say(f"== making the project in {project}")
         must([sys.executable, ROOT / "examples" / name / "demo.py", "init", project])
